@@ -80,7 +80,7 @@ public class SpringAiChatClientAdapter implements AiModelPort {
         }
         try {
             ChatResponse response = chatClient.prompt()
-                    .system(SYSTEM_PROMPT.formatted(LocalDate.now(clock)) + "\n" + converter.getFormat())
+                    .system(SYSTEM_PROMPT.formatted(LocalDate.now(clock)))
                     .user(message)
                     .options(chatOptions.build())
                     .call()

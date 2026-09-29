@@ -10,6 +10,9 @@ Agente de IA local (Gemma + Ollama + Spring AI) sobre un inventario/ventas en SQ
     mvn package
     java -jar target/local-agent-0.1.0.jar
 
+Si tu GPU NVIDIA falla con `CUDA error` (las consultas se cuelgan), arranca Ollama en CPU:
+`CUDA_VISIBLE_DEVICES=-1 ollama serve`.
+
 Variables: `OLLAMA_URL` (http://localhost:11434), `OLLAMA_MODEL` (gemma4), `LOCALAGENT_DB` (localagent.db).
 Swagger: http://localhost:8080/swagger-ui.html
 
@@ -26,3 +29,10 @@ Swagger: http://localhost:8080/swagger-ui.html
 ## Arquitectura
 `domain` (sin Spring) → `application` (puertos + casos de uso, sin Spring) → `adapter` (http, ai tools, ollama, jpa/sqlite, observabilidad, config).
 Flujo: `@Tool` → UseCase → OutputPort → Adapter. Las tools nunca tocan JPA.
+
+## Salida estructurada, thinking y evaluación
+- `POST /api/agent/query` acepta `model` y `thinking` opcionales. Con `thinking: true` la respuesta trae el razonamiento del modelo.
+- El agente responde en dos pasos: primero el modelo con tools (sin formato), luego una llamada sin tools que lo convierte a `AgentAnswer` (`summary`, `intent`).
+  Pedir JSON en el mismo prompt que las tools hace que el modelo responda directo sin llamarlas.
+- `POST /api/agent/evaluate` compara tools esperadas vs. reales y la latencia por modelo (`{"models":["gemma4:e2b","gemma4:e4b"]}`).
+  Si un modelo usa `createRestockOrder` por error, la orden sí se crea.
