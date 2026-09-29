@@ -1,0 +1,28 @@
+# Local Agent — NO INTERNET. NO PROBLEM.
+
+Agente de IA local (Gemma + Ollama + Spring AI) sobre un inventario/ventas en SQLite, con arquitectura hexagonal.
+
+## Requisitos
+- Java 21+, Maven
+- [Ollama](https://ollama.com) con un modelo Gemma que soporte tools: `ollama pull gemma4`
+
+## Ejecutar
+    mvn package
+    java -jar target/local-agent-0.1.0.jar
+
+Variables: `OLLAMA_URL` (http://localhost:11434), `OLLAMA_MODEL` (gemma4), `LOCALAGENT_DB` (localagent.db).
+Swagger: http://localhost:8080/swagger-ui.html
+
+## Demo
+    curl -X POST localhost:8080/api/agent/query -H "Content-Type: application/json" \
+      -d '{"message":"¿Qué productos tienen stock crítico?"}'
+    curl -X POST localhost:8080/api/agent/actions/restock -H "Content-Type: application/json" \
+      -d '{"message":"Revisa los productos críticos y repón todos hasta 20 unidades"}'
+    curl localhost:8080/api/restock-orders
+    curl localhost:8080/api/agent/status
+
+`data` en la respuesta del agente contiene los resultados reales de cada tool (no texto del modelo), indexados por nombre de tool.
+
+## Arquitectura
+`domain` (sin Spring) → `application` (puertos + casos de uso, sin Spring) → `adapter` (http, ai tools, ollama, jpa/sqlite, observabilidad, config).
+Flujo: `@Tool` → UseCase → OutputPort → Adapter. Las tools nunca tocan JPA.

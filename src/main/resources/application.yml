@@ -1,0 +1,32 @@
+spring:
+  application:
+    name: local-agent
+  datasource:
+    url: jdbc:sqlite:${LOCALAGENT_DB:localagent.db}
+    driver-class-name: org.sqlite.JDBC
+    hikari:
+      maximum-pool-size: 1
+  jpa:
+    open-in-view: false
+    database-platform: org.hibernate.community.dialect.SQLiteDialect
+    hibernate:
+      ddl-auto: update
+  http:
+    client:
+      # El modelo local puede tardar en cargar y razonar; damos margen amplio.
+      connect-timeout: 5s
+      read-timeout: 300s
+  ai:
+    ollama:
+      base-url: ${OLLAMA_URL:http://localhost:11434}
+      chat:
+        options:
+          model: ${OLLAMA_MODEL:gemma4}
+          temperature: 0.1
+
+server:
+  port: 8080
+
+logging:
+  level:
+    com.localagent: INFO
