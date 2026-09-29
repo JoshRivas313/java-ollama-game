@@ -1,0 +1,54 @@
+package com.localagent.adapter.out.persistence.product;
+
+import com.localagent.adapter.out.persistence.product.mapper.ProductPersistenceMapper;
+import com.localagent.application.port.out.ProductPersistencePort;
+import com.localagent.domain.model.Product;
+import org.springframework.stereotype.Component;
+
+import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
+
+@Component
+public class ProductPersistenceAdapter implements ProductPersistencePort {
+
+    private final ProductJpaRepository repository;
+
+    public ProductPersistenceAdapter(ProductJpaRepository repository) {
+        this.repository = repository;
+    }
+
+    @Override
+    public Optional<Product> findById(long id) {
+        return repository.findById(id).map(ProductPersistenceMapper::toDomain);
+    }
+
+    @Override
+    public Optional<Product> findByName(String name) {
+        if (name == null || name.isBlank()) {
+            return Optional.empty();
+        }
+        return repository.findFirstByNameContainingIgnoreCaseOrderByIdAsc(name.trim())
+                .map(ProductPersistenceMapper::toDomain);
+    }
+
+    @Override
+    public List<Product> findAll() {
+        return repository.findAll().stream().map(ProductPersistenceMapper::toDomain).toList();
+    }
+
+    @Override
+    public List<Product> findAllById(Collection<Long> ids) {
+        return repository.findAllById(ids).stream().map(ProductPersistenceMapper::toDomain).toList();
+    }
+
+    @Override
+    public List<Product> findLowStock() {
+        return repository.findLowStock().stream().map(ProductPersistenceMapper::toDomain).toList();
+    }
+
+    @Override
+    public Product save(Product product) {
+        return ProductPersistenceMapper.toDomain(repository.save(ProductPersistenceMapper.toEntity(product)));
+    }
+}
