@@ -19,6 +19,7 @@ import com.localagent.application.usecase.GetLowStockProductsUseCaseImpl;
 import com.localagent.application.usecase.GetProductUseCaseImpl;
 import com.localagent.application.usecase.GetRestockOrdersUseCaseImpl;
 import com.localagent.application.usecase.GetSalesSummaryUseCaseImpl;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -26,6 +27,7 @@ import java.time.Clock;
 
 /** Registra los casos de uso como beans; así la capa application queda libre de Spring. */
 @Configuration
+@EnableConfigurationProperties(RestockProperties.class)
 public class UseCaseConfig {
 
     @Bean
@@ -60,8 +62,9 @@ public class UseCaseConfig {
 
     @Bean
     CreateRestockOrderUseCase createRestockOrderUseCase(RestockOrderPersistencePort orders,
-                                                        ProductPersistencePort products, Clock clock) {
-        return new CreateRestockOrderUseCaseImpl(orders, products, clock);
+                                                        ProductPersistencePort products, Clock clock,
+                                                        RestockProperties limits) {
+        return new CreateRestockOrderUseCaseImpl(orders, products, clock, limits.toPolicy());
     }
 
     @Bean

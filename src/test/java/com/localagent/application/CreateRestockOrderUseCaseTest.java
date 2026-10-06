@@ -1,5 +1,6 @@
 package com.localagent.application;
 
+import com.localagent.application.config.RestockPolicy;
 import com.localagent.application.dto.RestockItemCommand;
 import com.localagent.application.dto.RestockOrderResult;
 import com.localagent.application.port.out.ProductPersistencePort;
@@ -51,7 +52,29 @@ class CreateRestockOrderUseCaseTest {
             public List<RestockOrder> findAll() { return savedOrders; }
         };
         Clock clock = Clock.fixed(Instant.parse("2026-09-29T10:30:00Z"), ZoneOffset.UTC);
-        useCase = new CreateRestockOrderUseCaseImpl(orders, products, clock);
+        useCase = new CreateRestockOrderUseCaseImpl(orders, products, clock, new RestockPolicy(100, 3));
+    }
+
+    @Test
+    void rechazaUnaCantidadQueSuperaElMaximoPorProducto() {
+        InvalidQuantityException e = assertThrows(InvalidQuantityException.class,
+                () -> useCase.create(List.of(new RestockItemCommand(4, 101))));
+        assertTrue(e.getMessage().contains("Teclado Logitech") && e.getMessage().contains("100"), e.getMessage());
+        assertTrue(savedOrders.isEmpty());
+    }
+
+    @Test
+    void aceptaExactamenteElMaximo() {
+        assertEquals(100, useCase.create(List.of(new RestockItemCommand(4, 100))).items().get(0).requestedQuantity());
+    }
+
+    @Test
+    void rechazaMasProductosQueElMaximoPorOrden() {
+        List<RestockItemCommand> demasiados = List.of(new RestockItemCommand(1, 1), new RestockItemCommand(2, 1),
+                new RestockItemCommand(3, 1), new RestockItemCommand(4, 1));
+        RestockOrderException e = assertThrows(RestockOrderException.class, () -> useCase.create(demasiados));
+        assertTrue(e.getMessage().contains("3"), e.getMessage());
+        assertTrue(savedOrders.isEmpty());
     }
 
     @Test

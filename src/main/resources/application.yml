@@ -30,6 +30,12 @@ spring:
           model: ${OLLAMA_MODEL:gemma4}
           temperature: 0.1
 
+agent:
+  restock:
+    # Defensa del servidor frente a cualquier origen (API, agente o un modelo que se equivoque).
+    max-quantity-per-item: ${AGENT_RESTOCK_MAX_QUANTITY_PER_ITEM:1000}
+    max-items-per-order: ${AGENT_RESTOCK_MAX_ITEMS_PER_ORDER:50}
+
 server:
   port: 8080
 
