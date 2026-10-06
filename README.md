@@ -14,7 +14,8 @@ Si tu GPU NVIDIA falla con `CUDA error` (las consultas se cuelgan), arranca Olla
 `CUDA_VISIBLE_DEVICES=-1 ollama serve`.
 
 Variables: `OLLAMA_URL` (http://localhost:11434), `OLLAMA_MODEL` (gemma4), `LOCALAGENT_DB` (localagent.db).
-Swagger: http://localhost:8080/swagger-ui.html
+Interfaz web: http://localhost:8080/ (una sola página dentro del jar, sin recursos externos)
+Swagger: http://localhost:8080/swagger-ui/index.html
 
 ## Demo
     curl -X POST localhost:8080/api/agent/query -H "Content-Type: application/json" \
@@ -36,3 +37,8 @@ Flujo: `@Tool` → UseCase → OutputPort → Adapter. Las tools nunca tocan JPA
   Pedir JSON en el mismo prompt que las tools hace que el modelo responda directo sin llamarlas.
 - `POST /api/agent/evaluate` compara tools esperadas vs. reales y la latencia por modelo (`{"models":["gemma4:e2b","gemma4:e4b"]}`).
   Si un modelo usa `createRestockOrder` por error, la orden sí se crea.
+
+## Front end
+`src/main/resources/static/index.html` es un único archivo (HTML, CSS y JS inline). Muestra la consulta al agente, las tools usadas,
+el tiempo, el razonamiento (con thinking), el inventario y las órdenes. El indicador de red del navegador pasa a "sin internet"
+cuando se apaga el Wi-Fi. Nota: una orden de reposición no modifica el stock, así que el inventario sigue mostrando los productos como críticos.
