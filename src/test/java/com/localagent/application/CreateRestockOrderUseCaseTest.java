@@ -3,11 +3,13 @@ package com.localagent.application;
 import com.localagent.application.config.RestockPolicy;
 import com.localagent.application.dto.RestockItemCommand;
 import com.localagent.application.dto.RestockOrderResult;
+import com.localagent.application.dto.RestockTargetCommand;
 import com.localagent.application.port.out.ProductPersistencePort;
 import com.localagent.application.port.out.RestockOrderPersistencePort;
 import com.localagent.application.usecase.CreateRestockOrderUseCaseImpl;
 import com.localagent.domain.exception.InvalidQuantityException;
 import com.localagent.domain.exception.ProductNotFoundException;
+import com.localagent.domain.exception.RestockNotNeededException;
 import com.localagent.domain.exception.RestockOrderException;
 import com.localagent.domain.model.Product;
 import com.localagent.domain.model.RestockOrder;
@@ -53,6 +55,37 @@ class CreateRestockOrderUseCaseTest {
         };
         Clock clock = Clock.fixed(Instant.parse("2026-09-29T10:30:00Z"), ZoneOffset.UTC);
         useCase = new CreateRestockOrderUseCaseImpl(orders, products, clock, new RestockPolicy(100, 3));
+    }
+
+    @Test
+    void elServidorCalculaLaCantidadHastaElObjetivo() {
+        RestockOrderResult r = useCase.createToTarget(List.of(new RestockTargetCommand(4, 20)));
+        assertEquals(17, r.items().get(0).requestedQuantity());   // 20 - stock actual (3)
+        assertEquals("CREATED", r.status());
+    }
+
+    @Test
+    void rechazaLaOrdenSiElProductoYaAlcanzaElObjetivo() {
+        // stock 3: objetivo 3 y objetivo 2 no necesitan reposición
+        RestockNotNeededException e = assertThrows(RestockNotNeededException.class,
+                () -> useCase.createToTarget(List.of(new RestockTargetCommand(4, 3))));
+        assertTrue(e.getMessage().contains("Teclado Logitech") && e.getMessage().contains("stock 3"), e.getMessage());
+        assertThrows(RestockNotNeededException.class, () -> useCase.createToTarget(List.of(new RestockTargetCommand(4, 2))));
+        assertTrue(savedOrders.isEmpty());
+    }
+
+    @Test
+    void unObjetivoNoPositivoSeRechaza() {
+        assertThrows(InvalidQuantityException.class, () -> useCase.createToTarget(List.of(new RestockTargetCommand(4, 0))));
+        assertThrows(InvalidQuantityException.class, () -> useCase.createToTarget(List.of(new RestockTargetCommand(4, -5))));
+    }
+
+    @Test
+    void elObjetivoRespetaElMaximoPorProductoYLosProductosInexistentes() {
+        // 3 -> 200 son 197 unidades y el máximo del test es 100
+        assertThrows(InvalidQuantityException.class, () -> useCase.createToTarget(List.of(new RestockTargetCommand(4, 200))));
+        assertThrows(ProductNotFoundException.class, () -> useCase.createToTarget(List.of(new RestockTargetCommand(99, 20))));
+        assertTrue(savedOrders.isEmpty());
     }
 
     @Test

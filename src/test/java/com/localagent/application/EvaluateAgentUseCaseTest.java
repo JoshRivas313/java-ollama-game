@@ -46,8 +46,8 @@ class EvaluateAgentUseCaseTest {
     void summarizesAccuracyPerModel() {
         EvaluationReport r = new EvaluateAgentUseCaseImpl(fake(List.of("getLowStockProducts")))
                 .evaluate(null, List.of("m1"));
-        // 5 casos por defecto; solo 2 esperan exactamente getLowStockProducts
-        assertEquals(5, r.byModel().get("m1").cases());
-        assertEquals(2, r.byModel().get("m1").correct());
+        // 6 casos por defecto; 3 esperan exactamente getLowStockProducts
+        assertEquals(6, r.byModel().get("m1").cases());
+        assertEquals(3, r.byModel().get("m1").correct());
     }
 }

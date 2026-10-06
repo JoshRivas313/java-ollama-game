@@ -3,11 +3,13 @@ package com.localagent.application.usecase;
 import com.localagent.application.config.RestockPolicy;
 import com.localagent.application.dto.RestockItemCommand;
 import com.localagent.application.dto.RestockOrderResult;
+import com.localagent.application.dto.RestockTargetCommand;
 import com.localagent.application.port.in.CreateRestockOrderUseCase;
 import com.localagent.application.port.out.ProductPersistencePort;
 import com.localagent.application.port.out.RestockOrderPersistencePort;
 import com.localagent.domain.exception.InvalidQuantityException;
 import com.localagent.domain.exception.ProductNotFoundException;
+import com.localagent.domain.exception.RestockNotNeededException;
 import com.localagent.domain.exception.RestockOrderException;
 import com.localagent.domain.model.Product;
 import com.localagent.domain.model.RestockOrder;
@@ -15,6 +17,7 @@ import com.localagent.domain.model.RestockOrderItem;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 
 public class CreateRestockOrderUseCaseImpl implements CreateRestockOrderUseCase {
@@ -30,6 +33,38 @@ public class CreateRestockOrderUseCaseImpl implements CreateRestockOrderUseCase 
         this.products = products;
         this.clock = clock;
         this.policy = policy;
+    }
+
+    @Override
+    public RestockOrderResult createToTarget(List<RestockTargetCommand> targets) {
+        List<RestockTargetCommand> wanted = targets == null ? List.of() : targets;
+        if (wanted.size() > policy.maxItemsPerOrder()) {
+            throw new RestockOrderException("Una orden admite como máximo %d productos y se enviaron %d"
+                    .formatted(policy.maxItemsPerOrder(), wanted.size()));
+        }
+
+        List<RestockItemCommand> items = new ArrayList<>();
+        List<String> alreadyThere = new ArrayList<>();
+        for (RestockTargetCommand t : wanted) {
+            Product product = products.findById(t.productId())
+                    .orElseThrow(() -> ProductNotFoundException.withId(t.productId()));
+            if (t.targetStock() < 1) {
+                throw new InvalidQuantityException(
+                        "El stock objetivo de '%s' debe ser al menos 1 y se recibió %d".formatted(product.getName(), t.targetStock()));
+            }
+            int needed = product.quantityNeeded(t.targetStock());
+            if (needed == 0) {
+                alreadyThere.add("%s (stock %d, objetivo %d)".formatted(product.getName(), product.getStock(), t.targetStock()));
+            } else {
+                items.add(new RestockItemCommand(t.productId(), needed));
+            }
+        }
+        // Se rechaza la orden completa: así quien la pide ve qué no cuadró y puede reintentar sin esos productos.
+        if (!alreadyThere.isEmpty()) {
+            throw new RestockNotNeededException("Estos productos ya alcanzan el objetivo y no necesitan reposición: "
+                    + String.join("; ", alreadyThere) + ". Pide la orden sin ellos; si ninguno necesita reposición, no se crea.");
+        }
+        return create(items);
     }
 
     @Override

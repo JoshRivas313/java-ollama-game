@@ -1,6 +1,6 @@
 package com.localagent.adapter.in.ai;
 
-import com.localagent.application.dto.RestockItemCommand;
+import com.localagent.application.dto.RestockTargetCommand;
 import com.localagent.application.port.in.CreateRestockOrderUseCase;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
@@ -11,10 +11,10 @@ import java.util.List;
 @Component
 public class RestockTools {
 
-    /** Ítem tal como lo envía el modelo. */
+    /** Ítem tal como lo envía el modelo: el producto y el stock al que quiere llegar (no la cantidad a pedir). */
     public record RestockItem(
             @ToolParam(description = "Id numérico del producto") long productId,
-            @ToolParam(description = "Unidades a reponer (entero mayor a 0), no el stock final") int quantity) {
+            @ToolParam(description = "Stock objetivo: las unidades totales que debe tener el producto, por ejemplo 20") int targetStock) {
     }
 
     private final CreateRestockOrderUseCase createRestockOrder;
@@ -25,14 +25,16 @@ public class RestockTools {
         this.runner = runner;
     }
 
-    @Tool(description = "Crea UNA orden de reposición con uno o varios productos. Esta acción MODIFICA la base "
-            + "de datos: úsala solo cuando el usuario pida explícitamente reponer o crear una orden. "
-            + "Cada ítem indica el productId y la cantidad de unidades a pedir.")
+    @Tool(description = "Crea UNA orden de reposición que lleva cada producto hasta un stock objetivo. Esta acción "
+            + "MODIFICA la base de datos: úsala solo cuando el usuario pida explícitamente reponer o crear una orden. "
+            + "Por cada producto indica su productId y el stock objetivo (targetStock). NO calcules cantidades: el "
+            + "servidor calcula cuántas unidades pedir (objetivo menos stock actual). Si un producto ya alcanza el "
+            + "objetivo, la herramienta responde con un error que lo nombra.")
     public Object createRestockOrder(
-            @ToolParam(description = "Lista de productos y cantidades a reponer") List<RestockItem> items) {
-        return runner.run("createRestockOrder", () -> createRestockOrder.create(
+            @ToolParam(description = "Productos a reponer, cada uno con su stock objetivo") List<RestockItem> items) {
+        return runner.run("createRestockOrder", () -> createRestockOrder.createToTarget(
                 (items == null ? List.<RestockItem>of() : items).stream()
-                        .map(i -> new RestockItemCommand(i.productId(), i.quantity()))
+                        .map(i -> new RestockTargetCommand(i.productId(), i.targetStock()))
                         .toList()));
     }
 }

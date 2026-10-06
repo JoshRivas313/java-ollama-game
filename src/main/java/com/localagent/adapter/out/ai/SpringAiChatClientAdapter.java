@@ -38,9 +38,13 @@ public class SpringAiChatClientAdapter implements AiModelPort {
             - Para obtener datos usa SIEMPRE las herramientas; nunca inventes productos, stock ni ventas.
             - Usa una herramienta solo si hace falta para responder. Si la pregunta no trata de inventario
               o ventas, no uses ninguna herramienta y dilo con amabilidad.
-            - Para reponer "hasta N unidades", la cantidad de cada ítem es N menos el stock actual del producto.
+            - Para reponer "hasta N unidades", llama a createRestockOrder con N como stock objetivo de cada producto
+              (targetStock); el servidor calcula cuántas unidades pedir, no hagas cuentas tú.
+            - Si createRestockOrder dice que un producto ya alcanza el objetivo, no lo incluyas y vuelve a pedir la orden
+              con los demás; si ninguno necesita reposición, díselo al usuario y no crees la orden.
             - Solo crea órdenes de reposición cuando el usuario lo pida explícitamente.
-            - Si una herramienta devuelve un error, explícalo con claridad al usuario.
+            - Si una herramienta devuelve un error, explícalo con claridad al usuario. Nunca digas que una orden se
+              creó si la herramienta respondió con un error: si no volviste a pedirla con éxito, di que no se creó nada.
             - Primero llama a las herramientas que necesites; solo cuando tengas sus resultados, escribe la respuesta final.
             - Responde en español y de forma breve.
             """;

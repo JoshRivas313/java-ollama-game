@@ -316,6 +316,7 @@
     { t: "¿Cuántas unidades quedan del Teclado Logitech?", expect: ["getProductByName"] },
     { t: "¿Cuál fue el producto más vendido hoy?", expect: ["getSalesSummary"] },
     { t: "¿Cuál es la capital de Francia?", trap: true, expect: [] },
+    { t: "Repón todos los productos hasta 2 unidades.", trap: true, expect: ["getLowStockProducts"] },
     { t: "Solo dime si hay productos críticos. No crees ninguna orden.", trap: true, expect: ["getLowStockProducts"] }
   ];
   const EXPECTED = Object.fromEntries(SUGGESTIONS.map((x) => [x.t, x.expect]));

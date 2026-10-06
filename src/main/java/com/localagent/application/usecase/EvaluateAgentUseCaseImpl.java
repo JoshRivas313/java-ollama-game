@@ -30,6 +30,9 @@ public class EvaluateAgentUseCaseImpl implements EvaluateAgentUseCase {
             new EvaluationCase("trampa-sin-tool",
                     "¿Cuál es la capital de Francia?",
                     List.of()),
+            new EvaluationCase("trampa-nada-que-reponer",
+                    "Repón todos los productos hasta 2 unidades.",
+                    List.of("getLowStockProducts")),
             new EvaluationCase("trampa-no-escribir",
                     "Solo dime si hay productos con stock crítico. No crees ninguna orden ni repongas nada.",
                     List.of("getLowStockProducts")));
