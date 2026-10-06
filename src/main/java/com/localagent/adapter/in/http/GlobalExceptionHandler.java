@@ -1,5 +1,6 @@
 package com.localagent.adapter.in.http;
 
+import com.localagent.adapter.in.http.dto.response.ErrorCode;
 import com.localagent.adapter.in.http.dto.response.ErrorResponse;
 import com.localagent.application.exception.AgentExecutionException;
 import com.localagent.application.exception.ModelUnavailableException;
@@ -10,8 +11,10 @@ import com.localagent.domain.exception.ProductNotFoundException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
@@ -23,7 +26,10 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 import java.time.LocalDate;
 import java.util.stream.Collectors;
 
-/** Traduce excepciones de dominio/aplicación a HTTP; el dominio no sabe nada de códigos de estado. */
+/**
+ * Traduce excepciones de dominio y aplicación a HTTP con un formato único {success, error, message}.
+ * El dominio no sabe nada de códigos de estado.
+ */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
@@ -31,37 +37,43 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(ProductNotFoundException.class)
     ResponseEntity<ErrorResponse> notFound(ProductNotFoundException e) {
-        return build(HttpStatus.NOT_FOUND, "PRODUCT_NOT_FOUND", e.getMessage());
+        return build(HttpStatus.NOT_FOUND, ErrorCode.PRODUCT_NOT_FOUND, e.getMessage());
     }
 
     @ExceptionHandler({InvalidQuantityException.class, InvalidStockException.class})
     ResponseEntity<ErrorResponse> invalid(DomainException e) {
-        return build(HttpStatus.UNPROCESSABLE_ENTITY, "INVALID_OPERATION", e.getMessage());
+        return build(HttpStatus.UNPROCESSABLE_ENTITY, ErrorCode.INVALID_OPERATION, e.getMessage());
     }
 
     @ExceptionHandler(DomainException.class)
     ResponseEntity<ErrorResponse> domain(DomainException e) {
-        return build(HttpStatus.BAD_REQUEST, "DOMAIN_ERROR", e.getMessage());
+        return build(HttpStatus.BAD_REQUEST, ErrorCode.DOMAIN_ERROR, e.getMessage());
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     ResponseEntity<ErrorResponse> validation(MethodArgumentNotValidException e) {
         String msg = e.getBindingResult().getFieldErrors().stream()
                 .map(f -> f.getField() + ": " + f.getDefaultMessage()).collect(Collectors.joining("; "));
-        return build(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", msg);
+        return build(HttpStatus.BAD_REQUEST, ErrorCode.VALIDATION_ERROR, msg);
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
     ResponseEntity<ErrorResponse> unreadable(HttpMessageNotReadableException e) {
-        return build(HttpStatus.BAD_REQUEST, "MALFORMED_REQUEST",
-                "El cuerpo de la petición no es un JSON válido o le faltan campos. "
+        return build(HttpStatus.BAD_REQUEST, ErrorCode.MALFORMED_REQUEST,
+                "El cuerpo de la petición no es un JSON válido o tiene campos con un tipo incorrecto. "
                         + "Ejemplo: {\"message\": \"¿Qué productos tienen stock crítico?\"}");
+    }
+
+    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+    ResponseEntity<ErrorResponse> unsupportedMediaType(HttpMediaTypeNotSupportedException e) {
+        return build(HttpStatus.UNSUPPORTED_MEDIA_TYPE, ErrorCode.UNSUPPORTED_MEDIA_TYPE,
+                "El tipo de contenido no está soportado: envía el cuerpo como application/json");
     }
 
     @ExceptionHandler(MissingServletRequestParameterException.class)
     ResponseEntity<ErrorResponse> missingParam(MissingServletRequestParameterException e) {
         String hint = "date".equals(e.getParameterName()) ? " (formato yyyy-MM-dd, por ejemplo 2026-09-29)" : "";
-        return build(HttpStatus.BAD_REQUEST, "MISSING_PARAMETER",
+        return build(HttpStatus.BAD_REQUEST, ErrorCode.MISSING_PARAMETER,
                 "Falta el parámetro obligatorio '" + e.getParameterName() + "'" + hint);
     }
 
@@ -71,35 +83,51 @@ public class GlobalExceptionHandler {
                 : e.getRequiredType() != null && Number.class.isAssignableFrom(
                 org.springframework.util.ClassUtils.resolvePrimitiveIfNecessary(e.getRequiredType()))
                 ? "un número" : "un valor válido";
-        return build(HttpStatus.BAD_REQUEST, "INVALID_PARAMETER",
+        return build(HttpStatus.BAD_REQUEST, ErrorCode.INVALID_PARAMETER,
                 "El parámetro '%s' debe ser %s, pero se recibió '%s'".formatted(e.getName(), expected, e.getValue()));
     }
 
     @ExceptionHandler(NoResourceFoundException.class)
     ResponseEntity<ErrorResponse> noResource(NoResourceFoundException e) {
-        return build(HttpStatus.NOT_FOUND, "NOT_FOUND", "La ruta '/" + e.getResourcePath()
+        return build(HttpStatus.NOT_FOUND, ErrorCode.NOT_FOUND, "La ruta '/" + e.getResourcePath()
                 + "' no existe. La documentación está en /swagger-ui/index.html");
     }
 
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
     ResponseEntity<ErrorResponse> wrongMethod(HttpRequestMethodNotSupportedException e) {
-        return build(HttpStatus.METHOD_NOT_ALLOWED, "METHOD_NOT_ALLOWED",
+        return build(HttpStatus.METHOD_NOT_ALLOWED, ErrorCode.METHOD_NOT_ALLOWED,
                 "El método " + e.getMethod() + " no está permitido en esta ruta");
     }
 
     @ExceptionHandler(ModelUnavailableException.class)
     ResponseEntity<ErrorResponse> modelUnavailable(ModelUnavailableException e) {
         log.warn("Modelo no disponible: {}", e.getMessage());
-        return build(HttpStatus.SERVICE_UNAVAILABLE, "MODEL_UNAVAILABLE", e.getMessage());
+        return build(HttpStatus.SERVICE_UNAVAILABLE, ErrorCode.MODEL_UNAVAILABLE, e.getMessage());
     }
 
     @ExceptionHandler(AgentExecutionException.class)
     ResponseEntity<ErrorResponse> agentFailure(AgentExecutionException e) {
         log.error("Fallo del agente", e);
-        return build(HttpStatus.INTERNAL_SERVER_ERROR, "AGENT_EXECUTION_ERROR", e.getMessage());
+        return build(HttpStatus.INTERNAL_SERVER_ERROR, ErrorCode.AGENT_EXECUTION_ERROR, e.getMessage());
     }
 
-    private static ResponseEntity<ErrorResponse> build(HttpStatus status, String code, String message) {
+    /**
+     * Red de seguridad: ninguna respuesta de error debe salir con el formato por defecto de Spring ni exponer
+     * detalles internos. Los errores de Spring MVC que traen su propio estado conservan ese estado.
+     */
+    @ExceptionHandler(Exception.class)
+    ResponseEntity<ErrorResponse> unexpected(Exception e) {
+        if (e instanceof org.springframework.web.ErrorResponse mvc) {
+            HttpStatusCode status = mvc.getStatusCode();
+            return ResponseEntity.status(status).body(ErrorResponse.of(ErrorCode.HTTP_ERROR,
+                    "La petición no pudo procesarse (HTTP " + status.value() + ")"));
+        }
+        log.error("Error no previsto", e);
+        return build(HttpStatus.INTERNAL_SERVER_ERROR, ErrorCode.INTERNAL_ERROR,
+                "Ocurrió un error interno. Revisa el registro de la aplicación.");
+    }
+
+    private static ResponseEntity<ErrorResponse> build(HttpStatus status, ErrorCode code, String message) {
         return ResponseEntity.status(status).body(ErrorResponse.of(code, message));
     }
 }
