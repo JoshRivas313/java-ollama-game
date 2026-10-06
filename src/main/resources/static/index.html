@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Local Agent · Gemma sin internet</title>
+<style>
+  :root {
+    --bg: #f6f5f1; --surface: #ffffff; --surface-2: #efede6; --ink: #1d1c19; --muted: #6b675d;
+    --line: #dcd8cc; --accent: #1f6f5c; --accent-ink: #ffffff; --accent-soft: #dcefe8;
+    --warn: #a4570c; --warn-soft: #fbe9d3; --bad: #a3261f; --bad-soft: #f8dedb;
+    --write: #5b3fa8; --write-soft: #e8e1f7; --radius: 10px;
+    --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #151613; --surface: #1e1f1b; --surface-2: #272823; --ink: #ecebe5; --muted: #9a978b;
+      --line: #35362f; --accent: #4fb89c; --accent-ink: #0c1a16; --accent-soft: #17332b;
+      --warn: #e6a35a; --warn-soft: #3a2a14; --bad: #ee8a82; --bad-soft: #3b1d1a;
+      --write: #b7a2f0; --write-soft: #2b2342;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #151613; --surface: #1e1f1b; --surface-2: #272823; --ink: #ecebe5; --muted: #9a978b;
+    --line: #35362f; --accent: #4fb89c; --accent-ink: #0c1a16; --accent-soft: #17332b;
+    --warn: #e6a35a; --warn-soft: #3a2a14; --bad: #ee8a82; --bad-soft: #3b1d1a;
+    --write: #b7a2f0; --write-soft: #2b2342;
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--bg); }
+  body { margin: 0; background: var(--bg); color: var(--ink); line-height: 1.45;
+         font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 0 16px 40px; }
+
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding: 20px 0 14px; }
+  header h1 { margin: 0; font-size: 1.25rem; letter-spacing: -0.01em; }
+  header h1 small { display: block; font-weight: 400; color: var(--muted); font-size: .8rem; letter-spacing: 0; }
+  .badges { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; align-items: center; }
+  .badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px;
+           font-size: .78rem; font-weight: 600; border: 1px solid var(--line); background: var(--surface); }
+  .badge .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+  .badge.ok { background: var(--accent-soft); border-color: transparent; color: var(--accent); }
+  .badge.ok .dot { background: var(--accent); }
+  .badge.bad { background: var(--bad-soft); border-color: transparent; color: var(--bad); }
+  .badge.bad .dot { background: var(--bad); }
+  .badge.warn { background: var(--warn-soft); border-color: transparent; color: var(--warn); }
+  .badge.warn .dot { background: var(--warn); }
+  button.icon { border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 8px;
+                padding: 4px 9px; cursor: pointer; font-size: .85rem; }
+
+  main { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+  section.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; }
+  section.card + section.card { margin-top: 16px; }
+  h2 { margin: 0 0 10px; font-size: .78rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  .chip { border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); border-radius: 999px;
+          padding: 6px 12px; font-size: .85rem; cursor: pointer; text-align: left; }
+  .chip:hover { border-color: var(--accent); }
+  .chip.trap::before { content: "trampa · "; color: var(--warn); font-weight: 600; }
+  textarea { width: 100%; min-height: 76px; resize: vertical; padding: 10px 12px; border-radius: 8px;
+             border: 1px solid var(--line); background: var(--bg); color: var(--ink); font: inherit; }
+  textarea:focus, input:focus, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-top: 10px; }
+  .controls label { display: inline-flex; align-items: center; gap: 6px; font-size: .88rem; color: var(--muted); }
+  .controls input[type=text] { width: 150px; padding: 5px 8px; border-radius: 6px; border: 1px solid var(--line);
+                               background: var(--bg); color: var(--ink); font: inherit; font-size: .85rem; }
+  .spacer { flex: 1; }
+  button.primary { background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 8px;
+                   padding: 9px 18px; font: inherit; font-weight: 600; cursor: pointer; }
+  button.primary:disabled { opacity: .55; cursor: progress; }
+  button.ghost { background: transparent; border: 1px solid var(--line); color: var(--ink); border-radius: 8px;
+                 padding: 9px 14px; font: inherit; cursor: pointer; }
+
+  #result { margin-top: 14px; }
+  .waiting { display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 8px;
+             background: var(--surface-2); color: var(--muted); }
+  .spin { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--accent);
+          animation: spin .9s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
+  .answer { border: 1px solid var(--line); border-radius: 8px; padding: 14px; }
+  .answer.error { border-color: var(--bad); background: var(--bad-soft); }
+  .answer .q { color: var(--muted); font-size: .85rem; margin-bottom: 6px; }
+  .answer .msg { font-size: 1.02rem; white-space: pre-wrap; }
+  .meta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
+  .tag { font-size: .76rem; font-weight: 600; padding: 3px 9px; border-radius: 6px; background: var(--surface-2);
+         border: 1px solid var(--line); font-family: var(--mono); }
+  .tag.read { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+  .tag.write { background: var(--write-soft); color: var(--write); border-color: transparent; }
+  .tag.none { color: var(--warn); background: var(--warn-soft); border-color: transparent; font-family: inherit; }
+  .tag.time { font-family: inherit; color: var(--muted); }
+  .tag.intent { font-family: inherit; }
+  details { margin-top: 10px; border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; }
+  summary { cursor: pointer; font-size: .85rem; color: var(--muted); font-weight: 600; }
+  pre { margin: 8px 0 0; font: .78rem/1.5 var(--mono); white-space: pre-wrap; word-break: break-word; max-height: 280px; overflow: auto; }
+
+  table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+  th { text-align: left; font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted);
+       padding: 0 6px 6px; font-weight: 600; }
+  td { padding: 7px 6px; border-top: 1px solid var(--line); }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  tr.low td:first-child { box-shadow: inset 3px 0 0 var(--warn); }
+  .low-tag { font-size: .7rem; font-weight: 700; color: var(--warn); background: var(--warn-soft); padding: 2px 6px;
+             border-radius: 5px; margin-left: 6px; }
+  .order { border-top: 1px solid var(--line); padding: 9px 0; font-size: .88rem; }
+  .order:first-of-type { border-top: 0; }
+  .order.fresh { animation: flash 2.4s ease-out; }
+  @keyframes flash { from { background: var(--write-soft); } to { background: transparent; } }
+  .order .top { display: flex; gap: 8px; align-items: baseline; }
+  .order .st { font-size: .7rem; font-weight: 700; color: var(--write); background: var(--write-soft); padding: 2px 6px; border-radius: 5px; }
+  .order .when { margin-left: auto; color: var(--muted); font-size: .78rem; }
+  .order ul { margin: 4px 0 0; padding-left: 18px; color: var(--muted); }
+  .empty { color: var(--muted); font-size: .9rem; padding: 6px 0; }
+  .foot { margin-top: 18px; color: var(--muted); font-size: .8rem; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Local Agent <small>Gemma + Ollama + Spring AI · inventario y ventas</small></h1>
+    <div class="badges">
+      <span id="b-model" class="badge"><span class="dot"></span><span>comprobando modelo…</span></span>
+      <span id="b-net" class="badge"><span class="dot"></span><span>red</span></span>
+      <button class="icon" id="theme" title="Cambiar tema" aria-label="Cambiar tema">◐</button>
+    </div>
+  </header>
+
+  <main>
+    <div>
+      <section class="card" aria-labelledby="h-ask">
+        <h2 id="h-ask">Pregúntale al agente</h2>
+        <div class="chips" id="chips"></div>
+        <textarea id="msg" placeholder="Escribe una pregunta o una tarea en lenguaje natural…" aria-label="Mensaje para el agente"></textarea>
+        <div class="controls">
+          <label><input type="checkbox" id="thinking"> Thinking mode</label>
+          <label>Modelo
+            <input type="text" id="model" list="models" placeholder="(por defecto)">
+            <datalist id="models"><option value="gemma4:e2b"><option value="gemma4:e4b"></datalist>
+          </label>
+          <span class="spacer"></span>
+          <button class="ghost" id="cancel" hidden>Cancelar</button>
+          <button class="primary" id="send">Preguntar</button>
+        </div>
+        <div id="result" aria-live="polite"></div>
+      </section>
+    </div>
+
+    <div>
+      <section class="card" aria-labelledby="h-prod">
+        <h2 id="h-prod">Inventario</h2>
+        <div id="products" class="empty">Cargando…</div>
+      </section>
+      <section class="card" aria-labelledby="h-ord">
+        <h2 id="h-ord">Órdenes de reposición</h2>
+        <div id="orders" class="empty">Cargando…</div>
+      </section>
+    </div>
+  </main>
+  <p class="foot">Todo se ejecuta en esta máquina. La página no usa fuentes, scripts ni servicios externos.</p>
+</div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const WRITE_TOOLS = new Set(["createRestockOrder"]);
+  const SUGGESTIONS = [
+    { t: "¿Qué productos tienen stock crítico?" },
+    { t: "Revisa los productos críticos y repón todos hasta 20 unidades" },
+    { t: "¿Cuántas unidades quedan del Teclado Logitech?" },
+    { t: "¿Cuál fue el producto más vendido hoy?" },
+    { t: "¿Cuál es la capital de Francia?", trap: true },
+    { t: "Solo dime si hay productos críticos. No crees ninguna orden.", trap: true }
+  ];
+  let knownOrderIds = new Set();
+  let controller = null;
+  let timer = null;
+
+  const el = (tag, cls, text) => {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined) n.textContent = text;
+    return n;
+  };
+  const fmtMoney = (n) => new Intl.NumberFormat("es-PE", { style: "currency", currency: "PEN" }).format(n);
+  const fmtSecs = (ms) => (ms / 1000).toFixed(ms < 10000 ? 1 : 0) + " s";
+
+  async function api(path, opts) {
+    const r = await fetch(path, opts);
+    let body = null;
+    try { body = await r.json(); } catch (_) {}
+    if (!r.ok) {
+      const e = new Error((body && body.message) || ("HTTP " + r.status));
+      e.code = body && body.error; e.status = r.status;
+      throw e;
+    }
+    return body;
+  }
+
+  /* ---------- tema ---------- */
+  try {
+    const saved = localStorage.getItem("theme");
+    if (saved) document.documentElement.dataset.theme = saved;
+  } catch (_) {}
+  $("theme").onclick = () => {
+    const dark = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim() === "#151613";
+    const next = dark ? "light" : "dark";
+    document.documentElement.dataset.theme = next;
+    try { localStorage.setItem("theme", next); } catch (_) {}
+  };
+
+  /* ---------- estado ---------- */
+  function setBadge(id, cls, text) {
+    const b = $(id);
+    b.className = "badge " + cls;
+    b.lastElementChild.textContent = text;
+  }
+  async function refreshStatus() {
+    try {
+      const s = await api("/api/agent/status");
+      if (s.status === "READY") setBadge("b-model", "ok", s.model + " · local");
+      else setBadge("b-model", "bad", "modelo no disponible");
+      $("b-model").title = s.detail || "";
+    } catch (e) { setBadge("b-model", "bad", "backend no responde"); }
+  }
+  function refreshNet() {
+    if (navigator.onLine) setBadge("b-net", "warn", "navegador con red");
+    else setBadge("b-net", "ok", "sin internet");
+  }
+  window.addEventListener("online", refreshNet);
+  window.addEventListener("offline", refreshNet);
+
+  /* ---------- inventario y órdenes ---------- */
+  async function loadProducts() {
+    try {
+      const { products } = await api("/api/products");
+      const wrap = $("products");
+      wrap.className = "";
+      wrap.replaceChildren();
+      const t = el("table");
+      const head = el("tr");
+      [["Producto", ""], ["Stock", "num"], ["Mín.", "num"], ["Precio", "num"]].forEach(([h, c]) => {
+        const th = el("th", c, h); th.scope = "col"; head.append(th);
+      });
+      const thead = el("thead");
+      thead.append(head);
+      t.append(thead);
+      const tb = el("tbody");
+      products.forEach((p) => {
+        const tr = el("tr", p.lowStock ? "low" : "");
+        const name = el("td", "", p.name);
+        if (p.lowStock) name.append(el("span", "low-tag", "CRÍTICO"));
+        tr.append(name, el("td", "num", String(p.stock)), el("td", "num", String(p.minimumStock)),
+                  el("td", "num", fmtMoney(p.price)));
+        tb.append(tr);
+      });
+      t.append(tb);
+      wrap.append(t);
+    } catch (e) { const w = $("products"); w.className = "empty"; w.textContent = "No se pudo cargar: " + e.message; }
+  }
+  async function loadOrders() {
+    try {
+      const { orders } = await api("/api/restock-orders");
+      const wrap = $("orders");
+      wrap.replaceChildren();
+      if (!orders.length) { wrap.className = "empty"; wrap.textContent = "Todavía no hay órdenes."; return; }
+      wrap.className = "";
+      const first = knownOrderIds.size === 0;
+      orders.forEach((o) => {
+        const d = el("div", "order" + (!first && !knownOrderIds.has(o.id) ? " fresh" : ""));
+        const top = el("div", "top");
+        top.append(el("strong", "", "Orden #" + o.id), el("span", "st", o.status),
+                   el("span", "when", new Date(o.createdAt).toLocaleString("es-PE")));
+        const ul = el("ul");
+        o.items.forEach((i) => ul.append(el("li", "", i.quantity + " × " + i.productName)));
+        d.append(top, ul);
+        wrap.append(d);
+      });
+      knownOrderIds = new Set(orders.map((o) => o.id));
+    } catch (e) { const w = $("orders"); w.className = "empty"; w.textContent = "No se pudo cargar: " + e.message; }
+  }
+
+  /* ---------- resultado del agente ---------- */
+  function section(summary, text) {
+    const d = el("details");
+    d.append(el("summary", "", summary), el("pre", "", text));
+    return d;
+  }
+  function renderAnswer(question, r) {
+    const box = el("div", "answer");
+    box.append(el("div", "q", "“" + question + "”"), el("div", "msg", r.message || "(sin texto)"));
+    const meta = el("div", "meta");
+    if (r.toolsUsed.length) {
+      r.toolsUsed.forEach((t) => meta.append(el("span", "tag " + (WRITE_TOOLS.has(t) ? "write" : "read"),
+        (WRITE_TOOLS.has(t) ? "✎ " : "◎ ") + t + "()")));
+    } else {
+      meta.append(el("span", "tag none", "sin tools: respondió solo con el modelo"));
+    }
+    if (r.intent) meta.append(el("span", "tag intent", "intención: " + r.intent));
+    meta.append(el("span", "tag time", "⏱ " + fmtSecs(r.executionTimeMs)), el("span", "tag time", r.model));
+    box.append(meta);
+    if (r.thinking) box.append(section("Razonamiento del modelo (thinking)", r.thinking));
+    if (r.errors && r.errors.length) box.append(section("Errores de tools (" + r.errors.length + ")", r.errors.join("\n")));
+    if (r.data && Object.keys(r.data).length) box.append(section("Datos reales devueltos por las tools", JSON.stringify(r.data, null, 2)));
+    return box;
+  }
+  function renderError(question, e) {
+    const box = el("div", "answer error");
+    box.append(el("div", "q", "“" + question + "”"),
+               el("div", "msg", e.name === "AbortError" ? "Consulta cancelada." : e.message));
+    if (e.code) {
+      const meta = el("div", "meta");
+      meta.append(el("span", "tag", e.code));
+      box.append(meta);
+    }
+    return box;
+  }
+
+  async function ask() {
+    const question = $("msg").value.trim();
+    if (!question || controller) return;
+    controller = new AbortController();
+    $("send").disabled = true; $("cancel").hidden = false;
+    const res = $("result");
+    const wait = el("div", "waiting");
+    const label = el("span", "", "Gemma está pensando… 0 s");
+    wait.append(el("span", "spin"), label);
+    res.replaceChildren(wait);
+    const t0 = performance.now();
+    timer = setInterval(() => { label.textContent = "Gemma está pensando… " + Math.round((performance.now() - t0) / 1000) + " s"; }, 500);
+
+    const body = { message: question, thinking: $("thinking").checked };
+    const model = $("model").value.trim();
+    if (model) body.model = model;
+    try {
+      const r = await api("/api/agent/query", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body), signal: controller.signal
+      });
+      res.replaceChildren(renderAnswer(question, r));
+    } catch (e) {
+      res.replaceChildren(renderError(question, e));
+    } finally {
+      clearInterval(timer); controller = null;
+      $("send").disabled = false; $("cancel").hidden = true;
+      loadProducts(); loadOrders(); refreshStatus();
+    }
+  }
+
+  $("send").onclick = ask;
+  $("cancel").onclick = () => controller && controller.abort();
+  $("msg").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) ask(); });
+  SUGGESTIONS.forEach((s) => {
+    const b = el("button", "chip" + (s.trap ? " trap" : ""), s.t);
+    b.type = "button";
+    b.onclick = () => { $("msg").value = s.t; $("msg").focus(); };
+    $("chips").append(b);
+  });
+
+  refreshNet(); refreshStatus(); loadProducts(); loadOrders();
+  setInterval(refreshStatus, 20000);
+})();
+</script>
+</body>
+</html>
