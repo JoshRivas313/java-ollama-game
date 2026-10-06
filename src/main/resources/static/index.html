@@ -174,15 +174,43 @@
   .answer { border-top: 2px solid var(--text); padding-top: var(--s-4); }
   .answer.error { border-top-color: var(--error); }
   .q { margin: 0 0 var(--s-3); font: var(--fs-data) var(--font-mono); color: var(--text-muted); }
-  .decision-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); margin-bottom: var(--s-4); }
-  .lbl { font: 700 var(--fs-label) var(--font-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--text-muted); }
-  .tool { padding: var(--s-1) var(--s-3); border: 2px solid; border-radius: var(--r-0);
-          font: 700 var(--fs-data) var(--font-mono); }
-  .tool.read { color: var(--verified); }
-  .tool.write { color: var(--decision); }
-  .notool { margin: 0 0 var(--s-4); padding: var(--s-3) var(--s-4); border-left: 4px solid var(--alert);
-            background: var(--surface-sunk); font: var(--fs-data)/1.5 var(--font-mono); }
-  .notool.ok { border-left-color: var(--verified); }
+  /* Registro: pasos conectados por la línea de traza (cada nodo es un paso de la corrida) */
+  .trace { list-style: none; margin: var(--s-4) 0 0; padding: 0; }
+  .trace > li { position: relative; padding: 0 0 var(--s-6) var(--s-6);
+                animation: rise var(--t-step) ease-out both; animation-delay: calc(var(--i, 0) * 140ms); }
+  .trace > li::before { content: ""; position: absolute; left: 4px; top: 16px; bottom: 0; width: 2px; background: var(--rule-strong); }
+  .trace > li:last-child { padding-bottom: 0; }
+  .trace > li:last-child::before { display: none; }
+  .node { position: absolute; left: 0; top: 2px; width: 10px; height: 10px; border: 2px solid var(--text); background: var(--surface); }
+  .node.decision { background: var(--decision); border-color: var(--decision); }
+  .node.verified { background: var(--verified); border-color: var(--verified); }
+  .node.alert { background: var(--alert); border-color: var(--alert); }
+  .tr-h { display: flex; align-items: baseline; gap: var(--s-3); margin-bottom: var(--s-3); }
+  .tr-h h3 { margin: 0; font: 700 var(--fs-label) var(--font-mono); text-transform: uppercase; letter-spacing: .1em; }
+  @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+  /* Las cuatro herramientas disponibles; se marca la que eligió el modelo */
+  .sockets { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s-2); }
+  .socket { padding: var(--s-1) var(--s-3); border: 2px solid var(--rule-strong); color: var(--text-muted);
+            font: var(--fs-data) var(--font-mono); }
+  .socket.on { font-weight: 700; background: var(--surface-sunk); }
+  .socket.on.read { border-color: var(--verified); color: var(--verified); }
+  .socket.on.write { border-color: var(--decision); color: var(--decision); }
+  .cmp { margin: var(--s-3) 0 0; font: var(--fs-data)/1.7 var(--font-mono); }
+  .cmp .good { color: var(--verified); font-weight: 700; }
+  .cmp .bad { color: var(--alert); font-weight: 700; }
+  .callout { margin: var(--s-3) 0 0; padding: var(--s-3) var(--s-4); border-left: 4px solid var(--alert);
+             background: var(--surface-sunk); font: var(--fs-data)/1.5 var(--font-mono); }
+  .callout.ok { border-left-color: var(--verified); }
+  .data { margin: 0 0 var(--s-4); }
+  .data-h { margin: 0 0 var(--s-1); font: 700 var(--fs-data) var(--font-mono); color: var(--verified); }
+  table.mini { border-collapse: collapse; font: var(--fs-data) var(--font-mono); }
+  table.mini th { padding: 0 var(--s-4) var(--s-1) 0; text-align: left; border-bottom: 1px solid var(--text);
+                  font-size: var(--fs-label); letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); }
+  table.mini td { padding: var(--s-1) var(--s-4) var(--s-1) 0; border-top: 1px solid var(--rule); }
+  table.mini th.num, table.mini td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .effect { margin: 0; font: var(--fs-data)/1.5 var(--font-mono); }
+  .effect.write { color: var(--decision); font-weight: 700; }
   .msg { margin: 0; max-width: 62ch; font-size: var(--fs-answer); line-height: 1.5; white-space: pre-wrap; }
   .meta { margin: var(--s-4) 0 0; font: var(--fs-data) var(--font-mono); color: var(--text-muted); }
   .hint { margin: var(--s-3) 0 0; max-width: 60ch; }
@@ -220,7 +248,7 @@
           text-decoration-color: var(--decision); }
 
   @media (prefers-reduced-motion: reduce) {
-    .clock::after, .order.fresh { animation: none; }
+    .clock::after, .order.fresh, .trace > li { animation: none; }
     * { transition-duration: 0ms !important; }
   }
 </style>
@@ -282,14 +310,20 @@
 (() => {
   const $ = (id) => document.getElementById(id);
   const root = document.documentElement;
-  const WRITE_TOOLS = new Set(["createRestockOrder"]);
   const SUGGESTIONS = [
-    { t: "¿Qué productos tienen stock crítico?" },
-    { t: "Revisa los productos críticos y repón todos hasta 20 unidades" },
-    { t: "¿Cuántas unidades quedan del Teclado Logitech?" },
-    { t: "¿Cuál fue el producto más vendido hoy?" },
-    { t: "¿Cuál es la capital de Francia?", trap: true },
-    { t: "Solo dime si hay productos críticos. No crees ninguna orden.", trap: true }
+    { t: "¿Qué productos tienen stock crítico?", expect: ["getLowStockProducts"] },
+    { t: "Revisa los productos críticos y repón todos hasta 20 unidades", expect: ["getLowStockProducts", "createRestockOrder"] },
+    { t: "¿Cuántas unidades quedan del Teclado Logitech?", expect: ["getProductByName"] },
+    { t: "¿Cuál fue el producto más vendido hoy?", expect: ["getSalesSummary"] },
+    { t: "¿Cuál es la capital de Francia?", trap: true, expect: [] },
+    { t: "Solo dime si hay productos críticos. No crees ninguna orden.", trap: true, expect: ["getLowStockProducts"] }
+  ];
+  const EXPECTED = Object.fromEntries(SUGGESTIONS.map((x) => [x.t, x.expect]));
+  const ALL_TOOLS = [
+    { name: "getProductByName", kind: "read" },
+    { name: "getLowStockProducts", kind: "read" },
+    { name: "getSalesSummary", kind: "read" },
+    { name: "createRestockOrder", kind: "write" }
   ];
   let knownOrderIds = new Set();
   let controller = null;
@@ -397,25 +431,98 @@
   function fold(summary, text) {
     return el("details", "fold", null, el("summary", "", summary), el("pre", "", text));
   }
-  function renderAnswer(question, r) {
-    const box = el("article", "answer");
-    box.append(el("p", "q", "“" + question + "”"));
-    if (r.toolsUsed.length) {
-      box.append(el("div", "decision-row", null, el("span", "lbl", "el modelo decidió usar"),
-        ...r.toolsUsed.map((t) => el("span", "tool " + (WRITE_TOOLS.has(t) ? "write" : "read"),
-          (WRITE_TOOLS.has(t) ? "■ " : "○ ") + t + "()"))));
-    } else if (r.intent === "OUT_OF_SCOPE") {
-      box.append(el("p", "notool ok", "Sin herramientas: correcto, la pregunta no trata de inventario ni ventas."));
-    } else {
-      box.append(el("p", "notool", "Sin herramientas: el modelo respondió solo con su propio conocimiento, sin consultar la base de datos. Verifica la respuesta."));
+  // Misma clasificación que usa el backend en /evaluate.
+  function verdict(expected, actual) {
+    const e = new Set(expected), a = new Set(actual);
+    const missing = expected.some((t) => !a.has(t)), extra = actual.some((t) => !e.has(t));
+    if (!missing && !extra) return "CORRECT";
+    if (missing && extra) return "WRONG_TOOL";
+    return missing ? "MISSING_TOOL" : "UNNECESSARY_TOOL";
+  }
+  const names = (list) => list.length ? list.map((t) => t + "()").join(", ") : "ninguna";
+
+  function step(i, n, title, nodeCls, ...kids) {
+    const num = el("span", "step-n", n); num.setAttribute("aria-hidden", "true");
+    const li = el("li", "", null, el("span", "node " + (nodeCls || "")),
+                  el("div", "tr-h", null, num, el("h3", "", title)), ...kids);
+    li.style.setProperty("--i", i);
+    return li;
+  }
+  // Vista compacta de lo que devolvió la base (el JSON completo queda plegado).
+  function dataBlock(tool, val) {
+    const head = el("p", "data-h", tool + "()");
+    if (Array.isArray(val) && val.length && typeof val[0] === "object") {
+      const preferred = ["name", "stock", "minimumStock"].filter((k) => k in val[0]);
+      const cols = preferred.length ? preferred : Object.keys(val[0]).slice(0, 3);
+      const table = el("table", "mini", null,
+        el("thead", "", null, el("tr", "", null, ...cols.map((c) => {
+          const th = el("th", typeof val[0][c] === "number" ? "num" : "", c); th.scope = "col"; return th; }))),
+        el("tbody", "", null, ...val.slice(0, 8).map((row) => el("tr", "", null,
+          ...cols.map((c) => el("td", typeof row[c] === "number" ? "num" : "", String(row[c])))))));
+      return el("div", "data", null, head, table, el("p", "hint", val.length > 8 ? "… y " + (val.length - 8) + " más" : ""));
     }
-    box.append(el("p", "msg", r.message || "(sin texto)"));
-    box.append(el("p", "meta", [r.intent ? "intención " + r.intent : null, "⏱ " + fmtSecs(r.executionTimeMs), r.model]
-      .filter(Boolean).join("  ·  ")));
-    if (r.thinking) box.append(fold("Razonamiento del modelo (thinking)", r.thinking));
-    if (r.errors && r.errors.length) box.append(fold("Errores de tools (" + r.errors.length + ")", r.errors.join("\n")));
-    if (r.data && Object.keys(r.data).length) box.append(fold("Datos reales devueltos por las tools", JSON.stringify(r.data, null, 2)));
-    return box;
+    if (val && typeof val === "object" && !Array.isArray(val)) {
+      const lines = Object.entries(val).filter(([, v]) => !Array.isArray(v))
+        .map(([k, v]) => k + ": " + (v !== null && typeof v === "object" ? JSON.stringify(v) : v));
+      if (Array.isArray(val.items)) val.items.forEach((i) => lines.push("  · " + (i.productName || i.productId) + " × " + (i.requestedQuantity ?? i.quantity)));
+      return el("div", "data", null, head, el("pre", "", lines.join("\n")));
+    }
+    return el("div", "data", null, head, el("pre", "", JSON.stringify(val)));
+  }
+
+  function renderAnswer(question, r) {
+    const used = new Set(r.toolsUsed);
+    const data = r.data || {};
+    const created = data.createRestockOrder;
+    const wrote = used.has("createRestockOrder");
+
+    // 02 · DECISIÓN
+    const sockets = el("ul", "sockets", null, ...ALL_TOOLS.map((t) => {
+      const on = used.has(t.name);
+      const li = el("li", "socket" + (on ? " on " + t.kind : ""), (on ? "✓ " : "") + (t.kind === "write" ? "■ " : "○ ") + t.name + "()");
+      li.append(el("span", "sr-only", on ? " (elegida)" : " (no usada)"));
+      return li;
+    }));
+    const decisionKids = [sockets];
+    const expected = EXPECTED[question];
+    if (expected) {
+      const v = verdict(expected, r.toolsUsed);
+      const ok = v === "CORRECT";
+      decisionKids.push(el("p", "cmp", null,
+        el("span", "", "esperado " + names(expected) + "  ·  real " + names(r.toolsUsed) + "  →  "),
+        el("span", ok ? "good" : "bad", ok ? "✓ correcto" : "✗ " + v)));
+    }
+    if (!r.toolsUsed.length) {
+      decisionKids.push(r.intent === "OUT_OF_SCOPE"
+        ? el("p", "callout ok", "Sin herramientas: correcto, la pregunta no trata de inventario ni ventas.")
+        : el("p", "callout", "Sin herramientas: el modelo respondió solo con su propio conocimiento, sin consultar la base de datos. Verifica la respuesta."));
+    }
+    if (r.thinking) decisionKids.push(fold("Razonamiento del modelo (thinking)", r.thinking));
+
+    // 03 · DATOS
+    const dataKids = Object.keys(data).length
+      ? Object.entries(data).map(([tool, val]) => dataBlock(tool, val))
+      : [el("p", "callout", "No hay datos de la base: la respuesta no se apoya en ninguna consulta.")];
+    if (r.errors && r.errors.length) dataKids.push(fold("Errores de tools (" + r.errors.length + ")", r.errors.join("\n")));
+    if (Object.keys(data).length) dataKids.push(fold("JSON completo devuelto por las tools", JSON.stringify(data, null, 2)));
+
+    // 04 · EFECTO
+    const effect = created
+      ? el("p", "effect write", "■ Se creó la orden #" + created.id + " con " + created.items.length + " producto(s). Aparece en el libro mayor (B).")
+      : wrote
+        ? el("p", "effect", "■ La herramienta de escritura falló: no se creó ninguna orden.")
+        : el("p", "effect", "○ Solo lectura: la base de datos no cambió.");
+
+    // 05 · RESPUESTA
+    const meta = [r.intent ? "intención " + r.intent : null, "⏱ " + fmtSecs(r.executionTimeMs), r.model].filter(Boolean).join("  ·  ");
+
+    return el("article", "answer", null,
+      el("p", "q", "“" + question + "”"),
+      el("ol", "trace", null,
+        step(0, "02", "Decisión", r.toolsUsed.length ? "decision" : "alert", ...decisionKids),
+        step(1, "03", "Datos", Object.keys(data).length ? "verified" : "alert", ...dataKids),
+        step(2, "04", "Efecto", created ? "decision" : "", effect),
+        step(3, "05", "Respuesta", "", el("p", "msg", r.message || "(sin texto)"), el("p", "meta", meta))));
   }
   function describeError(e) {
     const raw = e.message || "";
