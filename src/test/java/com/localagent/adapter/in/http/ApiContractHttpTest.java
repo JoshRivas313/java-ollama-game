@@ -1,0 +1,163 @@
+package com.localagent.adapter.in.http;
+
+import com.localagent.adapter.config.JsonConfig;
+import com.localagent.application.dto.RestockOrderResult;
+import com.localagent.application.port.in.AskAgentUseCase;
+import com.localagent.application.port.in.CreateRestockOrderUseCase;
+import com.localagent.application.port.in.EvaluateAgentUseCase;
+import com.localagent.application.port.in.GetLowStockProductsUseCase;
+import com.localagent.application.port.in.GetProductUseCase;
+import com.localagent.application.port.in.GetRestockOrdersUseCase;
+import com.localagent.application.port.in.GetSalesSummaryUseCase;
+import com.localagent.domain.exception.ProductNotFoundException;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+/**
+ * Contrato de la API: cada error sale con {success:false, error, message}, con un código estable y sin exponer
+ * detalles internos. Los casos salen del QA manual (500 con listas nulas, 415 con formato de Spring, números
+ * convertidos en silencio).
+ */
+@WebMvcTest
+@Import(JsonConfig.class)
+class ApiContractHttpTest {
+
+    @Autowired MockMvc mvc;
+    @MockitoBean AskAgentUseCase askAgent;
+    @MockitoBean EvaluateAgentUseCase evaluateAgent;
+    @MockitoBean GetProductUseCase getProduct;
+    @MockitoBean GetLowStockProductsUseCase getLowStock;
+    @MockitoBean GetSalesSummaryUseCase getSalesSummary;
+    @MockitoBean CreateRestockOrderUseCase createRestock;
+    @MockitoBean GetRestockOrdersUseCase getRestockOrders;
+
+    private ResultActions postJson(String path, String json) throws Exception {
+        return mvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content(json));
+    }
+
+    private static ResultActions assertError(ResultActions r, int status, String code) throws Exception {
+        return r.andExpect(status().is(status))
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.error").value(code))
+                .andExpect(jsonPath("$.message").isNotEmpty());
+    }
+
+    // ---------- entrada estricta ----------
+
+    @Test
+    void unItemNuloEnLaListaEsUn400YNoUn500() throws Exception {
+        assertError(postJson("/api/restock-orders", "{\"items\":[null]}"), 400, "VALIDATION_ERROR");
+    }
+
+    @Test
+    void unaCantidadDecimalSeRechazaEnLugarDeTruncarla() throws Exception {
+        assertError(postJson("/api/restock-orders", "{\"items\":[{\"productId\":2,\"quantity\":2.5}]}"),
+                400, "MALFORMED_REQUEST");
+    }
+
+    @Test
+    void unaCantidadComoTextoSeRechaza() throws Exception {
+        assertError(postJson("/api/restock-orders", "{\"items\":[{\"productId\":2,\"quantity\":\"abc\"}]}"),
+                400, "MALFORMED_REQUEST");
+        assertError(postJson("/api/restock-orders", "{\"items\":[{\"productId\":2,\"quantity\":\"5\"}]}"),
+                400, "MALFORMED_REQUEST");
+    }
+
+    @Test
+    void unaCantidadFueraDeRangoDeEnteroSeRechaza() throws Exception {
+        assertError(postJson("/api/restock-orders", "{\"items\":[{\"productId\":2,\"quantity\":2147483648}]}"),
+                400, "MALFORMED_REQUEST");
+    }
+
+    @Test
+    void unMensajeNumericoNoSeEnviaAlModelo() throws Exception {
+        assertError(postJson("/api/agent/query", "{\"message\":123}"), 400, "MALFORMED_REQUEST");
+    }
+
+    @Test
+    void validacionesDeCampos() throws Exception {
+        assertError(postJson("/api/restock-orders", "{\"items\":[]}"), 400, "VALIDATION_ERROR");
+        assertError(postJson("/api/restock-orders", "{}"), 400, "VALIDATION_ERROR");
+        assertError(postJson("/api/restock-orders", "{\"items\":[{\"productId\":0,\"quantity\":1}]}"), 400, "VALIDATION_ERROR");
+        assertError(postJson("/api/restock-orders", "{\"items\":[{\"productId\":2,\"quantity\":0}]}"), 400, "VALIDATION_ERROR");
+        assertError(postJson("/api/agent/query", "{\"message\":\"   \"}"), 400, "VALIDATION_ERROR");
+        assertError(postJson("/api/agent/query", "{\"message\":\"" + "a".repeat(2001) + "\"}"), 400, "VALIDATION_ERROR");
+    }
+
+    // ---------- protocolo ----------
+
+    @Test
+    void jsonRotoYCuerpoVacio() throws Exception {
+        assertError(postJson("/api/restock-orders", "{\"items\": ["), 400, "MALFORMED_REQUEST");
+        assertError(postJson("/api/restock-orders", ""), 400, "MALFORMED_REQUEST");
+    }
+
+    @Test
+    void tipoDeContenidoIncorrectoSaleConFormatoUniforme() throws Exception {
+        assertError(mvc.perform(post("/api/restock-orders").contentType(MediaType.TEXT_PLAIN).content("{}")),
+                415, "UNSUPPORTED_MEDIA_TYPE");
+    }
+
+    @Test
+    void metodoNoPermitidoYRutaInexistente() throws Exception {
+        assertError(mvc.perform(delete("/api/restock-orders")), 405, "METHOD_NOT_ALLOWED");
+        assertError(mvc.perform(get("/api/agent/query")), 405, "METHOD_NOT_ALLOWED");
+        assertError(mvc.perform(get("/api/nada")), 404, "NOT_FOUND");
+    }
+
+    @Test
+    void parametrosDeFechaYDeRuta() throws Exception {
+        assertError(mvc.perform(get("/api/sales/summary")), 400, "MISSING_PARAMETER");
+        assertError(mvc.perform(get("/api/sales/summary").param("date", "ayer")), 400, "INVALID_PARAMETER");
+        assertError(mvc.perform(get("/api/products/abc")), 400, "INVALID_PARAMETER");
+    }
+
+    // ---------- negocio y fallos internos ----------
+
+    @Test
+    void productoInexistenteEsUn404ConSuCodigo() throws Exception {
+        when(getProduct.byId(anyLong())).thenThrow(ProductNotFoundException.withId(99));
+        assertError(mvc.perform(get("/api/products/99")), 404, "PRODUCT_NOT_FOUND")
+                .andExpect(jsonPath("$.message").value("No existe un producto con id 99"));
+    }
+
+    @Test
+    void unaExcepcionInesperadaNoFiltraDetallesInternos() throws Exception {
+        when(createRestock.create(anyList())).thenThrow(new IllegalStateException("clave interna: abc123"));
+        assertError(postJson("/api/restock-orders", "{\"items\":[{\"productId\":2,\"quantity\":1}]}"),
+                500, "INTERNAL_ERROR")
+                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("abc123"))));
+    }
+
+    @Test
+    void crearUnaOrdenValidaDevuelve201() throws Exception {
+        when(createRestock.create(anyList())).thenReturn(new RestockOrderResult(12L, "CREATED",
+                LocalDateTime.parse("2026-10-06T10:30:00"),
+                List.of(new RestockOrderResult.Item(2, "Teclado Logitech", 3, 17))));
+        postJson("/api/restock-orders", "{\"items\":[{\"productId\":2,\"quantity\":17}]}")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value(12))
+                .andExpect(jsonPath("$.status").value("CREATED"))
+                .andExpect(jsonPath("$.items[0].quantity").value(17));
+    }
+}

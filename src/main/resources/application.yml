@@ -11,6 +11,12 @@ spring:
     database-platform: org.hibernate.community.dialect.SQLiteDialect
     hibernate:
       ddl-auto: update
+  jackson:
+    # Lectura estricta: sin esto 2.5 se trunca a 2 y 123 se acepta como texto sin avisar.
+    deserialization:
+      accept-float-as-int: false
+    mapper:
+      allow-coercion-of-scalars: false
   http:
     client:
       # El modelo local puede tardar en cargar y razonar; damos margen amplio.
