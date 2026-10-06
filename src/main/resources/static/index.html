@@ -7,22 +7,22 @@
 <style>
   :root {
     --bg: #f6f5f1; --surface: #ffffff; --surface-2: #efede6; --ink: #1d1c19; --muted: #6b675d;
-    --line: #dcd8cc; --accent: #1f6f5c; --accent-ink: #ffffff; --accent-soft: #dcefe8;
-    --warn: #a4570c; --warn-soft: #fbe9d3; --bad: #a3261f; --bad-soft: #f8dedb;
+    --line: #dcd8cc; --line-strong: #857f70; --accent: #1f6f5c; --accent-ink: #ffffff; --accent-soft: #dcefe8;
+    --warn: #8a4707; --warn-soft: #fbe9d3; --bad: #a3261f; --bad-soft: #f8dedb;
     --write: #5b3fa8; --write-soft: #e8e1f7; --radius: 10px;
     --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
   }
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
       --bg: #151613; --surface: #1e1f1b; --surface-2: #272823; --ink: #ecebe5; --muted: #9a978b;
-      --line: #35362f; --accent: #4fb89c; --accent-ink: #0c1a16; --accent-soft: #17332b;
+      --line: #35362f; --line-strong: #77786c; --accent: #4fb89c; --accent-ink: #0c1a16; --accent-soft: #17332b;
       --warn: #e6a35a; --warn-soft: #3a2a14; --bad: #ee8a82; --bad-soft: #3b1d1a;
       --write: #b7a2f0; --write-soft: #2b2342;
     }
   }
   :root[data-theme="dark"] {
     --bg: #151613; --surface: #1e1f1b; --surface-2: #272823; --ink: #ecebe5; --muted: #9a978b;
-    --line: #35362f; --accent: #4fb89c; --accent-ink: #0c1a16; --accent-soft: #17332b;
+    --line: #35362f; --line-strong: #77786c; --accent: #4fb89c; --accent-ink: #0c1a16; --accent-soft: #17332b;
     --warn: #e6a35a; --warn-soft: #3a2a14; --bad: #ee8a82; --bad-soft: #3b1d1a;
     --write: #b7a2f0; --write-soft: #2b2342;
   }
@@ -45,7 +45,7 @@
   .badge.bad .dot { background: var(--bad); }
   .badge.warn { background: var(--warn-soft); border-color: transparent; color: var(--warn); }
   .badge.warn .dot { background: var(--warn); }
-  button.icon { border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 8px;
+  button.icon { border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); border-radius: 8px;
                 padding: 4px 9px; cursor: pointer; font-size: .85rem; }
 
   main { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 16px; align-items: start; }
@@ -55,22 +55,26 @@
   h2 { margin: 0 0 10px; font-size: .78rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
 
   .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
-  .chip { border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); border-radius: 999px;
+  .chip { border: 1px solid var(--line-strong); background: var(--surface-2); color: var(--ink); border-radius: 999px;
           padding: 6px 12px; font-size: .85rem; cursor: pointer; text-align: left; }
   .chip:hover { border-color: var(--accent); }
   .chip.trap::before { content: "trampa · "; color: var(--warn); font-weight: 600; }
   textarea { width: 100%; min-height: 76px; resize: vertical; padding: 10px 12px; border-radius: 8px;
-             border: 1px solid var(--line); background: var(--bg); color: var(--ink); font: inherit; }
+             border: 1px solid var(--line-strong); background: var(--bg); color: var(--ink); font: inherit; }
   textarea:focus, input:focus, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-top: 10px; }
   .controls label { display: inline-flex; align-items: center; gap: 6px; font-size: .88rem; color: var(--muted); }
-  .controls input[type=text] { width: 150px; padding: 5px 8px; border-radius: 6px; border: 1px solid var(--line);
+  .controls input[type=text] { width: 150px; padding: 5px 8px; border-radius: 6px; border: 1px solid var(--line-strong);
                                background: var(--bg); color: var(--ink); font: inherit; font-size: .85rem; }
   .spacer { flex: 1; }
   button.primary { background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 8px;
                    padding: 9px 18px; font: inherit; font-weight: 600; cursor: pointer; }
-  button.primary:disabled { opacity: .55; cursor: progress; }
-  button.ghost { background: transparent; border: 1px solid var(--line); color: var(--ink); border-radius: 8px;
+  /* Deshabilitado con contraste propio (no con opacity): sigue legible mientras el modelo responde. */
+  button.primary:disabled { background: var(--surface-2); color: var(--muted); border: 1px solid var(--line-strong); cursor: progress; }
+  .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
+             clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+  #result:focus { outline: none; }
+  button.ghost { background: transparent; border: 1px solid var(--line-strong); color: var(--ink); border-radius: 8px;
                  padding: 9px 14px; font: inherit; cursor: pointer; }
 
   #result { margin-top: 14px; }
@@ -143,7 +147,8 @@
           <button class="ghost" id="cancel" hidden>Cancelar</button>
           <button class="primary" id="send">Preguntar</button>
         </div>
-        <div id="result" aria-live="polite"></div>
+        <div id="result" tabindex="-1" aria-busy="false"></div>
+        <div id="live" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
       </section>
     </div>
 
@@ -184,6 +189,8 @@
     return n;
   };
   const fmtMoney = (n) => new Intl.NumberFormat("es-PE", { style: "currency", currency: "PEN" }).format(n);
+  // Mensajes cortos y puntuales para lectores de pantalla (el temporizador visible no se anuncia).
+  const announce = (text) => { const l = $("live"); l.textContent = ""; setTimeout(() => { l.textContent = text; }, 50); };
   const fmtSecs = (ms) => (ms / 1000).toFixed(ms < 10000 ? 1 : 0) + " s";
 
   async function api(path, opts) {
@@ -327,6 +334,9 @@
     const label = el("span", "", "Gemma está pensando… 0 s");
     wait.append(el("span", "spin"), label);
     res.replaceChildren(wait);
+    res.setAttribute("aria-busy", "true");
+    announce("Consultando al modelo local. Puede tardar un par de minutos.");
+    res.scrollIntoView({ block: "nearest" });
     const t0 = performance.now();
     timer = setInterval(() => { label.textContent = "Gemma está pensando… " + Math.round((performance.now() - t0) / 1000) + " s"; }, 500);
 
@@ -339,9 +349,15 @@
         body: JSON.stringify(body), signal: controller.signal
       });
       res.replaceChildren(renderAnswer(question, r));
+      announce("Respuesta lista. " + (r.toolsUsed.length ? "Herramientas usadas: " + r.toolsUsed.join(", ") + "." : "No se usaron herramientas.")
+               + " " + (r.message || ""));
     } catch (e) {
       res.replaceChildren(renderError(question, e));
+      announce(e.name === "AbortError" ? "Consulta cancelada." : "Error: " + e.message);
     } finally {
+      res.setAttribute("aria-busy", "false");
+      res.scrollIntoView({ block: "nearest" });
+      res.focus({ preventScroll: true });
       clearInterval(timer); controller = null;
       $("send").disabled = false; $("cancel").hidden = true;
       loadProducts(); loadOrders(); refreshStatus();
