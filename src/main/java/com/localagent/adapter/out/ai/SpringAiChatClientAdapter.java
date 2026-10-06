@@ -75,8 +75,12 @@ public class SpringAiChatClientAdapter implements AiModelPort {
     public ModelReply ask(String message, AgentOptions options) {
         String model = options.model() == null || options.model().isBlank() ? defaultModel : options.model();
         OllamaChatOptions.Builder chatOptions = OllamaChatOptions.builder().model(model);
+        // Sin thinking solicitado se desactiva de forma explícita: si no, Ollama razona por defecto y cada
+        // llamada genera cientos de tokens ocultos (en CPU, unos 9 tokens/s) que dominan la latencia.
         if (options.thinking()) {
             chatOptions.enableThinking();
+        } else {
+            chatOptions.disableThinking();
         }
         try {
             ChatResponse response = chatClient.prompt()
