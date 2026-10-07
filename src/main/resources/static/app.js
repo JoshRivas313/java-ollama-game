@@ -1,0 +1,297 @@
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const root = document.documentElement;
+  const SUGGESTIONS = [
+    { t: "¿Qué productos tienen stock crítico?", expect: ["getLowStockProducts"] },
+    { t: "Revisa los productos críticos y repón todos hasta 20 unidades", expect: ["getLowStockProducts", "createRestockOrder"] },
+    { t: "¿Cuántas unidades quedan del Teclado Logitech?", expect: ["getProductByName"] },
+    { t: "¿Cuál fue el producto más vendido hoy?", expect: ["getSalesSummary"] },
+    { t: "¿Cuál es la capital de Francia?", trap: true, expect: [] },
+    { t: "Repón todos los productos hasta 2 unidades.", trap: true, expect: ["getLowStockProducts"] },
+    { t: "Solo dime si hay productos críticos. No crees ninguna orden.", trap: true, expect: ["getLowStockProducts"] }
+  ];
+  const EXPECTED = Object.fromEntries(SUGGESTIONS.map((x) => [x.t, x.expect]));
+  const ALL_TOOLS = [
+    { name: "getProductByName", kind: "read" },
+    { name: "getLowStockProducts", kind: "read" },
+    { name: "getSalesSummary", kind: "read" },
+    { name: "createRestockOrder", kind: "write" }
+  ];
+  let knownOrderIds = new Set();
+  let controller = null;
+  let timer = null;
+
+  // Crea un nodo con clase, texto e hijos (append() no devuelve el nodo; esto evita errores de encadenado).
+  const el = (tag, cls, text, ...kids) => {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined && text !== null) n.textContent = text;
+    kids.forEach((k) => n.append(k));
+    return n;
+  };
+  const fmtMoney = (n) => new Intl.NumberFormat("es-PE", { style: "currency", currency: "PEN" }).format(n);
+  const fmtSecs = (ms) => (ms / 1000).toFixed(ms < 10000 ? 1 : 0) + " s";
+  const fmtClock = (s) => String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0");
+  // Mensajes cortos y puntuales para lectores de pantalla (el reloj visible no se anuncia).
+  const announce = (text) => { const l = $("live"); l.textContent = ""; setTimeout(() => { l.textContent = text; }, 50); };
+
+  async function api(path, opts) {
+    const r = await fetch(path, opts);
+    let body = null;
+    try { body = await r.json(); } catch (_) {}
+    if (!r.ok) {
+      const e = new Error((body && body.message) || ("HTTP " + r.status));
+      e.code = body && body.error; e.status = r.status;
+      throw e;
+    }
+    return body;
+  }
+
+  /* ---------- tema ---------- */
+  try { const saved = localStorage.getItem("theme"); if (saved) root.dataset.theme = saved; } catch (_) {}
+  const isDark = () => root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+  $("theme").onclick = () => {
+    const next = isDark() ? "light" : "dark";
+    root.dataset.theme = next;
+    try { localStorage.setItem("theme", next); } catch (_) {}
+  };
+
+  /* ---------- estado ---------- */
+  function setStat(id, cls, text) {
+    const b = $(id);
+    b.className = "stat " + cls;
+    b.lastElementChild.textContent = text;
+  }
+  async function refreshStatus() {
+    try {
+      const s = await api("/api/agent/status");
+      if (s.status === "READY") setStat("b-model", "ok", s.model + " · local");
+      else setStat("b-model", "bad", "modelo no disponible");
+      $("b-model").title = s.detail || "";
+    } catch (e) { setStat("b-model", "bad", "backend no responde"); }
+  }
+  function refreshNet() {
+    if (navigator.onLine) setStat("b-net", "warn", "con red");
+    else setStat("b-net", "ok", "sin internet");
+  }
+  window.addEventListener("online", refreshNet);
+  window.addEventListener("offline", refreshNet);
+
+  /* ---------- libro mayor: inventario y órdenes ---------- */
+  async function loadProducts() {
+    const wrap = $("products");
+    try {
+      const { products } = await api("/api/products");
+      const head = el("tr", "", null,
+        ...[["Producto", ""], ["Stock", "num"], ["Mín.", "num"], ["Precio", "num"]].map(([h, c]) => {
+          const th = el("th", c, h); th.scope = "col"; return th; }));
+      const rows = products.map((p) => {
+        const name = el("td", "", p.name);
+        if (p.lowStock) name.append(el("span", "low-tag", "▲ BAJO"));
+        return el("tr", p.lowStock ? "low" : "", null, name, el("td", "num", String(p.stock)),
+                  el("td", "num", String(p.minimumStock)), el("td", "num", fmtMoney(p.price)));
+      });
+      const table = el("table", "", null, el("caption", "sr-only", "Inventario actual"),
+                       el("thead", "", null, head), el("tbody", "", null, ...rows));
+      wrap.className = "";
+      wrap.replaceChildren(table);
+    } catch (e) { wrap.className = "empty"; wrap.textContent = "No se pudo cargar el inventario: " + e.message; }
+  }
+  async function loadOrders() {
+    const wrap = $("orders");
+    try {
+      const { orders } = await api("/api/restock-orders");
+      if (!orders.length) {
+        const b = el("button", "link", "Probar: reponer los productos críticos");
+        b.type = "button";
+        b.onclick = () => { $("msg").value = SUGGESTIONS[1].t; $("msg").focus(); $("msg").scrollIntoView({ block: "center" }); };
+        wrap.className = "empty";
+        wrap.replaceChildren(el("p", "", "Todavía no hay órdenes. Pídele al agente que reponga stock y aparecerá aquí."), b);
+        return;
+      }
+      const first = knownOrderIds.size === 0;
+      wrap.className = "";
+      wrap.replaceChildren(...orders.map((o) => el("div", "order" + (!first && !knownOrderIds.has(o.id) ? " fresh" : ""), null,
+        el("div", "top", null, el("strong", "", "#" + o.id), el("span", "st", o.status),
+           el("span", "when", new Date(o.createdAt).toLocaleString("es-PE"))),
+        el("ul", "", null, ...o.items.map((i) => el("li", "", i.quantity + " × " + i.productName))))));
+      knownOrderIds = new Set(orders.map((o) => o.id));
+    } catch (e) { wrap.className = "empty"; wrap.textContent = "No se pudieron cargar las órdenes: " + e.message; }
+  }
+
+  /* ---------- resultado ---------- */
+  function fold(summary, text) {
+    return el("details", "fold", null, el("summary", "", summary), el("pre", "", text));
+  }
+  // Misma clasificación que usa el backend en /evaluate.
+  function verdict(expected, actual) {
+    const e = new Set(expected), a = new Set(actual);
+    const missing = expected.some((t) => !a.has(t)), extra = actual.some((t) => !e.has(t));
+    if (!missing && !extra) return "CORRECT";
+    if (missing && extra) return "WRONG_TOOL";
+    return missing ? "MISSING_TOOL" : "UNNECESSARY_TOOL";
+  }
+  const names = (list) => list.length ? list.map((t) => t + "()").join(", ") : "ninguna";
+
+  function step(i, n, title, nodeCls, ...kids) {
+    const num = el("span", "step-n", n); num.setAttribute("aria-hidden", "true");
+    const li = el("li", "", null, el("span", "node " + (nodeCls || "")),
+                  el("div", "tr-h", null, num, el("h3", "", title)), ...kids);
+    li.style.setProperty("--i", i);
+    return li;
+  }
+  // Vista compacta de lo que devolvió la base (el JSON completo queda plegado).
+  function dataBlock(tool, val) {
+    const head = el("p", "data-h", tool + "()");
+    if (Array.isArray(val) && val.length && typeof val[0] === "object") {
+      const preferred = ["name", "stock", "minimumStock"].filter((k) => k in val[0]);
+      const cols = preferred.length ? preferred : Object.keys(val[0]).slice(0, 3);
+      const table = el("table", "mini", null,
+        el("thead", "", null, el("tr", "", null, ...cols.map((c) => {
+          const th = el("th", typeof val[0][c] === "number" ? "num" : "", c); th.scope = "col"; return th; }))),
+        el("tbody", "", null, ...val.slice(0, 8).map((row) => el("tr", "", null,
+          ...cols.map((c) => el("td", typeof row[c] === "number" ? "num" : "", String(row[c])))))));
+      return el("div", "data", null, head, table, el("p", "hint", val.length > 8 ? "… y " + (val.length - 8) + " más" : ""));
+    }
+    if (val && typeof val === "object" && !Array.isArray(val)) {
+      const lines = Object.entries(val).filter(([, v]) => !Array.isArray(v))
+        .map(([k, v]) => k + ": " + (v !== null && typeof v === "object" ? JSON.stringify(v) : v));
+      if (Array.isArray(val.items)) val.items.forEach((i) => lines.push("  · " + (i.productName || i.productId) + " × " + (i.requestedQuantity ?? i.quantity)));
+      return el("div", "data", null, head, el("pre", "", lines.join("\n")));
+    }
+    return el("div", "data", null, head, el("pre", "", JSON.stringify(val)));
+  }
+
+  function renderAnswer(question, r) {
+    const used = new Set(r.toolsUsed);
+    const data = r.data || {};
+    const created = data.createRestockOrder;
+    const wrote = used.has("createRestockOrder");
+
+    // 02 · DECISIÓN
+    const sockets = el("ul", "sockets", null, ...ALL_TOOLS.map((t) => {
+      const on = used.has(t.name);
+      const li = el("li", "socket" + (on ? " on " + t.kind : ""), (on ? "✓ " : "") + (t.kind === "write" ? "■ " : "○ ") + t.name + "()");
+      li.append(el("span", "sr-only", on ? " (elegida)" : " (no usada)"));
+      return li;
+    }));
+    const decisionKids = [sockets];
+    const expected = EXPECTED[question];
+    if (expected) {
+      const v = verdict(expected, r.toolsUsed);
+      const ok = v === "CORRECT";
+      decisionKids.push(el("p", "cmp", null,
+        el("span", "", "esperado " + names(expected) + "  ·  real " + names(r.toolsUsed) + "  →  "),
+        el("span", ok ? "good" : "bad", ok ? "✓ correcto" : "✗ " + v)));
+    }
+    if (!r.toolsUsed.length) {
+      decisionKids.push(r.intent === "OUT_OF_SCOPE"
+        ? el("p", "callout ok", "Sin herramientas: correcto, la pregunta no trata de inventario ni ventas.")
+        : el("p", "callout", "Sin herramientas: el modelo respondió solo con su propio conocimiento, sin consultar la base de datos. Verifica la respuesta."));
+    }
+    if (r.thinking) decisionKids.push(fold("Razonamiento del modelo (thinking)", r.thinking));
+
+    // 03 · DATOS
+    const dataKids = Object.keys(data).length
+      ? Object.entries(data).map(([tool, val]) => dataBlock(tool, val))
+      : [el("p", "callout", "No hay datos de la base: la respuesta no se apoya en ninguna consulta.")];
+    if (r.errors && r.errors.length) dataKids.push(fold("Errores de tools (" + r.errors.length + ")", r.errors.join("\n")));
+    if (Object.keys(data).length) dataKids.push(fold("JSON completo devuelto por las tools", JSON.stringify(data, null, 2)));
+
+    // 04 · EFECTO
+    const effect = created
+      ? el("p", "effect write", "■ Se creó la orden #" + created.id + " con " + created.items.length + " producto(s). Aparece en el libro mayor (B).")
+      : wrote
+        ? el("p", "effect", "■ La herramienta de escritura falló: no se creó ninguna orden.")
+        : el("p", "effect", "○ Solo lectura: la base de datos no cambió.");
+
+    // 05 · RESPUESTA
+    const meta = [r.intent ? "intención " + r.intent : null, "⏱ " + fmtSecs(r.executionTimeMs), r.model].filter(Boolean).join("  ·  ");
+
+    return el("article", "answer", null,
+      el("p", "q", "“" + question + "”"),
+      el("ol", "trace", null,
+        step(0, "02", "Decisión", r.toolsUsed.length ? "decision" : "alert", ...decisionKids),
+        step(1, "03", "Datos", Object.keys(data).length ? "verified" : "alert", ...dataKids),
+        step(2, "04", "Efecto", created ? "decision" : "", effect),
+        step(3, "05", "Respuesta", "", el("p", "msg", r.message || "(sin texto)"), el("p", "meta", meta))));
+  }
+  function describeError(e) {
+    const raw = e.message || "";
+    if (e.code === "MODEL_UNAVAILABLE") return { title: "Ollama no responde",
+      hint: "Inicia Ollama y comprueba que el modelo esté descargado. En este equipo: CUDA_VISIBLE_DEVICES=-1 ollama serve" };
+    if (e.code === "AGENT_EXECUTION_ERROR" && /not found/i.test(raw)) return { title: "El modelo no está descargado",
+      hint: "Descárgalo con «ollama pull <nombre>» o elige otro en el campo modelo." };
+    if (e.code === "VALIDATION_ERROR") return { title: "Falta información", hint: raw };
+    if (!e.status) return { title: "No se pudo contactar con la aplicación",
+      hint: "Comprueba que sigue en ejecución en este mismo equipo." };
+    return { title: "El agente no pudo completar la consulta", hint: "Reintenta. Si persiste, revisa el detalle técnico." };
+  }
+  function renderError(question, e) {
+    const box = el("article", "answer error");
+    box.append(el("p", "q", "“" + question + "”"));
+    if (e.name === "AbortError") { box.append(el("p", "msg", "Consulta cancelada.")); return box; }
+    const d = describeError(e);
+    const retry = el("button", "btn", "Reintentar"); retry.type = "button"; retry.onclick = () => ask();
+    box.append(el("p", "msg", d.title), el("p", "hint", d.hint), el("div", "row", null, retry),
+               fold("Detalle técnico", (e.code ? e.code + "\n" : "") + (e.message || "")));
+    return box;
+  }
+
+  async function ask() {
+    const question = $("msg").value.trim();
+    if (!question || controller) return;
+    controller = new AbortController();
+    $("send").disabled = true; $("cancel").hidden = false;
+    const res = $("result");
+    const clock = el("div", "clock", "00:00");
+    const hint = el("p", "wait-txt", "El modelo local está trabajando.");
+    res.replaceChildren(el("div", "waiting", null, clock, hint));
+    res.setAttribute("aria-busy", "true");
+    announce("Consultando al modelo local. Puede tardar un par de minutos.");
+    res.scrollIntoView({ block: "nearest" });
+    const t0 = performance.now();
+    timer = setInterval(() => {
+      const s = Math.round((performance.now() - t0) / 1000);
+      clock.textContent = fmtClock(s);
+      if (s >= 20) hint.textContent = "Sigue trabajando: encadena varias llamadas (herramientas y respuesta). En CPU suele tardar entre 30 s y 2 min.";
+    }, 500);
+
+    const body = { message: question, thinking: $("thinking").checked };
+    const model = $("model").value.trim();
+    if (model) body.model = model;
+    try {
+      const r = await api("/api/agent/query", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body), signal: controller.signal
+      });
+      res.replaceChildren(renderAnswer(question, r));
+      announce("Respuesta lista. " + (r.toolsUsed.length ? "Herramientas usadas: " + r.toolsUsed.join(", ") + "." : "No se usaron herramientas.")
+               + " " + (r.message || ""));
+    } catch (e) {
+      res.replaceChildren(renderError(question, e));
+      announce(e.name === "AbortError" ? "Consulta cancelada." : "Error: " + describeError(e).title);
+    } finally {
+      res.setAttribute("aria-busy", "false");
+      res.scrollIntoView({ block: "nearest" });
+      res.focus({ preventScroll: true });
+      clearInterval(timer); controller = null;
+      $("send").disabled = false; $("cancel").hidden = true;
+      loadProducts(); loadOrders(); refreshStatus();
+    }
+  }
+
+  $("send").onclick = ask;
+  $("cancel").onclick = () => controller && controller.abort();
+  $("msg").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) ask(); });
+  SUGGESTIONS.forEach((s) => {
+    const b = el("button", "ex", s.t); b.type = "button";
+    b.onclick = () => { $("msg").value = s.t; $("msg").focus(); };
+    $(s.trap ? "chips-trap" : "chips").append(el("li", "", null, b));
+  });
+  // En pantallas estrechas los ejemplos empiezan plegados para que el resultado quede cerca.
+  if (matchMedia("(max-width: 700px)").matches) $("examples").open = false;
+
+  refreshNet(); refreshStatus(); loadProducts(); loadOrders();
+  setInterval(refreshStatus, 20000);
+})();
