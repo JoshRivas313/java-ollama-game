@@ -13,7 +13,7 @@ const APP_JS = fs.readFileSync(
 class El {
   constructor(tag = "div") {
     this.tagName = tag; this.children = []; this.dataset = {}; this.attrs = {}; this.listeners = {};
-    this.style = { setProperty() {} }; this.className = ""; this._text = ""; this.hidden = false;
+    this.style = { props: {}, setProperty(k, v) { this.props[k] = v; } }; this.className = ""; this._text = ""; this.hidden = false;
     this.title = ""; this.value = ""; this.checked = false; this.open = true; this.disabled = false;
   }
   get textContent() { return this._text + this.children.map((c) => c.textContent).join(""); }
@@ -368,4 +368,40 @@ test("una respuesta de un servidor anterior, sin toolCalls, sigue mostrándose",
 
   assert.ok(bar(app).length >= 1, "no se rompe sin toolCalls");
   assert.match(app.byId.get("result").textContent, /ok/);
+});
+
+// ---------- nivel de stock ----------
+const levels = (app) => all(app.byId.get("products")).filter((n) => n.className === "lvl-track");
+const prop = (node, name) => Number(node.style.props[name]);
+
+test("cada producto lleva una barra de nivel con una escala común y la marca del mínimo", async () => {
+  const app = load({ fetchImpl: backend(() => reply({}, [])) });
+  await tick(); await tick();
+
+  const [teclado, mouse] = levels(app);
+  assert.equal(levels(app).length, 2);
+  assert.equal(prop(mouse, "--s"), 1, "el de más stock llena la barra (escala común)");
+  assert.equal(prop(teclado, "--s"), 3 / 20);
+  assert.equal(prop(teclado, "--m"), 5 / 20);
+});
+
+test("lo pendiente en la última orden se dibuja aparte del stock, y la orden más nueva manda", async () => {
+  const orders = page({ ...order(2), items: [{ quantity: 17, productName: "Teclado Logitech" }] },
+                      { ...order(1), items: [{ quantity: 5, productName: "Teclado Logitech" }] });
+  const app = load({ fetchImpl: backend(() => reply({}, []), () => orders) });
+  await tick(); await tick(); await tick();
+
+  const teclado = levels(app)[0];
+  assert.equal(prop(teclado, "--p"), 17 / 20, "17 de la orden #2, no 22 sumados con la #1");
+  assert.equal(prop(teclado, "--s"), 3 / 20, "el stock sigue siendo el real");
+  assert.equal(prop(levels(app)[1], "--p"), 0);
+});
+
+test("la barra no se anuncia a lectores de pantalla y explica sus cifras al pasar el ratón", async () => {
+  const app = load({ fetchImpl: backend(() => reply({}, [])) });
+  await tick(); await tick();
+
+  const bars = all(app.byId.get("products")).filter((n) => n.className === "lvl");
+  assert.ok(bars.every((b) => b.getAttribute("aria-hidden") === "true"));
+  assert.match(bars[0].title, /stock 3 · mínimo 5/);
 });

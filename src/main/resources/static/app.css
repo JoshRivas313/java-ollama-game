@@ -263,6 +263,15 @@
   .ledger tr.touched { background: var(--surface-sunk); }
   .touch-tag { margin-left: var(--s-2); font: 700 var(--fs-label) var(--font-mono); letter-spacing: .06em; color: var(--text-muted); white-space: nowrap; }
   .touched.write .touch-tag { color: var(--decision); }
+  /* Nivel de stock bajo el nombre del producto */
+  .lvl { display: block; margin-top: var(--s-1); }
+  .lvl-track { position: relative; display: block; height: 8px; background: var(--surface-sunk); border: 1px solid var(--rule); }
+  .lvl-stock { position: absolute; top: 0; bottom: 0; left: 0; width: calc(var(--s, 0) * 100%); background: var(--verified); }
+  .lvl-stock.low { background: var(--alert); }
+  .lvl-pend { position: absolute; top: 0; bottom: 0; left: calc(var(--s, 0) * 100%); width: calc(var(--p, 0) * 100%); max-width: calc(100% - var(--s, 0) * 100%);
+              background: repeating-linear-gradient(135deg, var(--decision) 0 3px, transparent 3px 6px); }
+  .lvl-min { position: absolute; top: -3px; bottom: -3px; left: calc(var(--m, 0) * 100%); width: 2px; background: var(--text); }
+  .lvl-key { margin: var(--s-3) 0 0; font: var(--fs-label) var(--font-mono); color: var(--text-muted); }
   .note { margin: var(--s-4) 0 0; font-size: .9375rem; font-style: italic; color: var(--text-muted); max-width: 46ch; }
   .order { padding: var(--s-3) 0; border-top: 1px solid var(--rule); }
   .order:first-child { border-top: 0; padding-top: 0; }

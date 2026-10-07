@@ -25,6 +25,10 @@
   // Productos que tocó la última consulta: nombre → "read" (consultado) | "write" (entra en una orden). Se muestran
   // marcados en el inventario para unir lo que dijo el modelo con los datos reales.
   let touched = new Map();
+  // Inventario cargado y lo que pide la última orden de cada producto (las órdenes no cambian el stock, así que se
+  // dibuja aparte, como lo pendiente, y no sumado a él). Se vuelve a dibujar cuando llega cualquiera de los dos.
+  let inventory = null;
+  let pending = new Map();
   let controller = null;
   let timer = null;
 
@@ -114,10 +118,24 @@
     if (order && Array.isArray(order.items)) order.items.forEach((i) => mark(i.productName, "write"));
     return out;
   }
-  async function loadProducts() {
+  // Nivel de stock: barra con el stock actual, lo pendiente en la última orden (punteado) y una marca en el mínimo.
+  // Escala común a todas las filas para poder compararlas.
+  function levelBar(p, scale) {
+    const ask = pending.get(p.name) || 0;
+    const track = el("span", "lvl-track", null, el("span", "lvl-stock" + (p.lowStock ? " low" : "")), el("span", "lvl-pend"), el("span", "lvl-min"));
+    track.style.setProperty("--s", String(p.stock / scale));
+    track.style.setProperty("--p", String(ask / scale));
+    track.style.setProperty("--m", String(p.minimumStock / scale));
+    const bar = el("span", "lvl", null, track);
+    bar.setAttribute("aria-hidden", "true");
+    bar.title = "stock " + p.stock + " · mínimo " + p.minimumStock + (ask ? " · pendiente en la última orden: " + ask : "");
+    return bar;
+  }
+  function renderProducts() {
     const wrap = $("products");
-    try {
-      const { content: products } = await api("/api/products?size=100");
+    const products = inventory;
+    {
+      const scale = Math.max(1, ...products.map((p) => Math.max(p.stock + (pending.get(p.name) || 0), p.minimumStock)));
       const head = el("tr", "", null,
         ...[["Producto", ""], ["Stock", "num"], ["Mín.", "num"], ["Precio", "num"]].map(([h, c]) => {
           const th = el("th", c, h); th.scope = "col"; return th; }));
@@ -126,13 +144,23 @@
         if (p.lowStock) name.append(el("span", "low-tag", "▲ BAJO"));
         const mark = touched.get(p.name);
         if (mark) name.append(el("span", "touch-tag", mark === "write" ? "■ EN ORDEN" : "○ CONSULTADO"));
+        name.append(levelBar(p, scale));
         return el("tr", [p.lowStock ? "low" : "", mark ? "touched " + mark : ""].join(" ").trim(), null, name, el("td", "num", String(p.stock)),
                   el("td", "num", String(p.minimumStock)), el("td", "num", fmtMoney(p.price)));
       });
       const table = el("table", "", null, el("caption", "sr-only", "Inventario actual"),
                        el("thead", "", null, head), el("tbody", "", null, ...rows));
+      const key = el("p", "lvl-key", "▮ stock   ▨ pendiente en la última orden   │ mínimo");
+      key.setAttribute("aria-hidden", "true");
       wrap.className = "";
-      wrap.replaceChildren(table);
+      wrap.replaceChildren(table, key);
+    }
+  }
+  async function loadProducts() {
+    const wrap = $("products");
+    try {
+      inventory = (await api("/api/products?size=100")).content;
+      renderProducts();
     } catch (e) { wrap.className = "empty"; wrap.textContent = "No se pudo cargar el inventario: " + e.message; }
   }
   async function loadOrders() {
@@ -148,6 +176,10 @@
         wrap.replaceChildren(el("p", "", "Todavía no hay órdenes. Pídele al agente que reponga stock y aparecerá aquí."), b);
         return;
       }
+      // Las órdenes llegan de la más nueva a la más antigua: la primera que menciona un producto es la última pedida.
+      pending = new Map();
+      orders.forEach((o) => o.items.forEach((i) => { if (!pending.has(i.productName)) pending.set(i.productName, i.quantity); }));
+      if (inventory) renderProducts();
       const arrived = ordersLoaded ? orders.filter((o) => !knownOrderIds.has(o.id)).map((o) => o.id) : [];
       arrived.forEach((id) => freshIds.add(id));
       wrap.className = "";
