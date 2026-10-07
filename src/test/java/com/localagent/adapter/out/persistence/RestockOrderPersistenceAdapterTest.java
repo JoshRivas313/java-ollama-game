@@ -1,8 +1,10 @@
 package com.localagent.adapter.out.persistence;
 
-import com.localagent.application.dto.PageResult;
-import com.localagent.application.dto.PageQuery;
+import com.localagent.adapter.out.persistence.product.ProductJpaRepository;
+import com.localagent.adapter.out.persistence.product.entity.ProductEntity;
 import com.localagent.adapter.out.persistence.restock.RestockOrderPersistenceAdapter;
+import com.localagent.application.dto.PageQuery;
+import com.localagent.application.dto.PageResult;
 import com.localagent.domain.model.RestockOrder;
 import com.localagent.domain.model.RestockOrderItem;
 import com.localagent.domain.valueobject.RestockStatus;
@@ -10,9 +12,11 @@ import com.localagent.support.SqliteJpaTest;
 import jakarta.persistence.EntityManager;
 import org.hibernate.SessionFactory;
 import org.hibernate.stat.Statistics;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -26,7 +30,18 @@ class RestockOrderPersistenceAdapterTest {
     private static final LocalDateTime WHEN = LocalDateTime.of(2026, 10, 6, 10, 30);
 
     @Autowired RestockOrderPersistenceAdapter adapter;
+    @Autowired ProductJpaRepository productRepository;
     @Autowired EntityManager em;
+
+    /** Las claves foráneas están activas: los ítems solo pueden apuntar a productos que existen. */
+    private long productA;
+    private long productB;
+
+    @BeforeEach
+    void productosExistentes() {
+        productA = productRepository.save(new ProductEntity(null, "Teclado", 3, 10, BigDecimal.TEN)).getId();
+        productB = productRepository.save(new ProductEntity(null, "Mouse", 2, 8, BigDecimal.TEN)).getId();
+    }
 
     private RestockOrder order(RestockOrderItem... items) {
         return RestockOrder.create(List.of(items), WHEN);
@@ -34,31 +49,31 @@ class RestockOrderPersistenceAdapterTest {
 
     @Test
     void guardaLaOrdenConSusItemsEstadoYFecha() {
-        RestockOrder saved = adapter.save(order(new RestockOrderItem(2, 17), new RestockOrderItem(3, 18)));
+        RestockOrder saved = adapter.save(order(new RestockOrderItem(productA, 17), new RestockOrderItem(productB, 18)));
 
         assertNotNull(saved.getId());
         assertEquals(RestockStatus.CREATED, saved.getStatus());
         assertEquals(WHEN, saved.getCreatedAt());
-        assertEquals(List.of(new RestockOrderItem(2, 17), new RestockOrderItem(3, 18)), saved.getItems());
+        assertEquals(List.of(new RestockOrderItem(productA, 17), new RestockOrderItem(productB, 18)), saved.getItems());
     }
 
     @Test
     void lasOrdenesSeListanDeLaMasRecienteALaMasAntiguaConSusItems() {
-        RestockOrder first = adapter.save(order(new RestockOrderItem(2, 1)));
-        RestockOrder second = adapter.save(order(new RestockOrderItem(3, 2), new RestockOrderItem(6, 3)));
+        RestockOrder first = adapter.save(order(new RestockOrderItem(productA, 1)));
+        RestockOrder second = adapter.save(order(new RestockOrderItem(productB, 2), new RestockOrderItem(productA, 3)));
 
         List<RestockOrder> all = adapter.findPage(new PageQuery(0, 100)).content();
 
         assertEquals(List.of(second.getId(), first.getId()), all.stream().map(RestockOrder::getId).toList());
         assertEquals(2, all.get(0).getItems().size());
-        assertEquals(new RestockOrderItem(2, 1), all.get(1).getItems().get(0));
+        assertEquals(new RestockOrderItem(productA, 1), all.get(1).getItems().get(0));
     }
 
     // Hallazgo N+1 de la auditoría: con los ítems EAGER, listar N órdenes hacía 1 + N consultas.
     @Test
     void listarVariasOrdenesNoHaceUnaConsultaPorOrden() {
         for (int i = 1; i <= 8; i++) {
-            adapter.save(order(new RestockOrderItem(2, i), new RestockOrderItem(3, i)));
+            adapter.save(order(new RestockOrderItem(productA, i), new RestockOrderItem(productB, i)));
         }
         em.flush();
         em.clear();
@@ -76,7 +91,7 @@ class RestockOrderPersistenceAdapterTest {
     @Test
     void paginaDeLaMasRecienteALaMasAntiguaConElTotalYSusItems() {
         for (int i = 1; i <= 5; i++) {
-            adapter.save(order(new RestockOrderItem(2, i), new RestockOrderItem(3, i)));
+            adapter.save(order(new RestockOrderItem(productA, i), new RestockOrderItem(productB, i)));
         }
         em.flush();
         em.clear();

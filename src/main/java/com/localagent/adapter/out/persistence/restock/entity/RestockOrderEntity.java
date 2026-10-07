@@ -13,6 +13,8 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -24,6 +26,9 @@ public class RestockOrderEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
+    // En SQLite solo "integer primary key" es alias del rowid (autoincremento); con "bigint" el id quedaría nulo.
+    // Se declara INTEGER para que schema-validation coincida con la columna.
+    @JdbcTypeCode(SqlTypes.INTEGER)
     private Long id;
 
     @Enumerated(EnumType.STRING)

@@ -1,10 +1,13 @@
 package com.localagent.adapter.out.persistence;
 
-import com.localagent.adapter.out.persistence.sale.SalePersistenceAdapter;
+import com.localagent.adapter.out.persistence.product.ProductJpaRepository;
+import com.localagent.adapter.out.persistence.product.entity.ProductEntity;
 import com.localagent.adapter.out.persistence.sale.SaleJpaRepository;
+import com.localagent.adapter.out.persistence.sale.SalePersistenceAdapter;
 import com.localagent.adapter.out.persistence.sale.entity.SaleEntity;
 import com.localagent.domain.model.Sale;
 import com.localagent.support.SqliteJpaTest;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
@@ -22,6 +25,17 @@ class SalePersistenceAdapterTest {
 
     @Autowired SalePersistenceAdapter adapter;
     @Autowired SaleJpaRepository repository;
+    @Autowired ProductJpaRepository productRepository;
+
+    /** Las claves foráneas están activas: una venta solo puede apuntar a un producto que existe. */
+    private long mouse;
+    private long keyboard;
+
+    @BeforeEach
+    void productosExistentes() {
+        mouse = productRepository.save(new ProductEntity(null, "Mouse Logitech", 20, 10, new BigDecimal("60"))).getId();
+        keyboard = productRepository.save(new ProductEntity(null, "Teclado Logitech", 3, 10, new BigDecimal("180"))).getId();
+    }
 
     private void sale(long productId, int quantity, String total, LocalDate date) {
         repository.save(new SaleEntity(null, productId, quantity, new BigDecimal(total), date));
@@ -29,10 +43,10 @@ class SalePersistenceAdapterTest {
 
     @Test
     void devuelveSoloLasVentasDeEseDiaConSusDatos() {
-        sale(5, 12, "720.00", DAY);
-        sale(2, 5, "900.00", DAY);
-        sale(5, 99, "5940.00", DAY.minusDays(1));
-        sale(5, 1, "60.00", DAY.plusDays(1));
+        sale(mouse, 12, "720.00", DAY);
+        sale(keyboard, 5, "900.00", DAY);
+        sale(mouse, 99, "5940.00", DAY.minusDays(1));
+        sale(mouse, 1, "60.00", DAY.plusDays(1));
 
         List<Sale> day = adapter.findByDate(DAY);
 
@@ -45,7 +59,7 @@ class SalePersistenceAdapterTest {
 
     @Test
     void unDiaSinVentasDevuelveUnaListaVacia() {
-        sale(5, 1, "60.00", DAY);
+        sale(mouse, 1, "60.00", DAY);
         assertTrue(adapter.findByDate(LocalDate.of(2020, 1, 1)).isEmpty());
     }
 }

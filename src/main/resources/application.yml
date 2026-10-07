@@ -6,11 +6,19 @@ spring:
     driver-class-name: org.sqlite.JDBC
     hikari:
       maximum-pool-size: 1
+      # SQLite no aplica las claves foráneas si no se le pide en cada conexión.
+      connection-init-sql: PRAGMA foreign_keys = ON
   jpa:
     open-in-view: false
     database-platform: org.hibernate.community.dialect.SQLiteDialect
     hibernate:
-      ddl-auto: update
+      # El esquema lo crea Flyway (db/migration); Hibernate solo comprueba que las entidades coincidan con él.
+      ddl-auto: validate
+  flyway:
+    locations: classpath:db/migration
+    # Bases creadas antes con ddl-auto=update: se toma como línea base 0 y V1 (idempotente) se aplica igual.
+    baseline-on-migrate: true
+    baseline-version: "0"
   data:
     web:
       pageable:
