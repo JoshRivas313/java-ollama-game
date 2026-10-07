@@ -201,6 +201,7 @@
       const lines = Object.entries(val).filter(([, v]) => !Array.isArray(v))
         .map(([k, v]) => k + ": " + (v !== null && typeof v === "object" ? JSON.stringify(v) : v));
       if (Array.isArray(val.items)) val.items.forEach((i) => lines.push("  · " + (i.productName || i.productId) + " × " + (i.requestedQuantity ?? i.quantity)));
+      if (Array.isArray(val.skipped)) val.skipped.forEach((s) => lines.push("  ○ omitido: " + s.productName + " (stock " + s.currentStock + ", objetivo " + s.targetStock + ")"));
       return el("div", "data", null, head, el("pre", "", lines.join("\n")));
     }
     return el("div", "data", null, head, el("pre", "", JSON.stringify(val)));
@@ -243,8 +244,10 @@
     if (Object.keys(data).length) dataKids.push(fold("JSON completo devuelto por las tools", JSON.stringify(data, null, 2)));
 
     // 04 · EFECTO
+    const skipped = created && Array.isArray(created.skipped) ? created.skipped : [];
     const effect = created
-      ? el("p", "effect write", "■ Se creó la orden #" + created.id + " con " + created.items.length + " producto(s). Aparece en el libro mayor (B).")
+      ? el("p", "effect write", "■ Se creó la orden #" + created.id + " con " + created.items.length + " producto(s). Aparece en el libro mayor (B)."
+          + (skipped.length ? " Se omitió " + skipped.map((s) => s.productName).join(", ") + ": ya alcanza el objetivo." : ""))
       : wrote
         ? el("p", "effect", "■ La herramienta de escritura falló: no se creó ninguna orden.")
         : el("p", "effect", "○ Solo lectura: la base de datos no cambió.");

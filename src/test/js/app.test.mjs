@@ -291,3 +291,28 @@ test("mientras el modelo trabaja se ve el reloj, una barra indeterminada oculta 
   assert.equal(app.byId.get("result").getAttribute("aria-busy"), "false");
   assert.ok(!all(app.byId.get("result")).some((n) => n.className === "wait-bar"), "la barra desaparece con la respuesta");
 });
+
+// ---------- órdenes con productos omitidos ----------
+test("si la orden omitió productos que ya alcanzaban el objetivo, el efecto y los datos lo dicen", async () => {
+  const data = { createRestockOrder: { id: 9, items: [{ productName: "Teclado Logitech", requestedQuantity: 17 }],
+    skipped: [{ productName: "Mouse Gamer", currentStock: 20, targetStock: 20 }] } };
+  const app = load({ fetchImpl: backend(() => reply(data, ["createRestockOrder"])) });
+  await tick(); await tick();
+
+  await ask(app);
+
+  const effect = all(app.byId.get("result")).find((n) => /^effect/.test(n.className));
+  assert.match(effect.textContent, /Se creó la orden #9 con 1 producto/);
+  assert.match(effect.textContent, /Se omitió Mouse Gamer: ya alcanza el objetivo/);
+  assert.match(app.byId.get("result").textContent, /omitido: Mouse Gamer \(stock 20, objetivo 20\)/);
+});
+
+test("una orden sin omitidos no menciona omisiones", async () => {
+  const data = { createRestockOrder: { id: 9, items: [{ productName: "Teclado Logitech", requestedQuantity: 17 }], skipped: [] } };
+  const app = load({ fetchImpl: backend(() => reply(data, ["createRestockOrder"])) });
+  await tick(); await tick();
+
+  await ask(app);
+
+  assert.doesNotMatch(app.byId.get("result").textContent, /omiti/i);
+});
