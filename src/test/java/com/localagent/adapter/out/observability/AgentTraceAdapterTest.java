@@ -28,6 +28,33 @@ class AgentTraceAdapterTest {
     }
 
     @Test
+    void registraCuandoTerminoCadaHerramientaEnOrdenYConTiemposNoDecrecientes() throws Exception {
+        trace.begin();
+        Thread.sleep(30);
+        trace.toolExecuted("getLowStockProducts", "x", false);
+        Thread.sleep(30);
+        trace.toolFailed("createRestockOrder", "no cuadra", true);
+        java.util.List<AgentTrace.ToolCall> calls = trace.end().calls();
+
+        assertEquals(java.util.List.of("getLowStockProducts", "createRestockOrder"), calls.stream().map(AgentTrace.ToolCall::tool).toList());
+        assertEquals(java.util.List.of(false, true), calls.stream().map(AgentTrace.ToolCall::failed).toList());
+        assertTrue(calls.get(0).atMs() >= 25, "esperó ~30 ms antes de la primera: " + calls.get(0).atMs());
+        assertTrue(calls.get(1).atMs() >= calls.get(0).atMs() + 25, "la segunda llega después: " + calls);
+    }
+
+    @Test
+    void cadaConsultaMideDesdeSuPropioInicio() throws Exception {
+        trace.begin();
+        trace.toolExecuted("a", "x", false);
+        Thread.sleep(60);
+        trace.end();
+
+        trace.begin();
+        trace.toolExecuted("b", "x", false);
+        assertTrue(trace.end().calls().get(0).atMs() < 50, "la segunda consulta no hereda el reloj de la primera");
+    }
+
+    @Test
     void sinEscrituraElIndicadorQuedaApagado() {
         trace.begin();
         trace.toolExecuted("getProductByName", "x", false);

@@ -20,6 +20,7 @@ import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -42,7 +43,8 @@ class AskAgentUseCaseTest {
             public void begin() { }
             public void toolExecuted(String tool, Object result, boolean write) { holder.used.add(tool); holder.write |= write; }
             public void toolFailed(String tool, String error, boolean write) { holder.used.add(tool); holder.errors.add(error); holder.write |= write; }
-            public AgentTrace end() { return new AgentTrace(holder.used, Map.of(), holder.errors, holder.write); }
+            public AgentTrace end() { return new AgentTrace(holder.used, Map.of(), holder.errors, holder.write,
+                    holder.used.stream().map(t -> new AgentTrace.ToolCall(t, 5, false)).toList()); }
         };
         AiModelPort model = new AiModelPort() {
             public ModelReply ask(String message, AgentOptions options) {
@@ -64,6 +66,13 @@ class AskAgentUseCaseTest {
         final List<String> used = new ArrayList<>();
         final List<String> errors = new ArrayList<>();
         boolean write;
+    }
+
+    @Test
+    void elResultadoLlevaCuandoTerminoCadaHerramientaParaPartirElTiempo() {
+        AgentResult r = run("Orden creada.", t -> { t.toolExecuted("getLowStockProducts", List.of(), false); t.toolExecuted("createRestockOrder", Map.of(), true); });
+        assertEquals(List.of("getLowStockProducts", "createRestockOrder"), r.toolCalls().stream().map(AgentTrace.ToolCall::tool).toList());
+        assertTrue(run("Sin herramientas.", t -> { }).toolCalls().isEmpty());
     }
 
     @Test

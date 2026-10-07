@@ -97,6 +97,7 @@ public class AgentHttpAdapter {
 
     private static AgentResponse<Map<String, Object>> toResponse(AgentResult r) {
         return new AgentResponse<>(r.success(), r.message(), r.intent() == null ? null : r.intent().name(),
-                r.model(), r.thinking(), r.toolsUsed(), r.executionTimeMs(), r.data(), r.toolErrors());
+                r.model(), r.thinking(), r.toolsUsed(), r.executionTimeMs(), r.data(), r.toolErrors(),
+                r.toolCalls().stream().map(c -> new AgentResponse.ToolCall(c.tool(), c.atMs(), c.failed())).toList());
     }
 }

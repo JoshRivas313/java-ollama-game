@@ -14,6 +14,11 @@ public record AgentResponse<T>(
         List<String> toolsUsed,
         long executionTimeMs,
         @Schema(description = "Resultado real de cada tool, indexado por nombre de tool") T data,
-        List<String> errors
+        List<String> errors,
+        @Schema(description = "Cuándo terminó cada tool, en ms desde el inicio de la consulta; el resto del tiempo es del modelo")
+        List<ToolCall> toolCalls
 ) {
+
+    public record ToolCall(String tool, long atMs, boolean failed) {
+    }
 }

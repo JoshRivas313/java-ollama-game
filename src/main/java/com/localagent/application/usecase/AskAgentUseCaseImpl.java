@@ -54,7 +54,7 @@ public class AskAgentUseCaseImpl implements AskAgentUseCase {
 
         long elapsedMs = (System.nanoTime() - start) / 1_000_000;
         return new AgentResult(text, intent, reply.model(), reply.thinking(), recorded.toolsUsed(), elapsedMs,
-                recorded.toolResults(), recorded.toolErrors());
+                recorded.toolResults(), recorded.toolErrors(), recorded.calls());
     }
 
     /**

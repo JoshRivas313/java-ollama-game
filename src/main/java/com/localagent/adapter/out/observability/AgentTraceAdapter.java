@@ -25,6 +25,12 @@ public class AgentTraceAdapter implements AgentTracePort {
         final Map<String, Object> results = new LinkedHashMap<>();
         final List<String> errors = new ArrayList<>();
         boolean attemptedWrite;
+        final long startNanos = System.nanoTime();
+        final List<AgentTrace.ToolCall> calls = new ArrayList<>();
+
+        void record(String tool, boolean failed) {
+            calls.add(new AgentTrace.ToolCall(tool, (System.nanoTime() - startNanos) / 1_000_000, failed));
+        }
     }
 
     private final ThreadLocal<State> current = new ThreadLocal<>();
@@ -42,6 +48,7 @@ public class AgentTraceAdapter implements AgentTracePort {
             s.tools.add(tool);
             s.results.put(tool, result);
             s.attemptedWrite |= write;
+            s.record(tool, false);
         }
     }
 
@@ -53,6 +60,7 @@ public class AgentTraceAdapter implements AgentTracePort {
             s.tools.add(tool);
             s.errors.add(tool + ": " + error);
             s.attemptedWrite |= write;
+            s.record(tool, true);
         }
     }
 
@@ -64,6 +72,7 @@ public class AgentTraceAdapter implements AgentTracePort {
             return new AgentTrace(List.of(), Map.of(), List.of(), false);
         }
         log.info("Consulta finalizada. Tools usadas: {}", s.tools);
-        return new AgentTrace(List.copyOf(s.tools), new LinkedHashMap<>(s.results), List.copyOf(s.errors), s.attemptedWrite);
+        return new AgentTrace(List.copyOf(s.tools), new LinkedHashMap<>(s.results), List.copyOf(s.errors), s.attemptedWrite,
+                List.copyOf(s.calls));
     }
 }

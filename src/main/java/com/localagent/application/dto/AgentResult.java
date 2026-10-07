@@ -5,7 +5,13 @@ import java.util.Map;
 
 public record AgentResult(String message, AgentIntent intent, String model, String thinking,
                           List<String> toolsUsed, long executionTimeMs,
-                          Map<String, Object> data, List<String> toolErrors) {
+                          Map<String, Object> data, List<String> toolErrors, List<AgentTrace.ToolCall> toolCalls) {
+
+    public AgentResult(String message, AgentIntent intent, String model, String thinking,
+                       List<String> toolsUsed, long executionTimeMs,
+                       Map<String, Object> data, List<String> toolErrors) {
+        this(message, intent, model, thinking, toolsUsed, executionTimeMs, data, toolErrors, List.of());
+    }
 
     public boolean success() {
         return toolErrors.isEmpty();

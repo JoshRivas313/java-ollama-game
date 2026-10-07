@@ -298,4 +298,17 @@ class ApiContractHttpTest {
                 .andExpect(jsonPath("$.status").value("CREATED"))
                 .andExpect(jsonPath("$.items[0].quantity").value(17));
     }
+
+    @Test
+    void laRespuestaDelAgenteIncluyeCuandoTerminoCadaHerramienta() throws Exception {
+        when(askAgent.ask(any(), any())).thenReturn(new com.localagent.application.dto.AgentResult("ok",
+                com.localagent.application.dto.AgentIntent.ACTION, "m", null, java.util.List.of("getLowStockProducts"), 900,
+                java.util.Map.of(), java.util.List.of(),
+                java.util.List.of(new com.localagent.application.dto.AgentTrace.ToolCall("getLowStockProducts", 420, false))));
+
+        postJson("/api/agent/query", "{\"message\":\"hola\"}").andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.toolCalls[0].tool").value("getLowStockProducts"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.toolCalls[0].atMs").value(420))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.toolCalls[0].failed").value(false));
+    }
 }
