@@ -23,6 +23,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import java.time.LocalDateTime;
 import java.util.List;
 
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.when;
@@ -102,6 +103,44 @@ class ApiContractHttpTest {
         assertError(postJson("/api/restock-orders", "{\"items\":[{\"productId\":2,\"quantity\":0}]}"), 400, "VALIDATION_ERROR");
         assertError(postJson("/api/agent/query", "{\"message\":\"   \"}"), 400, "VALIDATION_ERROR");
         assertError(postJson("/api/agent/query", "{\"message\":\"" + "a".repeat(2001) + "\"}"), 400, "VALIDATION_ERROR");
+    }
+
+    // ---------- límites de /evaluate y del modelo (cada caso y modelo es una corrida de 10 a 60 s) ----------
+
+    @Test
+    void evaluateAcotaElNumeroDeModelosYDeCasos() throws Exception {
+        assertError(postJson("/api/agent/evaluate", "{\"models\":[\"a\",\"b\",\"c\",\"d\"]}"), 400, "VALIDATION_ERROR");
+
+        String caso = "{\"name\":\"n\",\"prompt\":\"p\",\"expectedTools\":[]}";
+        String veintiuno = String.join(",", java.util.Collections.nCopies(21, caso));
+        assertError(postJson("/api/agent/evaluate", "{\"cases\":[" + veintiuno + "]}"), 400, "VALIDATION_ERROR");
+    }
+
+    @Test
+    void evaluateValidaCadaCaso() throws Exception {
+        assertError(postJson("/api/agent/evaluate", "{\"cases\":[{\"name\":\"n\",\"prompt\":\"  \",\"expectedTools\":[]}]}"),
+                400, "VALIDATION_ERROR");
+        assertError(postJson("/api/agent/evaluate", "{\"cases\":[{\"name\":\"n\",\"prompt\":\"" + "a".repeat(2001) + "\",\"expectedTools\":[]}]}"),
+                400, "VALIDATION_ERROR");
+        assertError(postJson("/api/agent/evaluate", "{\"cases\":[{\"name\":\"n\",\"prompt\":\"p\"}]}"),
+                400, "VALIDATION_ERROR");   // expectedTools obligatorio: null no significa "ninguna"
+        assertError(postJson("/api/agent/evaluate", "{\"cases\":[null]}"), 400, "VALIDATION_ERROR");
+    }
+
+    @Test
+    void elNombreDelModeloTieneUnFormatoYUnaLongitudAcotados() throws Exception {
+        assertError(postJson("/api/agent/query", "{\"message\":\"hola\",\"model\":\"../../etc/passwd x\"}"), 400, "VALIDATION_ERROR");
+        assertError(postJson("/api/agent/query", "{\"message\":\"hola\",\"model\":\"" + "a".repeat(65) + "\"}"), 400, "VALIDATION_ERROR");
+        assertError(postJson("/api/agent/evaluate", "{\"models\":[\"gemma4 e4b\"]}"), 400, "VALIDATION_ERROR");
+        assertError(postJson("/api/agent/evaluate", "{\"models\":[\" \"]}"), 400, "VALIDATION_ERROR");
+    }
+
+    @Test
+    void unRequestDeEvaluacionVacioOConValoresValidosSeAcepta() throws Exception {
+        when(evaluateAgent.evaluate(any(), any())).thenReturn(new com.localagent.application.dto.EvaluationReport(List.of(), java.util.Map.of()));
+        postJson("/api/agent/evaluate", "{}").andExpect(status().isOk());
+        postJson("/api/agent/evaluate", "{\"models\":[\"gemma4:e2b\",\"gemma4:e4b\"],\"cases\":[{\"name\":\"n\",\"prompt\":\"p\",\"expectedTools\":[]}]}")
+                .andExpect(status().isOk());
     }
 
     // ---------- protocolo ----------

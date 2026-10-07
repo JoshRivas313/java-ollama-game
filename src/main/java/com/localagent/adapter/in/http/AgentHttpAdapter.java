@@ -81,7 +81,7 @@ public class AgentHttpAdapter {
                     + "WRONG_TOOL, MISSING_TOOL o UNNECESSARY_TOOL. Puede tardar varios minutos. OJO: si el "
                     + "modelo usa createRestockOrder por error, la orden SÍ se crea en la base de datos.")
     @PostMapping("/evaluate")
-    public EvaluationReport evaluate(@RequestBody(required = false) EvaluateRequest request) {
+    public EvaluationReport evaluate(@Valid @RequestBody(required = false) EvaluateRequest request) {
         List<EvaluationCase> cases = request == null || request.cases() == null ? null
                 : request.cases().stream()
                 .map(c -> new EvaluationCase(c.name(), c.prompt(), c.expectedTools())).toList();
