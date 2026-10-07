@@ -1,0 +1,173 @@
+package com.localagent;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.localagent.adapter.in.ai.InventoryTools;
+import com.localagent.adapter.in.ai.RestockTools;
+import com.localagent.application.dto.AgentIntent;
+import com.localagent.application.dto.ModelReply;
+import com.localagent.application.port.out.AiModelPort;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+
+import java.time.LocalDate;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+/**
+ * La aplicación entera, de punta a punta: contexto real de Spring, HTTP real, SQLite en memoria con los datos de
+ * demostración y los casos de uso verdaderos. Solo el modelo (Ollama) se simula; sus herramientas SÍ se invocan, así
+ * que se comprueba el cableado completo tool -> caso de uso -> persistencia -> traza -> respuesta.
+ */
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = "spring.datasource.url=jdbc:sqlite::memory:")
+class FullApplicationTest {
+
+    @Autowired TestRestTemplate http;
+    @Autowired InventoryTools inventoryTools;
+    @Autowired RestockTools restockTools;
+    @MockitoBean AiModelPort model;
+
+    private ResponseEntity<JsonNode> get(String path) {
+        return http.getForEntity(path, JsonNode.class);
+    }
+
+    private ResponseEntity<JsonNode> postJson(String path, String json) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        return http.postForEntity(path, new HttpEntity<>(json, headers), JsonNode.class);
+    }
+
+    private ResponseEntity<JsonNode> ask(String message) {
+        return postJson("/api/agent/query", "{\"message\":\"" + message + "\"}");
+    }
+
+    // ---------- datos y configuración reales ----------
+
+    @Test
+    void arrancaYSiembraLosDatosDeDemostracion() {
+        JsonNode products = get("/api/products").getBody().get("products");
+        assertEquals(7, products.size());
+        assertEquals(3, get("/api/products/low-stock").getBody().get("products").size());
+    }
+
+    @Test
+    void elResumenDeVentasDeHoyTraeLosDatosSembradosYLaMoneda() {
+        JsonNode summary = get("/api/sales/summary?date=" + LocalDate.now()).getBody();
+        assertEquals(5, summary.get("totalOrders").asInt());
+        assertEquals("PEN", summary.get("currency").asText());
+        assertEquals("Mouse Logitech", summary.get("bestSellingProduct").get("name").asText());
+        assertEquals(34, summary.get("bestSellingProduct").get("unitsSold").asInt());
+    }
+
+    @Test
+    void laConfiguracionDeLimitesYLaLecturaEstrictaDelJsonEstanActivas() {
+        ResponseEntity<JsonNode> tooMany = postJson("/api/restock-orders", "{\"items\":[{\"productId\":2,\"quantity\":1001}]}");
+        assertEquals(HttpStatus.UNPROCESSABLE_ENTITY, tooMany.getStatusCode());
+        assertEquals("INVALID_OPERATION", tooMany.getBody().get("error").asText());
+
+        ResponseEntity<JsonNode> decimal = postJson("/api/restock-orders", "{\"items\":[{\"productId\":2,\"quantity\":2.5}]}");
+        assertEquals("MALFORMED_REQUEST", decimal.getBody().get("error").asText());
+        assertEquals("MALFORMED_REQUEST", postJson("/api/agent/query", "{\"message\":123}").getBody().get("error").asText());
+    }
+
+    @Test
+    void unaOrdenManualSeGuardaYAparece() {
+        ResponseEntity<JsonNode> created = postJson("/api/restock-orders", "{\"items\":[{\"productId\":2,\"quantity\":17}]}");
+        assertEquals(HttpStatus.CREATED, created.getStatusCode());
+        long id = created.getBody().get("id").asLong();
+
+        List<Long> ids = get("/api/restock-orders").getBody().get("orders").findValuesAsText("id").stream().map(Long::valueOf).toList();
+        assertTrue(ids.contains(id));
+    }
+
+    @Test
+    void lasRutasInexistentesYLaDocumentacionResponden() {
+        ResponseEntity<JsonNode> missing = get("/api/nada");
+        assertEquals(HttpStatus.NOT_FOUND, missing.getStatusCode());
+        assertEquals("NOT_FOUND", missing.getBody().get("error").asText());
+
+        assertTrue(get("/v3/api-docs").getBody().get("paths").has("/api/agent/query"));
+        ResponseEntity<String> page = http.getForEntity("/", String.class);
+        assertEquals(HttpStatus.OK, page.getStatusCode());
+        assertTrue(page.getBody().contains("<title>"));
+    }
+
+    // ---------- el agente, con el modelo simulado y las herramientas reales ----------
+
+    @Test
+    void sinHerramientasLaRespuestaDelModeloLlegaIntactaYSeClasifica() {
+        when(model.ask(any(), any())).thenReturn(new ModelReply("¡Hola! ¿En qué te ayudo?", null, "gemma4:test"));
+        when(model.classify(any(), any(), any())).thenReturn(AgentIntent.OUT_OF_SCOPE);
+
+        JsonNode body = ask("hola").getBody();
+
+        assertEquals("¡Hola! ¿En qué te ayudo?", body.get("message").asText());
+        assertEquals("OUT_OF_SCOPE", body.get("intent").asText());
+        assertEquals(0, body.get("toolsUsed").size());
+        assertTrue(body.get("success").asBoolean());
+    }
+
+    @Test
+    void unaToolDeLecturaDejaSusDatosRealesYLaIntencionSeDeduceSinClasificar() {
+        when(model.ask(any(), any())).thenAnswer(call -> {
+            inventoryTools.getLowStockProducts();   // el "modelo" invoca la herramienta real
+            return new ModelReply("Hay 3 productos críticos.", null, "gemma4:test");
+        });
+
+        JsonNode body = ask("stock crítico").getBody();
+
+        assertEquals("[\"getLowStockProducts\"]", body.get("toolsUsed").toString());
+        assertEquals(3, body.get("data").get("getLowStockProducts").size());
+        assertEquals("QUERY", body.get("intent").asText());
+        verify(model, never()).classify(any(), any(), any());
+    }
+
+    @Test
+    void unaToolDeEscrituraCreaLaOrdenConLasCantidadesCalculadasPorElServidor() {
+        when(model.ask(any(), any())).thenAnswer(call -> {
+            restockTools.createRestockOrder(List.of(new RestockTools.RestockItem(2, 20)));   // objetivo 20, stock 3
+            return new ModelReply("Orden creada.", null, "gemma4:test");
+        });
+
+        JsonNode body = ask("repón el teclado hasta 20").getBody();
+
+        assertEquals("ACTION", body.get("intent").asText());
+        JsonNode order = body.get("data").get("createRestockOrder");
+        assertEquals("CREATED", order.get("status").asText());
+        assertEquals(17, order.get("items").get(0).get("requestedQuantity").asInt());   // 20 - 3, calculado en el servidor
+        long id = order.get("id").asLong();
+        assertTrue(get("/api/restock-orders").getBody().get("orders").findValuesAsText("id").contains(String.valueOf(id)));
+    }
+
+    @Test
+    void siElProductoYaAlcanzaElObjetivoNoSeCreaOrdenYElErrorLlegaAlUsuario() {
+        int before = get("/api/restock-orders").getBody().get("orders").size();
+        when(model.ask(any(), any())).thenAnswer(call -> {
+            restockTools.createRestockOrder(List.of(new RestockTools.RestockItem(2, 3)));   // stock 3, objetivo 3
+            return new ModelReply("No hizo falta.", null, "gemma4:test");
+        });
+
+        JsonNode body = ask("repón el teclado hasta 3").getBody();
+
+        assertFalse(body.get("success").asBoolean());
+        assertTrue(body.get("errors").get(0).asText().contains("ya alcanzan el objetivo"), body.get("errors").toString());
+        assertEquals("ACTION", body.get("intent").asText());
+        assertFalse(body.get("data").has("createRestockOrder"));
+        assertEquals(before, get("/api/restock-orders").getBody().get("orders").size());
+    }
+}
