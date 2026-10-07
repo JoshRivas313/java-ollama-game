@@ -22,6 +22,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
@@ -116,6 +117,39 @@ class FullApplicationTest {
 
         List<Long> ids = get("/api/restock-orders").getBody().get("content").findValuesAsText("id").stream().map(Long::valueOf).toList();
         assertTrue(ids.contains(id));
+    }
+
+    // Auditoría (OWASP A05): cabeceras de defensa en profundidad.
+    @Test
+    void lasRespuestasLlevanCabecerasDeSeguridad() {
+        HttpHeaders page = http.getForEntity("/", String.class).getHeaders();
+        assertEquals("nosniff", page.getFirst("X-Content-Type-Options"));
+        assertEquals("DENY", page.getFirst("X-Frame-Options"));
+        assertEquals("no-referrer", page.getFirst("Referrer-Policy"));
+        String csp = page.getFirst("Content-Security-Policy");
+        assertTrue(csp.contains("script-src 'self'") && csp.contains("frame-ancestors 'none'"), csp);
+        assertFalse(csp.contains("unsafe-inline"), "la página no tiene scripts ni estilos incrustados");
+
+        HttpHeaders api = get("/api/products").getHeaders();
+        assertEquals("no-store", api.getFirst("Cache-Control"));
+        assertEquals("nosniff", api.getFirst("X-Content-Type-Options"));
+        assertEquals("no-store", get("/api/nada").getHeaders().getFirst("Cache-Control"), "también los errores");
+    }
+
+    @Test
+    void swaggerUiQuedaFueraDeLaPoliticaCspPeroConservaLasDemasCabeceras() {
+        HttpHeaders swagger = http.getForEntity("/v3/api-docs", String.class).getHeaders();
+        assertNull(swagger.getFirst("Content-Security-Policy"));
+        assertEquals("nosniff", swagger.getFirst("X-Content-Type-Options"));
+    }
+
+    @Test
+    void laPaginaNoUsaScriptsNiEstilosIncrustadosPorqueLaPoliticaLosBloquearia() {
+        String html = http.getForEntity("/", String.class).getBody();
+        assertFalse(html.contains("<style"), "los estilos van en app.css");
+        assertFalse(java.util.regex.Pattern.compile("<script(?![^>]*\\bsrc=)").matcher(html).find(), "los scripts van en app.js");
+        assertFalse(java.util.regex.Pattern.compile("\\son[a-z]+\\s*=").matcher(html).find(), "sin manejadores onclick= en el HTML");
+        assertFalse(html.contains(" style=\""), "sin atributos style");
     }
 
     @Test
