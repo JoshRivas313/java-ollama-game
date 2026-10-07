@@ -154,14 +154,25 @@ class SpringAiChatClientAdapterTest {
     }
 
     @Test
-    void otroFalloEsUnErrorDeEjecucionQueNombraElModelo() {
+    void otroFalloEsUnErrorDeEjecucionQueNombraElModeloSinCopiarElTextoDelProveedor() {
         toolClientThrows(new IllegalStateException("el modelo devolvió basura"));
 
         AgentExecutionException e = assertThrows(AgentExecutionException.class,
                 () -> adapter.ask("p", AgentOptions.defaults()));
 
-        assertTrue(e.getMessage().contains("gemma4:e4b") && e.getMessage().contains("basura"), e.getMessage());
-        assertNotNull(e.getCause());
+        assertTrue(e.getMessage().contains("gemma4:e4b"), e.getMessage());
+        assertFalse(e.getMessage().contains("basura"), "el detalle del proveedor va en la causa, no en el mensaje");
+        assertTrue(e.getCause().getMessage().contains("basura"));
+    }
+
+    @Test
+    void unModeloSinDescargarEsModeloNoDisponibleConLaOrdenParaDescargarlo() {
+        toolClientThrows(new RuntimeException("HTTP 404 - {\"error\":\"model 'gemma4:e2b' not found\"}"));
+
+        ModelUnavailableException e = assertThrows(ModelUnavailableException.class,
+                () -> adapter.ask("p", new AgentOptions("gemma4:e2b", false)));
+
+        assertTrue(e.getMessage().contains("ollama pull gemma4:e2b"), e.getMessage());
     }
 
     // ---------- classify ----------

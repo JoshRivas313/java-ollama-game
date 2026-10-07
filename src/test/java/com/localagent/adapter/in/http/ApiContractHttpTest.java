@@ -151,6 +151,29 @@ class ApiContractHttpTest {
                 .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("gemma4:e4b")));
     }
 
+    @Test
+    void todaReglaDeNegocioIncumplidaEsUn422ConElMismoCodigo() throws Exception {
+        String body = "{\"items\":[{\"productId\":2,\"quantity\":1}]}";
+        for (RuntimeException e : List.of(
+                new com.localagent.domain.exception.InvalidQuantityException("cantidad inválida"),
+                new com.localagent.domain.exception.InvalidStockException("stock inválido"),
+                new com.localagent.domain.exception.RestockOrderException("demasiados productos"),
+                new com.localagent.domain.exception.RestockNotNeededException("ya alcanza el objetivo"))) {
+            org.mockito.Mockito.doThrow(e).when(createRestock).create(anyList());   // doThrow: el mock ya lanza de la vuelta anterior
+            assertError(postJson("/api/restock-orders", body), 422, "BUSINESS_RULE_VIOLATION")
+                    .andExpect(jsonPath("$.message").value(e.getMessage()));
+        }
+    }
+
+    @Test
+    void unFalloDelAgenteNoFiltraElTextoInternoDelProveedor() throws Exception {
+        when(askAgent.ask(any(), any())).thenThrow(new com.localagent.application.exception.AgentExecutionException(
+                "Error al ejecutar el modelo", new IllegalStateException("HTTP 500 - {\"error\":\"clave interna abc123\"}")));
+        assertError(postJson("/api/agent/query", "{\"message\":\"hola\"}"), 500, "AGENT_EXECUTION_ERROR")
+                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("abc123"))))
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("registro")));
+    }
+
     // ---------- protocolo ----------
 
     @Test

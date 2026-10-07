@@ -15,8 +15,7 @@ public enum ErrorCode {
 
     // Reglas de negocio
     PRODUCT_NOT_FOUND,
-    INVALID_OPERATION,
-    DOMAIN_ERROR,
+    BUSINESS_RULE_VIOLATION,
 
     // Agente y modelo local
     MODEL_NOT_ALLOWED,

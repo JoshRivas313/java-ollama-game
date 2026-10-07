@@ -218,11 +218,11 @@
   }
   function describeError(e) {
     const raw = e.message || "";
-    if (e.code === "MODEL_UNAVAILABLE") return { title: "Ollama no responde",
-      hint: "Inicia Ollama y comprueba que el modelo esté descargado. En este equipo: CUDA_VISIBLE_DEVICES=-1 ollama serve" };
-    if (e.code === "AGENT_EXECUTION_ERROR" && /not found/i.test(raw)) return { title: "El modelo no está descargado",
-      hint: "Descárgalo con «ollama pull <nombre>» o elige otro en el campo modelo." };
-    if (e.code === "VALIDATION_ERROR") return { title: "Falta información", hint: raw };
+    // Los mensajes del servidor son seguros y dicen qué hacer (Ollama apagado, modelo sin descargar, modelo no permitido).
+    if (e.code === "MODEL_UNAVAILABLE") return { title: "El modelo local no está disponible", hint: raw };
+    if (e.code === "MODEL_NOT_ALLOWED") return { title: "Ese modelo no está permitido", hint: raw };
+    if (e.code === "VALIDATION_ERROR" || e.code === "MALFORMED_REQUEST") return { title: "Revisa la consulta", hint: raw };
+    if (e.code === "BUSINESS_RULE_VIOLATION") return { title: "El negocio no acepta esa petición", hint: raw };
     if (!e.status) return { title: "No se pudo contactar con la aplicación",
       hint: "Comprueba que sigue en ejecución en este mismo equipo." };
     return { title: "El agente no pudo completar la consulta", hint: "Reintenta. Si persiste, revisa el detalle técnico." };

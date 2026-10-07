@@ -78,7 +78,7 @@ class FullApplicationTest {
     void laConfiguracionDeLimitesYLaLecturaEstrictaDelJsonEstanActivas() {
         ResponseEntity<JsonNode> tooMany = postJson("/api/restock-orders", "{\"items\":[{\"productId\":2,\"quantity\":1001}]}");
         assertEquals(HttpStatus.UNPROCESSABLE_ENTITY, tooMany.getStatusCode());
-        assertEquals("INVALID_OPERATION", tooMany.getBody().get("error").asText());
+        assertEquals("BUSINESS_RULE_VIOLATION", tooMany.getBody().get("error").asText());
 
         ResponseEntity<JsonNode> decimal = postJson("/api/restock-orders", "{\"items\":[{\"productId\":2,\"quantity\":2.5}]}");
         assertEquals("MALFORMED_REQUEST", decimal.getBody().get("error").asText());

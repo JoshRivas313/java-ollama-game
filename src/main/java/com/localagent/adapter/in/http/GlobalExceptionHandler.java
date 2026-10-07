@@ -6,8 +6,6 @@ import com.localagent.application.exception.AgentExecutionException;
 import com.localagent.application.exception.ModelNotAllowedException;
 import com.localagent.application.exception.ModelUnavailableException;
 import com.localagent.domain.exception.DomainException;
-import com.localagent.domain.exception.InvalidQuantityException;
-import com.localagent.domain.exception.InvalidStockException;
 import com.localagent.domain.exception.ProductNotFoundException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -41,14 +39,14 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.NOT_FOUND, ErrorCode.PRODUCT_NOT_FOUND, e.getMessage());
     }
 
-    @ExceptionHandler({InvalidQuantityException.class, InvalidStockException.class})
-    ResponseEntity<ErrorResponse> invalid(DomainException e) {
-        return build(HttpStatus.UNPROCESSABLE_ENTITY, ErrorCode.INVALID_OPERATION, e.getMessage());
-    }
-
+    /**
+     * Toda regla de negocio incumplida (cantidad inválida, stock, límites de la orden, objetivo ya alcanzado) es
+     * un 422 con el mismo código: la petición está bien formada, pero el negocio no la acepta. Un 400 queda
+     * reservado para la validación de entrada. Los mensajes de dominio son seguros para el cliente.
+     */
     @ExceptionHandler(DomainException.class)
-    ResponseEntity<ErrorResponse> domain(DomainException e) {
-        return build(HttpStatus.BAD_REQUEST, ErrorCode.DOMAIN_ERROR, e.getMessage());
+    ResponseEntity<ErrorResponse> businessRule(DomainException e) {
+        return build(HttpStatus.UNPROCESSABLE_ENTITY, ErrorCode.BUSINESS_RULE_VIOLATION, e.getMessage());
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -111,10 +109,15 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.SERVICE_UNAVAILABLE, ErrorCode.MODEL_UNAVAILABLE, e.getMessage());
     }
 
+    /**
+     * El mensaje de AgentExecutionException puede traer texto interno del proveedor (por ejemplo el cuerpo de la
+     * respuesta de Ollama): se registra en el log y al cliente solo le llega un mensaje genérico.
+     */
     @ExceptionHandler(AgentExecutionException.class)
     ResponseEntity<ErrorResponse> agentFailure(AgentExecutionException e) {
         log.error("Fallo del agente", e);
-        return build(HttpStatus.INTERNAL_SERVER_ERROR, ErrorCode.AGENT_EXECUTION_ERROR, e.getMessage());
+        return build(HttpStatus.INTERNAL_SERVER_ERROR, ErrorCode.AGENT_EXECUTION_ERROR,
+                "El agente no pudo completar la consulta. Revisa el registro de la aplicación.");
     }
 
     /**
