@@ -40,7 +40,10 @@ agent:
     max-items-per-order: ${AGENT_RESTOCK_MAX_ITEMS_PER_ORDER:50}
 
 server:
-  port: 8080
+  # Solo esta máquina: la API escribe en la base y usa el modelo, y no tiene autenticación.
+  # Para exponerla en red (SERVER_ADDRESS=0.0.0.0) hay que añadir antes Spring Security.
+  address: ${SERVER_ADDRESS:127.0.0.1}
+  port: ${SERVER_PORT:8080}
 
 logging:
   level:
