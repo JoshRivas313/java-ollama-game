@@ -267,3 +267,27 @@ test("al cortarse la red cambia el indicador y se anuncia; la carga inicial no s
   app.timeoutFns.forEach((f) => f());
   assert.match(app.byId.get("live").textContent, /Hay red de nuevo/);
 });
+
+// ---------- estado de espera ----------
+test("mientras el modelo trabaja se ve el reloj, una barra indeterminada oculta a lectores y el texto de espera", async () => {
+  let release;
+  const gate = new Promise((r) => { release = r; });
+  const base = backend(() => reply({}, []));
+  const app = load({ fetchImpl: async (url, opts) => { if (String(url).includes("/query")) await gate; return base(url, opts); } });
+  await tick(); await tick();
+
+  app.byId.get("msg").value = "pregunta";
+  const pending = app.byId.get("send").onclick();
+  await tick();
+
+  const nodes = all(app.byId.get("result"));
+  assert.ok(nodes.some((n) => n.className === "clock" && n.textContent === "00:00"));
+  assert.equal(nodes.find((n) => n.className === "wait-bar").getAttribute("aria-hidden"), "true");
+  assert.match(nodes.find((n) => n.className === "wait-txt").textContent, /decidiendo qué herramienta/);
+  assert.equal(app.byId.get("result").getAttribute("aria-busy"), "true");
+  assert.equal(app.byId.get("send").disabled, true);
+
+  release(); await pending; await tick();
+  assert.equal(app.byId.get("result").getAttribute("aria-busy"), "false");
+  assert.ok(!all(app.byId.get("result")).some((n) => n.className === "wait-bar"), "la barra desaparece con la respuesta");
+});

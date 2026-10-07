@@ -291,16 +291,18 @@
     $("send").disabled = true; $("cancel").hidden = false;
     const res = $("result");
     const clock = el("div", "clock", "00:00");
-    const hint = el("p", "wait-txt", "El modelo local está trabajando.");
-    res.replaceChildren(el("div", "waiting", null, clock, hint));
+    const hint = el("p", "wait-txt", "El modelo local está decidiendo qué herramienta usar y consultando la base de datos.");
+    // Barra indeterminada: el backend no informa del avance, así que no se simula un porcentaje.
+    const bar = el("div", "wait-bar"); bar.setAttribute("aria-hidden", "true");
+    res.replaceChildren(el("div", "waiting", null, clock, bar, hint));
     res.setAttribute("aria-busy", "true");
-    announce("Consultando al modelo local. Puede tardar un par de minutos.");
+    announce("Consultando al modelo local. Puede tardar desde unos segundos hasta un par de minutos.");
     res.scrollIntoView({ block: "nearest" });
     const t0 = performance.now();
     timer = setInterval(() => {
       const s = Math.round((performance.now() - t0) / 1000);
       clock.textContent = fmtClock(s);
-      if (s >= 20) hint.textContent = "Sigue trabajando: encadena varias llamadas (herramientas y respuesta). En CPU suele tardar entre 30 s y 2 min.";
+      if (s >= 20) hint.textContent = "Sigue trabajando: encadena varias llamadas (herramientas y respuesta). En CPU puede tardar desde unos segundos hasta un par de minutos.";
     }, 500);
 
     const body = { message: question, thinking: $("thinking").checked };
