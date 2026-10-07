@@ -1,5 +1,7 @@
 package com.localagent.adapter.in.http;
 
+import com.localagent.adapter.in.http.dto.response.EvaluationReportResponse;
+import com.localagent.adapter.in.http.dto.response.EvaluationCaseResponse;
 import com.localagent.adapter.in.http.dto.request.AgentQueryRequest;
 import com.localagent.adapter.in.http.dto.request.EvaluateRequest;
 import com.localagent.adapter.in.http.dto.response.AgentResponse;
@@ -72,8 +74,8 @@ public class AgentHttpAdapter {
     @Operation(summary = "Casos de evaluación por defecto",
             description = "Incluye casos normales y 'trampas' para provocar tools incorrectas o innecesarias.")
     @GetMapping("/evaluate/cases")
-    public List<EvaluationCase> defaultCases() {
-        return evaluateAgent.defaultCases();
+    public List<EvaluationCaseResponse> defaultCases() {
+        return evaluateAgent.defaultCases().stream().map(EvaluationCaseResponse::from).toList();
     }
 
     @Operation(summary = "Evaluar selección de tools y latencia por modelo",
@@ -81,11 +83,11 @@ public class AgentHttpAdapter {
                     + "WRONG_TOOL, MISSING_TOOL o UNNECESSARY_TOOL. Puede tardar varios minutos. OJO: si el "
                     + "modelo usa createRestockOrder por error, la orden SÍ se crea en la base de datos.")
     @PostMapping("/evaluate")
-    public EvaluationReport evaluate(@Valid @RequestBody(required = false) EvaluateRequest request) {
+    public EvaluationReportResponse evaluate(@Valid @RequestBody(required = false) EvaluateRequest request) {
         List<EvaluationCase> cases = request == null || request.cases() == null ? null
                 : request.cases().stream()
                 .map(c -> new EvaluationCase(c.name(), c.prompt(), c.expectedTools())).toList();
-        return evaluateAgent.evaluate(cases, request == null ? null : request.models());
+        return EvaluationReportResponse.from(evaluateAgent.evaluate(cases, request == null ? null : request.models()));
     }
 
     private AgentResult ask(AgentQueryRequest request) {

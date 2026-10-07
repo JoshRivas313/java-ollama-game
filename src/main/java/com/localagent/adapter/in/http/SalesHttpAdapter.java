@@ -1,5 +1,6 @@
 package com.localagent.adapter.in.http;
 
+import com.localagent.adapter.in.http.dto.response.SalesSummaryResponse;
 import com.localagent.application.dto.SalesSummaryResult;
 import com.localagent.application.port.in.GetSalesSummaryUseCase;
 import io.swagger.v3.oas.annotations.Operation;
@@ -23,8 +24,8 @@ public class SalesHttpAdapter {
 
     @Operation(summary = "Resumen de ventas de un día (?date=yyyy-MM-dd)")
     @GetMapping("/summary")
-    public SalesSummaryResult summary(
+    public SalesSummaryResponse summary(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
-        return getSalesSummary.getSummary(date);
+        return SalesSummaryResponse.from(getSalesSummary.getSummary(date));
     }
 }
