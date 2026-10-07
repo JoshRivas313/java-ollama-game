@@ -17,7 +17,11 @@
     { name: "getSalesSummary", kind: "read" },
     { name: "createRestockOrder", kind: "write" }
   ];
+  // Órdenes: las que ya se conocían, si hubo una primera carga (con 0 órdenes la primera creada también es nueva) y las
+  // que aparecieron desde la última pregunta (llevan el sello NUEVA hasta que se hace otra).
   let knownOrderIds = new Set();
+  let ordersLoaded = false;
+  let freshIds = new Set();
   // Productos que tocó la última consulta: nombre → "read" (consultado) | "write" (entra en una orden). Se muestran
   // marcados en el inventario para unir lo que dijo el modelo con los datos reales.
   let touched = new Map();
@@ -131,16 +135,22 @@
         const b = el("button", "link", "Probar: reponer los productos críticos");
         b.type = "button";
         b.onclick = () => { $("msg").value = SUGGESTIONS[1].t; $("msg").focus(); $("msg").scrollIntoView({ block: "center" }); };
+        ordersLoaded = true;
         wrap.className = "empty";
         wrap.replaceChildren(el("p", "", "Todavía no hay órdenes. Pídele al agente que reponga stock y aparecerá aquí."), b);
         return;
       }
-      const first = knownOrderIds.size === 0;
+      const arrived = ordersLoaded ? orders.filter((o) => !knownOrderIds.has(o.id)).map((o) => o.id) : [];
+      arrived.forEach((id) => freshIds.add(id));
       wrap.className = "";
-      wrap.replaceChildren(...orders.map((o) => el("div", "order" + (!first && !knownOrderIds.has(o.id) ? " fresh" : ""), null,
-        el("div", "top", null, el("strong", "", "#" + o.id), el("span", "st", o.status),
-           el("span", "when", new Date(o.createdAt).toLocaleString("es-PE"))),
-        el("ul", "", null, ...o.items.map((i) => el("li", "", i.quantity + " × " + i.productName))))));
+      wrap.replaceChildren(...orders.map((o) => {
+        const top = el("div", "top", null, el("strong", "", "#" + o.id), el("span", "st", o.status),
+          el("span", "when", new Date(o.createdAt).toLocaleString("es-PE")));
+        if (freshIds.has(o.id)) top.append(el("span", "stamp", "NUEVA"));
+        return el("div", "order" + (arrived.includes(o.id) ? " fresh" : ""), null, top,
+          el("ul", "", null, ...o.items.map((i) => el("li", "", i.quantity + " × " + i.productName))));
+      }));
+      ordersLoaded = true;
       knownOrderIds = new Set(orders.map((o) => o.id));
     } catch (e) { wrap.className = "empty"; wrap.textContent = "No se pudieron cargar las órdenes: " + e.message; }
   }
@@ -269,7 +279,7 @@
     const question = $("msg").value.trim();
     if (!question || controller) return;
     controller = new AbortController();
-    touched = new Map();   // las marcas son de la consulta anterior
+    touched = new Map(); freshIds = new Set();   // las marcas y sellos son de la consulta anterior
     $("send").disabled = true; $("cancel").hidden = false;
     const res = $("result");
     const clock = el("div", "clock", "00:00");

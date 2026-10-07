@@ -202,3 +202,35 @@ test("el resumen de ventas marca el producto más vendido", async () => {
 
   assert.match(rowsOf(app)[1].className, /touched read/);
 });
+
+// ---------- sello NUEVA en las órdenes ----------
+const order = (id) => ({ id, status: "PENDING", createdAt: "2026-10-06T20:00:00", items: [{ quantity: 5, productName: "Mouse Gamer" }] });
+const stamped = (app) => all(app.byId.get("orders")).filter((n) => n.className === "stamp");
+const page = (...orders) => ({ ...EMPTY_PAGE, content: orders });
+
+test("la primera orden de una base vacía también lleva el sello NUEVA", async () => {
+  let orders = page();
+  const app = load({ fetchImpl: backend(() => { orders = page(order(1)); return reply({}, []); }, () => orders) });
+  await tick(); await tick();
+  assert.equal(stamped(app).length, 0);
+
+  await ask(app);
+
+  assert.equal(stamped(app).length, 1);
+  assert.equal(stamped(app)[0].textContent, "NUEVA");
+});
+
+test("solo las órdenes aparecidas tras la pregunta llevan el sello, y la siguiente pregunta lo quita", async () => {
+  let orders = page(order(1));
+  const app = load({ fetchImpl: backend(() => reply({}, []), () => orders) });
+  await tick(); await tick();
+  assert.equal(stamped(app).length, 0, "las órdenes que ya existían al abrir no son nuevas");
+
+  orders = page(order(2), order(1));
+  await ask(app);
+  assert.equal(stamped(app).length, 1, "solo la #2");
+  assert.match(all(app.byId.get("orders")).find((n) => /fresh/.test(n.className)).textContent, /#2/);
+
+  await ask(app);
+  assert.equal(stamped(app).length, 0, "la pregunta siguiente retira el sello");
+});
