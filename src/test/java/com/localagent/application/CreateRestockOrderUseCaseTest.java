@@ -39,7 +39,7 @@ class CreateRestockOrderUseCaseTest {
         Product keyboard = new Product(4L, "Teclado Logitech", 3, 10, new BigDecimal("180"));
         ProductPersistencePort products = new ProductPersistencePort() {
             public Optional<Product> findById(long id) { return id == 4 ? Optional.of(keyboard) : Optional.empty(); }
-            public Optional<Product> findByName(String name) { return Optional.empty(); }
+            public List<Product> searchByName(String name) { return List.of(); }
             public List<Product> findAll() { return List.of(keyboard); }
             public List<Product> findAllById(Collection<Long> ids) { return List.of(keyboard); }
             public List<Product> findLowStock() { return List.of(keyboard); }

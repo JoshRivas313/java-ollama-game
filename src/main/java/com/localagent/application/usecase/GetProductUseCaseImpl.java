@@ -22,9 +22,12 @@ public class GetProductUseCaseImpl implements GetProductUseCase {
     }
 
     @Override
-    public ProductResult byName(String name) {
-        return products.findByName(name).map(ProductMapper::toResult)
-                .orElseThrow(() -> ProductNotFoundException.withName(name));
+    public List<ProductResult> searchByName(String name) {
+        List<ProductResult> matches = products.searchByName(name).stream().map(ProductMapper::toResult).toList();
+        if (matches.isEmpty()) {
+            throw ProductNotFoundException.withName(name);
+        }
+        return matches;
     }
 
     @Override

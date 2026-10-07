@@ -26,7 +26,7 @@ class GetSalesSummaryUseCaseTest {
                 new Product(2L, "Teclado Logitech", 3, 10, new BigDecimal("180")));
         return new ProductPersistencePort() {
             public Optional<Product> findById(long id) { return all.stream().filter(p -> p.getId() == id).findFirst(); }
-            public Optional<Product> findByName(String name) { return Optional.empty(); }
+            public List<Product> searchByName(String name) { return List.of(); }
             public List<Product> findAll() { return all; }
             public List<Product> findAllById(Collection<Long> ids) { return all; }
             public List<Product> findLowStock() { return List.of(); }

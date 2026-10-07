@@ -10,7 +10,8 @@ public interface ProductPersistencePort {
 
     Optional<Product> findById(long id);
 
-    Optional<Product> findByName(String name);
+    /** Productos cuyo nombre contiene el texto (sin distinguir mayúsculas), por id y con un tope razonable. */
+    List<Product> searchByName(String name);
 
     List<Product> findAll();
 

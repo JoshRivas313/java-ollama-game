@@ -24,12 +24,12 @@ public class ProductPersistenceAdapter implements ProductPersistencePort {
     }
 
     @Override
-    public Optional<Product> findByName(String name) {
+    public List<Product> searchByName(String name) {
         if (name == null || name.isBlank()) {
-            return Optional.empty();
+            return List.of();
         }
-        return repository.findFirstByNameContainingIgnoreCaseOrderByIdAsc(name.trim())
-                .map(ProductPersistenceMapper::toDomain);
+        return repository.findTop10ByNameContainingIgnoreCaseOrderByIdAsc(name.trim()).stream()
+                .map(ProductPersistenceMapper::toDomain).toList();
     }
 
     @Override

@@ -19,10 +19,12 @@ public class InventoryTools {
         this.runner = runner;
     }
 
-    @Tool(description = "Busca UN producto por su nombre (o parte del nombre) y devuelve su id, stock actual, "
-            + "stock mínimo y precio. Úsala cuando el usuario pregunte por un producto concreto.")
+    @Tool(description = "Busca productos por su nombre (o parte del nombre) y devuelve una LISTA con id, stock actual, "
+            + "stock mínimo y precio de cada coincidencia. Si el nombre es ambiguo (por ejemplo \"Mouse\") devuelve "
+            + "varios productos: informa de todos o pide aclaración, no elijas uno. Úsala cuando el usuario pregunte "
+            + "por un producto concreto.")
     public Object getProductByName(@ToolParam(description = "Nombre o parte del nombre del producto") String name) {
-        return runner.run("getProductByName", false, () -> getProduct.byName(name));
+        return runner.run("getProductByName", false, () -> getProduct.searchByName(name));
     }
 
     @Tool(description = "Devuelve todos los productos con stock crítico, es decir, con stock actual por debajo "

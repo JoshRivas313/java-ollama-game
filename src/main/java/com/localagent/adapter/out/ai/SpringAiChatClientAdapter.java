@@ -42,6 +42,7 @@ public class SpringAiChatClientAdapter implements AiModelPort {
               (targetStock); el servidor calcula cuántas unidades pedir, no hagas cuentas tú.
             - Si createRestockOrder dice que un producto ya alcanza el objetivo, no lo incluyas y vuelve a pedir la orden
               con los demás; si ninguno necesita reposición, díselo al usuario y no crees la orden.
+            - Si getProductByName devuelve varios productos, menciónalos todos con su stock; no elijas uno por tu cuenta.
             - Solo crea órdenes de reposición cuando el usuario lo pida explícitamente.
             - Si una herramienta devuelve un error, explícalo con claridad al usuario. Nunca digas que una orden se
               creó si la herramienta respondió con un error: si no volviste a pedirla con éxito, di que no se creó nada.

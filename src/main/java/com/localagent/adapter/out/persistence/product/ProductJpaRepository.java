@@ -5,11 +5,10 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
 import java.util.List;
-import java.util.Optional;
 
 public interface ProductJpaRepository extends JpaRepository<ProductEntity, Long> {
 
-    Optional<ProductEntity> findFirstByNameContainingIgnoreCaseOrderByIdAsc(String name);
+    List<ProductEntity> findTop10ByNameContainingIgnoreCaseOrderByIdAsc(String name);
 
     @Query("select p from ProductEntity p where p.stock < p.minimumStock order by p.id")
     List<ProductEntity> findLowStock();
