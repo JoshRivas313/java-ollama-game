@@ -179,6 +179,25 @@
   .answer { border-top: 2px solid var(--text); padding-top: var(--s-4); }
   .answer.error { border-top-color: var(--error); }
   .q { margin: 0 0 var(--s-3); font: var(--fs-data) var(--font-mono); color: var(--text-muted); }
+  /* Línea de tiempo: el tiempo total partido en tramos del modelo y marcas de herramienta */
+  .timeline { margin: 0 0 var(--s-4); }
+  .tl-h { margin: 0 0 var(--s-2); font: 700 var(--fs-label) var(--font-mono); text-transform: uppercase; letter-spacing: .1em; color: var(--text-muted); }
+  .tl-bar { list-style: none; margin: 0; padding: 0; }
+  .tl { display: grid; grid-template-columns: minmax(7rem, 15rem) 1fr 4.5rem; align-items: center; gap: var(--s-3);
+        padding: var(--s-1) 0; border-top: 1px solid var(--rule); font: var(--fs-data) var(--font-mono); }
+  .tl-track { position: relative; height: 14px; background: var(--surface-sunk); }
+  .tl-fill { position: absolute; top: 0; bottom: 0; left: calc(var(--o, 0) * 100%); width: max(calc(var(--w, 0) * 100%), 4px);
+             max-width: calc(100% - var(--o, 0) * 100%); background: var(--text-muted); }
+  .tl.read .tl-fill { background: var(--verified); }
+  .tl.write .tl-fill { background: var(--decision); }
+  .tl.fail .tl-fill { background: var(--error); }
+  .tl.read .tl-l, .tl.write .tl-l, .tl.fail .tl-l { font-weight: 700; }
+  .tl-t { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .tl-l { min-width: 0; }
+  @media (max-width: 700px) {
+    .tl { grid-template-columns: 1fr auto; row-gap: var(--s-1); }
+    .tl-track { grid-column: 1 / -1; grid-row: 2; }
+  }
   /* Registro: pasos conectados por la línea de traza (cada nodo es un paso de la corrida) */
   .trace { list-style: none; margin: var(--s-4) 0 0; padding: 0; }
   .trace > li { position: relative; padding: 0 0 var(--s-6) var(--s-6);
@@ -264,7 +283,7 @@
 
   /* Texto largo sin espacios (URLs, identificadores, respuestas del modelo): se parte en lugar de ensanchar la página. */
   .layout > * { min-width: 0; }
-  .msg, .q, .hint, .callout, .effect, .data-h, .meta, .cmp, td, .order li, .note, .wait-txt { overflow-wrap: anywhere; }
+  .tl-l, .msg, .q, .hint, .callout, .effect, .data-h, .meta, .cmp, td, .order li, .note, .wait-txt { overflow-wrap: anywhere; }
   .ledger table, table.mini { max-width: 100%; }
   table.mini { display: block; overflow-x: auto; }   /* una tabla ancha se desplaza dentro de su caja, no la página */
 

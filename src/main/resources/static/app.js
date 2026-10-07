@@ -207,6 +207,42 @@
     return el("div", "data", null, head, el("pre", "", JSON.stringify(val)));
   }
 
+  // Parte el tiempo total en tramos del modelo y marcas de herramienta. Las herramientas duran milisegundos, así que
+  // todo el tiempo entre marcas es del modelo (decidiendo, leyendo resultados o redactando).
+  function timelineFrom(r) {
+    const total = Math.max(r.executionTimeMs || 0, 0);
+    const calls = (r.toolCalls || []).slice().sort((a, b) => a.atMs - b.atMs);
+    if (!calls.length) return [{ kind: "model", label: "El modelo responde sin usar herramientas", ms: total }];
+    const segs = [];
+    let at = 0;
+    calls.forEach((c, i) => {
+      const ms = Math.max(c.atMs - at, 0);
+      segs.push({ kind: "model", label: i === 0 ? "El modelo decide qué usar" : "El modelo lee el resultado", ms });
+      segs.push({ kind: c.failed ? "fail" : (ALL_TOOLS.find((t) => t.name === c.tool) || {}).kind === "write" ? "write" : "read",
+                  label: c.tool + "()" + (c.failed ? " falló" : ""), ms: 0 });
+      at = Math.max(c.atMs, at);
+    });
+    segs.push({ kind: "model", label: "El modelo redacta la respuesta", ms: Math.max(total - at, 0) });
+    return segs;
+  }
+  function renderTimeline(r) {
+    const segs = timelineFrom(r);
+    const total = segs.reduce((n, s) => n + s.ms, 0) || 1;
+    let start = 0;
+    // Cascada: cada fila coloca su barra donde ocurre dentro del tiempo total, así se ve qué parte se llevó el modelo.
+    const items = segs.map((s) => {
+      const track = el("span", "tl-track", null, el("span", "tl-fill"));
+      const li = el("li", "tl " + s.kind, null, el("span", "tl-l", s.label), track, el("span", "tl-t", s.ms ? fmtSecs(s.ms) : ""));
+      li.style.setProperty("--o", String(start / total));
+      li.style.setProperty("--w", String(s.ms / total));
+      start += s.ms;
+      return li;
+    });
+    const fig = el("section", "timeline", null, el("p", "tl-h", "Dónde se fue el tiempo"), el("ol", "tl-bar", null, ...items));
+    fig.setAttribute("aria-label", "Dónde se fue el tiempo de la consulta");
+    return fig;
+  }
+
   function renderAnswer(question, r) {
     const used = new Set(r.toolsUsed);
     const data = r.data || {};
@@ -257,6 +293,7 @@
 
     return el("article", "answer", null,
       el("p", "q", "“" + question + "”"),
+      renderTimeline(r),
       el("ol", "trace", null,
         step(0, "02", "Decisión", r.toolsUsed.length ? "decision" : "alert", ...decisionKids),
         step(1, "03", "Datos", Object.keys(data).length ? "verified" : "alert", ...dataKids),

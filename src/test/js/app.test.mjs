@@ -316,3 +316,56 @@ test("una orden sin omitidos no menciona omisiones", async () => {
 
   assert.doesNotMatch(app.byId.get("result").textContent, /omiti/i);
 });
+
+// ---------- línea de tiempo ----------
+const bar = (app) => all(app.byId.get("result")).filter((n) => /^tl /.test(n.className));
+const timed = (data, toolsUsed, toolCalls, executionTimeMs) => ({ ...reply(data, toolsUsed), toolCalls, executionTimeMs });
+
+test("la línea de tiempo parte el total en modelo, marcas de herramienta y modelo", async () => {
+  const answer = timed({}, ["getLowStockProducts", "createRestockOrder"],
+    [{ tool: "getLowStockProducts", atMs: 3000, failed: false }, { tool: "createRestockOrder", atMs: 5000, failed: false }], 8000);
+  const app = load({ fetchImpl: backend(() => answer) });
+  await tick(); await tick();
+
+  await ask(app);
+
+  const segs = bar(app);
+  assert.deepEqual(segs.map((n) => n.className.split(" ")[1]), ["model", "read", "model", "write", "model"]);
+  assert.match(segs[0].textContent, /decide qué usar.*3\.0 s/);
+  assert.match(segs[1].textContent, /getLowStockProducts\(\)/);
+  assert.match(segs[2].textContent, /lee el resultado.*2\.0 s/);
+  assert.match(segs[3].textContent, /createRestockOrder\(\)/);
+  assert.match(segs[4].textContent, /redacta la respuesta.*3\.0 s/);
+});
+
+test("sin herramientas la línea de tiempo es un solo tramo del modelo", async () => {
+  const app = load({ fetchImpl: backend(() => timed({}, [], [], 1500)) });
+  await tick(); await tick();
+
+  await ask(app);
+
+  assert.equal(bar(app).length, 1);
+  assert.match(bar(app)[0].textContent, /sin usar herramientas.*1\.5 s/);
+});
+
+test("una herramienta fallida se marca como fallo en la línea de tiempo", async () => {
+  const answer = timed({}, ["createRestockOrder"], [{ tool: "createRestockOrder", atMs: 900, failed: true }], 1200);
+  const app = load({ fetchImpl: backend(() => answer) });
+  await tick(); await tick();
+
+  await ask(app);
+
+  const mark = bar(app).find((n) => /fail/.test(n.className));
+  assert.match(mark.textContent, /createRestockOrder\(\) falló/);
+});
+
+test("una respuesta de un servidor anterior, sin toolCalls, sigue mostrándose", async () => {
+  const old = reply({}, ["getProductByName"]); delete old.toolCalls;
+  const app = load({ fetchImpl: backend(() => old) });
+  await tick(); await tick();
+
+  await ask(app);
+
+  assert.ok(bar(app).length >= 1, "no se rompe sin toolCalls");
+  assert.match(app.byId.get("result").textContent, /ok/);
+});
