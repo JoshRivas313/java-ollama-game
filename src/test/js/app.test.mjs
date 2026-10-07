@@ -31,6 +31,8 @@ class El {
 }
 
 /** Carga app.js en un contexto aislado. `fetchImpl` simula el backend; devuelve lo necesario para inspeccionar. */
+const memory = new Map();
+const storage = { getItem: (k) => (memory.has(k) ? memory.get(k) : null), setItem: (k, v) => memory.set(k, String(v)) };
 function load({ protocol = "http:", fetchImpl = async () => json({ status: "READY", model: "gemma4:e4b", detail: "ok" }), onLine = true } = {}) {
   const byId = new Map();
   const documentListeners = {};
@@ -55,7 +57,7 @@ function load({ protocol = "http:", fetchImpl = async () => json({ status: "READ
   };
   const ctx = vm.createContext({
     document, location: { protocol }, navigator,
-    window: { addEventListener(t, f) { (windowListeners[t] ||= []).push(f); } }, localStorage: { getItem: () => null, setItem() {} },
+    window: { addEventListener(t, f) { (windowListeners[t] ||= []).push(f); } }, localStorage: storage,
     matchMedia: () => ({ matches: false }), performance: { now: () => 0 },
     fetch: async (url, opts) => { fetched.push(String(url)); return fetchImpl(url, opts); },
     setInterval: () => 0, clearInterval() {}, clearTimeout: () => {}, setTimeout: (fn, ms) => { timeouts.push(ms); timeoutFns.push(fn); return timeouts.length; },
@@ -404,4 +406,26 @@ test("la barra no se anuncia a lectores de pantalla y explica sus cifras al pasa
   const bars = all(app.byId.get("products")).filter((n) => n.className === "lvl");
   assert.ok(bars.every((b) => b.getAttribute("aria-hidden") === "true"));
   assert.match(bars[0].title, /stock 3 · mínimo 5/);
+});
+
+// ---------- modo presentación ----------
+test("el botón Presentación activa y desactiva el modo, lo anuncia con aria-pressed y lo recuerda", async () => {
+  memory.clear();
+  const app = load();
+  const root = app.document.documentElement, btn = app.byId.get("present");
+  assert.equal(btn.getAttribute("aria-pressed"), undefined, "empieza sin activar");
+  assert.ok(!("present" in root.dataset));
+
+  btn.onclick();
+  assert.ok("present" in root.dataset);
+  assert.equal(btn.getAttribute("aria-pressed"), "true");
+  assert.equal(memory.get("present"), "1");
+
+  const again = load();   // una página nueva recuerda la elección
+  assert.ok("present" in again.document.documentElement.dataset, "se recuerda al recargar");
+  assert.equal(again.byId.get("present").getAttribute("aria-pressed"), "true");
+
+  again.byId.get("present").onclick();
+  assert.ok(!("present" in again.document.documentElement.dataset));
+  assert.equal(memory.get("present"), "0");
 });

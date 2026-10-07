@@ -67,6 +67,15 @@
     try { localStorage.setItem("theme", next); } catch (_) {}
   };
 
+  /* ---------- modo presentación: letra grande y más contraste para proyector ---------- */
+  function setPresent(on) {
+    if (on) root.dataset.present = ""; else delete root.dataset.present;
+    $("present").setAttribute("aria-pressed", String(on));
+    try { localStorage.setItem("present", on ? "1" : "0"); } catch (_) {}
+  }
+  $("present").onclick = () => setPresent(!("present" in root.dataset));
+  try { if (localStorage.getItem("present") === "1") setPresent(true); } catch (_) {}
+
   /* ---------- estado ---------- */
   function setStat(id, cls, text) {
     const b = $(id);

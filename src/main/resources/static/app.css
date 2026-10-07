@@ -63,6 +63,17 @@
     --t-fast: 120ms; --t-step: 240ms;
   }
 
+  /* Modo presentación: la misma interfaz con letra más grande, contraste máximo y más ancho útil. Todo sale de los
+     tokens, así que no hay reglas por componente. */
+  :root[data-present] {
+    --fs-label: 1rem; --fs-data: 1.125rem; --fs-body: 1.25rem; --fs-answer: 1.625rem;
+    --fs-headline: clamp(2.25rem, 1.4rem + 3vw, 4rem);
+    --text-muted: var(--text);
+    --rule: var(--rule-strong);
+  }
+  :root[data-present] .strip-in, :root[data-present] .layout { max-width: 1680px; }
+  :root[data-present] .note, :root[data-present] .ex-note { display: none; }
+
   /* 3 · Base */
   * { box-sizing: border-box; }
   html { background: var(--surface); }
