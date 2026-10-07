@@ -1,5 +1,7 @@
 package com.localagent.application;
 
+import com.localagent.application.dto.PageResult;
+import com.localagent.application.dto.PageQuery;
 import com.localagent.application.dto.SalesSummaryResult;
 import com.localagent.application.port.out.ProductPersistencePort;
 import com.localagent.application.port.out.SalePersistencePort;
@@ -27,7 +29,7 @@ class GetSalesSummaryUseCaseTest {
         return new ProductPersistencePort() {
             public Optional<Product> findById(long id) { return all.stream().filter(p -> p.getId() == id).findFirst(); }
             public List<Product> searchByName(String name) { return List.of(); }
-            public List<Product> findAll() { return all; }
+            public PageResult<Product> findPage(PageQuery q) { return new PageResult<>(all, 0, 10, all.size()); }
             public List<Product> findAllById(Collection<Long> ids) { return all; }
             public List<Product> findLowStock() { return List.of(); }
             public Product save(Product product) { return product; }

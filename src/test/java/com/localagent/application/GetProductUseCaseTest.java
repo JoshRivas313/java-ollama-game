@@ -1,5 +1,7 @@
 package com.localagent.application;
 
+import com.localagent.application.dto.PageResult;
+import com.localagent.application.dto.PageQuery;
 import com.localagent.application.dto.ProductResult;
 import com.localagent.application.port.out.ProductPersistencePort;
 import com.localagent.application.usecase.GetProductUseCaseImpl;
@@ -30,7 +32,11 @@ class GetProductUseCaseTest {
             return name == null || name.isBlank() ? List.of() : CATALOG.stream()
                     .filter(p -> p.getName().toLowerCase().contains(name.trim().toLowerCase())).toList();
         }
-        public List<Product> findAll() { return CATALOG; }
+        public PageResult<Product> findPage(PageQuery q) {
+            int from = Math.min(q.page() * q.size(), CATALOG.size());
+            int to = Math.min(from + q.size(), CATALOG.size());
+            return new PageResult<>(CATALOG.subList(from, to), q.page(), q.size(), CATALOG.size());
+        }
         public List<Product> findAllById(Collection<Long> ids) { return CATALOG; }
         public List<Product> findLowStock() { return List.of(); }
         public Product save(Product product) { return product; }
@@ -50,6 +56,21 @@ class GetProductUseCaseTest {
         assertEquals(1, r.size());
         assertEquals(3, r.get(0).stock());
         assertTrue(r.get(0).lowStock());
+    }
+
+    @Test
+    void listaPorPaginasConElTotalYMapeaAResultado() {
+        PageResult<com.localagent.application.dto.ProductResult> first = useCase.getPage(new PageQuery(0, 2));
+        assertEquals(2, first.content().size());
+        assertEquals(3, first.totalElements());
+        assertEquals(2, first.totalPages());
+        assertEquals(false, first.last());
+        assertEquals("Mouse MX Master", first.content().get(0).name());
+
+        PageResult<com.localagent.application.dto.ProductResult> second = useCase.getPage(new PageQuery(1, 2));
+        assertEquals(1, second.content().size());
+        assertEquals(true, second.last());
+        assertEquals(0, useCase.getPage(new PageQuery(5, 2)).content().size());   // más allá del final: vacía, no falla
     }
 
     @Test

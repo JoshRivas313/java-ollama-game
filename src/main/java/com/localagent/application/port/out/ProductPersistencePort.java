@@ -1,5 +1,7 @@
 package com.localagent.application.port.out;
 
+import com.localagent.application.dto.PageResult;
+import com.localagent.application.dto.PageQuery;
 import com.localagent.domain.model.Product;
 
 import java.util.Collection;
@@ -13,7 +15,7 @@ public interface ProductPersistencePort {
     /** Productos cuyo nombre contiene el texto (sin distinguir mayúsculas), por id y con un tope razonable. */
     List<Product> searchByName(String name);
 
-    List<Product> findAll();
+    PageResult<Product> findPage(PageQuery query);
 
     List<Product> findAllById(Collection<Long> ids);
 

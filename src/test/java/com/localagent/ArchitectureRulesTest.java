@@ -75,8 +75,10 @@ class ArchitectureRulesTest {
 
     @Test
     void lasToolsDelModeloYLosControladoresNoAccedenALaPersistencia() throws IOException {
-        List<String> forbidden = List.of("com.localagent.adapter.out", "jakarta.persistence", "org.springframework.data",
-                "org.hibernate");
+        // Se permite org.springframework.data.domain.Pageable (contrato de paginación web que el controlador traduce a
+        // PageQuery); se veda todo acceso a datos: repositorios, JPA, Hibernate y los adaptadores de persistencia.
+        List<String> forbidden = List.of("com.localagent.adapter.out", "jakarta.persistence",
+                "org.springframework.data.jpa", "org.springframework.data.repository", "org.hibernate");
         assertEquals(List.of(), importViolations("adapter/in", forbidden));
     }
 

@@ -1,5 +1,7 @@
 package com.localagent.application;
 
+import com.localagent.application.dto.PageResult;
+import com.localagent.application.dto.PageQuery;
 import com.localagent.application.dto.RestockOrderResult;
 import com.localagent.application.port.out.ProductPersistencePort;
 import com.localagent.application.port.out.RestockOrderPersistencePort;
@@ -29,7 +31,7 @@ class GetRestockOrdersUseCaseTest {
     private final ProductPersistencePort products = new ProductPersistencePort() {
         public Optional<Product> findById(long id) { productCalls.add("findById(" + id + ")"); return Optional.empty(); }
         public List<Product> searchByName(String name) { return List.of(); }
-        public List<Product> findAll() { return List.of(); }
+        public PageResult<Product> findPage(PageQuery q) { return new PageResult<>(List.of(), 0, 10, 0); }
         public List<Product> findAllById(Collection<Long> ids) {
             productCalls.add("findAllById(" + ids.size() + ")");
             return List.of(new Product(2L, "Teclado Logitech", 3, 10, BigDecimal.TEN),
@@ -47,14 +49,14 @@ class GetRestockOrdersUseCaseTest {
     void variasOrdenesConVariosItemsHacenUnaSolaConsultaDeProductos() {
         RestockOrderPersistencePort orders = new RestockOrderPersistencePort() {
             public RestockOrder save(RestockOrder o) { return o; }
-            public List<RestockOrder> findAll() {
-                return List.of(order(3, new RestockOrderItem(2, 5), new RestockOrderItem(3, 6)),
+            public PageResult<RestockOrder> findPage(PageQuery q) {
+                return new PageResult<>(List.of(order(3, new RestockOrderItem(2, 5), new RestockOrderItem(3, 6)),
                         order(2, new RestockOrderItem(2, 1), new RestockOrderItem(3, 2)),
-                        order(1, new RestockOrderItem(2, 9)));
+                        order(1, new RestockOrderItem(2, 9))), 0, 20, 3);
             }
         };
 
-        List<RestockOrderResult> result = new GetRestockOrdersUseCaseImpl(orders, products).getAll();
+        List<RestockOrderResult> result = new GetRestockOrdersUseCaseImpl(orders, products).getPage(new PageQuery(0, 20)).content();
 
         assertEquals(List.of("findAllById(2)"), productCalls, "una consulta para todos los productos, sin findById por ítem");
         assertEquals(3, result.size());
@@ -67,10 +69,10 @@ class GetRestockOrdersUseCaseTest {
     void sinOrdenesNoConsultaProductos() {
         RestockOrderPersistencePort orders = new RestockOrderPersistencePort() {
             public RestockOrder save(RestockOrder o) { return o; }
-            public List<RestockOrder> findAll() { return List.of(); }
+            public PageResult<RestockOrder> findPage(PageQuery q) { return new PageResult<>(List.of(), 0, 20, 0); }
         };
 
-        assertEquals(List.of(), new GetRestockOrdersUseCaseImpl(orders, products).getAll());
+        assertEquals(List.of(), new GetRestockOrdersUseCaseImpl(orders, products).getPage(new PageQuery(0, 20)).content());
         assertEquals(List.of(), productCalls);
     }
 }

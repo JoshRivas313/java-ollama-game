@@ -1,5 +1,8 @@
 package com.localagent.adapter.out.persistence;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import com.localagent.application.dto.PageResult;
+import com.localagent.application.dto.PageQuery;
 import com.localagent.adapter.out.persistence.product.ProductPersistenceAdapter;
 import com.localagent.domain.model.Product;
 import com.localagent.support.SqliteJpaTest;
@@ -45,7 +48,26 @@ class ProductPersistenceAdapterTest {
         adapter.save(saved);
 
         assertEquals(9, adapter.findById(saved.getId()).orElseThrow().getStock());
-        assertEquals(1, adapter.findAll().size());
+        assertEquals(1, adapter.findPage(new PageQuery(0, 10)).totalElements());
+    }
+
+    @Test
+    void listaPorPaginasOrdenadasPorIdConElTotal() {
+        for (int i = 1; i <= 5; i++) {
+            save("Producto " + i, 5, 5);
+        }
+
+        PageResult<Product> first = adapter.findPage(new PageQuery(0, 2));
+        assertEquals(List.of("Producto 1", "Producto 2"), names(first.content()));
+        assertEquals(5, first.totalElements());
+        assertEquals(3, first.totalPages());
+        assertFalse(first.last());
+
+        PageResult<Product> last = adapter.findPage(new PageQuery(2, 2));
+        assertEquals(List.of("Producto 5"), names(last.content()));
+        assertTrue(last.last());
+
+        assertTrue(adapter.findPage(new PageQuery(9, 2)).content().isEmpty());
     }
 
     @Test

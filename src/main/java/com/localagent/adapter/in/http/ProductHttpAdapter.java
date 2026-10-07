@@ -1,5 +1,8 @@
 package com.localagent.adapter.in.http;
 
+import org.springframework.data.domain.Pageable;
+import com.localagent.application.dto.PageQuery;
+import com.localagent.adapter.in.http.dto.response.PageResponse;
 import com.localagent.adapter.in.http.dto.response.ProductListResponse;
 import com.localagent.application.dto.ProductResult;
 import com.localagent.application.port.in.GetLowStockProductsUseCase;
@@ -22,10 +25,10 @@ public class ProductHttpAdapter {
         this.getLowStock = getLowStock;
     }
 
-    @Operation(summary = "Listar todos los productos")
+    @Operation(summary = "Listar productos (paginado)", description = "Parámetros: ?page=0&size=20. El tamaño máximo es 100.")
     @GetMapping
-    public ProductListResponse list() {
-        return new ProductListResponse(getProduct.listAll());
+    public PageResponse<ProductResult> list(Pageable pageable) {
+        return PageResponse.from(getProduct.getPage(new PageQuery(pageable.getPageNumber(), pageable.getPageSize())), p -> p);
     }
 
     @Operation(summary = "Productos con stock crítico (stock < mínimo)")

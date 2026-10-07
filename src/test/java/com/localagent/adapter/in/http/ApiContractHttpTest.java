@@ -1,5 +1,9 @@
 package com.localagent.adapter.in.http;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import org.mockito.ArgumentCaptor;
+import com.localagent.application.dto.PageResult;
+import com.localagent.application.dto.PageQuery;
 import com.localagent.adapter.config.JsonConfig;
 import com.localagent.application.dto.RestockOrderResult;
 import com.localagent.application.port.in.AskAgentUseCase;
@@ -172,6 +176,38 @@ class ApiContractHttpTest {
         assertError(postJson("/api/agent/query", "{\"message\":\"hola\"}"), 500, "AGENT_EXECUTION_ERROR")
                 .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("abc123"))))
                 .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("registro")));
+    }
+
+    // ---------- paginación: el tamaño tiene tope y la respuesta un contrato fijo ----------
+
+    @Test
+    void elListadoDeProductosUsaLaPaginaPorDefectoYAcotaElTamanio() throws Exception {
+        when(getProduct.getPage(any())).thenReturn(new PageResult<>(List.of(), 0, 20, 0));
+        ArgumentCaptor<PageQuery> query = ArgumentCaptor.forClass(PageQuery.class);
+
+        mvc.perform(get("/api/products")).andExpect(status().isOk());
+        mvc.perform(get("/api/products").param("page", "2").param("size", "5")).andExpect(status().isOk());
+        mvc.perform(get("/api/products").param("size", "100000")).andExpect(status().isOk());
+
+        org.mockito.Mockito.verify(getProduct, org.mockito.Mockito.times(3)).getPage(query.capture());
+        assertEquals(new PageQuery(0, 20), query.getAllValues().get(0));      // por defecto
+        assertEquals(new PageQuery(2, 5), query.getAllValues().get(1));
+        assertEquals(new PageQuery(0, 100), query.getAllValues().get(2));     // 100000 se recorta al máximo
+    }
+
+    @Test
+    void elListadoDeOrdenesDevuelveElContratoDePaginacion() throws Exception {
+        when(getRestockOrders.getPage(any())).thenReturn(new PageResult<>(List.of(new RestockOrderResult(12L, "CREATED",
+                LocalDateTime.parse("2026-10-06T10:30:00"), List.of(new RestockOrderResult.Item(2, "Teclado", 3, 17)))), 1, 10, 25));
+        mvc.perform(get("/api/restock-orders").param("page", "1").param("size", "10"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].id").value(12))
+                .andExpect(jsonPath("$.content[0].items[0].quantity").value(17))
+                .andExpect(jsonPath("$.page").value(1))
+                .andExpect(jsonPath("$.size").value(10))
+                .andExpect(jsonPath("$.totalElements").value(25))
+                .andExpect(jsonPath("$.totalPages").value(3))
+                .andExpect(jsonPath("$.last").value(false));
     }
 
     // ---------- protocolo ----------

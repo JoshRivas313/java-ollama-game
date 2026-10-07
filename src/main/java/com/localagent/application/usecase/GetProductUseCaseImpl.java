@@ -1,5 +1,7 @@
 package com.localagent.application.usecase;
 
+import com.localagent.application.dto.PageResult;
+import com.localagent.application.dto.PageQuery;
 import com.localagent.application.dto.ProductResult;
 import com.localagent.application.port.in.GetProductUseCase;
 import com.localagent.application.port.out.ProductPersistencePort;
@@ -31,7 +33,7 @@ public class GetProductUseCaseImpl implements GetProductUseCase {
     }
 
     @Override
-    public List<ProductResult> listAll() {
-        return products.findAll().stream().map(ProductMapper::toResult).toList();
+    public PageResult<ProductResult> getPage(PageQuery query) {
+        return products.findPage(query).map(ProductMapper::toResult);
     }
 }

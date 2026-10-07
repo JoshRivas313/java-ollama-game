@@ -60,7 +60,7 @@ class FullApplicationTest {
 
     @Test
     void arrancaYSiembraLosDatosDeDemostracion() {
-        JsonNode products = get("/api/products").getBody().get("products");
+        JsonNode products = get("/api/products").getBody().get("content");
         assertEquals(7, products.size());
         assertEquals(3, get("/api/products/low-stock").getBody().get("products").size());
     }
@@ -86,12 +86,24 @@ class FullApplicationTest {
     }
 
     @Test
+    void losListadosVanPaginadosConUnTopeDeTamanio() {
+        JsonNode page = get("/api/products?page=0&size=3").getBody();
+        assertEquals(3, page.get("content").size());
+        assertEquals(7, page.get("totalElements").asInt());
+        assertEquals(3, page.get("totalPages").asInt());
+        assertFalse(page.get("last").asBoolean());
+
+        assertEquals(100, get("/api/products?size=100000").getBody().get("size").asInt());   // tope: max-page-size
+        assertEquals(20, get("/api/restock-orders").getBody().get("size").asInt());           // tamaño por defecto
+    }
+
+    @Test
     void unaOrdenManualSeGuardaYAparece() {
         ResponseEntity<JsonNode> created = postJson("/api/restock-orders", "{\"items\":[{\"productId\":2,\"quantity\":17}]}");
         assertEquals(HttpStatus.CREATED, created.getStatusCode());
         long id = created.getBody().get("id").asLong();
 
-        List<Long> ids = get("/api/restock-orders").getBody().get("orders").findValuesAsText("id").stream().map(Long::valueOf).toList();
+        List<Long> ids = get("/api/restock-orders").getBody().get("content").findValuesAsText("id").stream().map(Long::valueOf).toList();
         assertTrue(ids.contains(id));
     }
 
@@ -164,12 +176,12 @@ class FullApplicationTest {
         assertEquals("CREATED", order.get("status").asText());
         assertEquals(17, order.get("items").get(0).get("requestedQuantity").asInt());   // 20 - 3, calculado en el servidor
         long id = order.get("id").asLong();
-        assertTrue(get("/api/restock-orders").getBody().get("orders").findValuesAsText("id").contains(String.valueOf(id)));
+        assertTrue(get("/api/restock-orders").getBody().get("content").findValuesAsText("id").contains(String.valueOf(id)));
     }
 
     @Test
     void siElProductoYaAlcanzaElObjetivoNoSeCreaOrdenYElErrorLlegaAlUsuario() {
-        int before = get("/api/restock-orders").getBody().get("orders").size();
+        int before = get("/api/restock-orders").getBody().get("content").size();
         when(model.ask(any(), any())).thenAnswer(call -> {
             restockTools.createRestockOrder(List.of(new RestockTools.RestockItem(2, 3)));   // stock 3, objetivo 3
             return new ModelReply("No hizo falta.", null, "gemma4:test");
@@ -181,6 +193,6 @@ class FullApplicationTest {
         assertTrue(body.get("errors").get(0).asText().contains("ya alcanzan el objetivo"), body.get("errors").toString());
         assertEquals("ACTION", body.get("intent").asText());
         assertFalse(body.get("data").has("createRestockOrder"));
-        assertEquals(before, get("/api/restock-orders").getBody().get("orders").size());
+        assertEquals(before, get("/api/restock-orders").getBody().get("content").size());
     }
 }

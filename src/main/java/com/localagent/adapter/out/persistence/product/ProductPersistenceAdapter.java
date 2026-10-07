@@ -1,5 +1,11 @@
 package com.localagent.adapter.out.persistence.product;
 
+import org.springframework.data.domain.Sort;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Page;
+import com.localagent.adapter.out.persistence.product.entity.ProductEntity;
+import com.localagent.application.dto.PageResult;
+import com.localagent.application.dto.PageQuery;
 import com.localagent.adapter.out.persistence.product.mapper.ProductPersistenceMapper;
 import com.localagent.application.port.out.ProductPersistencePort;
 import com.localagent.domain.model.Product;
@@ -33,8 +39,10 @@ public class ProductPersistenceAdapter implements ProductPersistencePort {
     }
 
     @Override
-    public List<Product> findAll() {
-        return repository.findAll().stream().map(ProductPersistenceMapper::toDomain).toList();
+    public PageResult<Product> findPage(PageQuery query) {
+        Page<ProductEntity> page = repository.findAll(PageRequest.of(query.page(), query.size(), Sort.by("id")));
+        return new PageResult<>(page.getContent().stream().map(ProductPersistenceMapper::toDomain).toList(), query.page(),
+                query.size(), page.getTotalElements());
     }
 
     @Override

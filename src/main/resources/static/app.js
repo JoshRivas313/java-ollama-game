@@ -81,7 +81,7 @@
   async function loadProducts() {
     const wrap = $("products");
     try {
-      const { products } = await api("/api/products");
+      const { content: products } = await api("/api/products?size=100");
       const head = el("tr", "", null,
         ...[["Producto", ""], ["Stock", "num"], ["Mín.", "num"], ["Precio", "num"]].map(([h, c]) => {
           const th = el("th", c, h); th.scope = "col"; return th; }));
@@ -100,7 +100,7 @@
   async function loadOrders() {
     const wrap = $("orders");
     try {
-      const { orders } = await api("/api/restock-orders");
+      const { content: orders } = await api("/api/restock-orders?size=20");
       if (!orders.length) {
         const b = el("button", "link", "Probar: reponer los productos críticos");
         b.type = "button";

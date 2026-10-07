@@ -1,5 +1,8 @@
 package com.localagent.application.usecase;
 
+import com.localagent.domain.model.RestockOrder;
+import com.localagent.application.dto.PageResult;
+import com.localagent.application.dto.PageQuery;
 import com.localagent.application.dto.RestockOrderResult;
 import com.localagent.application.port.in.GetRestockOrdersUseCase;
 import com.localagent.application.port.out.ProductPersistencePort;
@@ -18,7 +21,9 @@ public class GetRestockOrdersUseCaseImpl implements GetRestockOrdersUseCase {
     }
 
     @Override
-    public List<RestockOrderResult> getAll() {
-        return RestockOrderMapper.toResults(orders.findAll(), products);
+    public PageResult<RestockOrderResult> getPage(PageQuery query) {
+        PageResult<RestockOrder> page = orders.findPage(query);
+        return new PageResult<>(RestockOrderMapper.toResults(page.content(), products), page.page(), page.size(),
+                page.totalElements());
     }
 }

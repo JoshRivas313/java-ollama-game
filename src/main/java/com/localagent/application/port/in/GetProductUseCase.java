@@ -1,5 +1,7 @@
 package com.localagent.application.port.in;
 
+import com.localagent.application.dto.PageResult;
+import com.localagent.application.dto.PageQuery;
 import com.localagent.application.dto.ProductResult;
 
 import java.util.List;
@@ -14,5 +16,5 @@ public interface GetProductUseCase {
      */
     List<ProductResult> searchByName(String name);
 
-    List<ProductResult> listAll();
+    PageResult<ProductResult> getPage(PageQuery query);
 }

@@ -1,7 +1,9 @@
 package com.localagent.adapter.in.http;
 
+import org.springframework.data.domain.Pageable;
+import com.localagent.application.dto.PageQuery;
+import com.localagent.adapter.in.http.dto.response.PageResponse;
 import com.localagent.adapter.in.http.dto.request.CreateRestockRequest;
-import com.localagent.adapter.in.http.dto.response.RestockOrderListResponse;
 import com.localagent.adapter.in.http.dto.response.RestockOrderResponse;
 import com.localagent.application.dto.RestockItemCommand;
 import com.localagent.application.port.in.CreateRestockOrderUseCase;
@@ -37,10 +39,11 @@ public class RestockHttpAdapter {
                 .map(i -> new RestockItemCommand(i.productId(), i.quantity())).toList()));
     }
 
-    @Operation(summary = "Listar órdenes de reposición, la más reciente primero")
+    @Operation(summary = "Listar órdenes de reposición, la más reciente primero (paginado)",
+            description = "Parámetros: ?page=0&size=20. El tamaño máximo es 100.")
     @GetMapping
-    public RestockOrderListResponse list() {
-        return new RestockOrderListResponse(
-                getOrders.getAll().stream().map(RestockOrderResponse::from).toList());
+    public PageResponse<RestockOrderResponse> list(Pageable pageable) {
+        return PageResponse.from(getOrders.getPage(new PageQuery(pageable.getPageNumber(), pageable.getPageSize())),
+                RestockOrderResponse::from);
     }
 }

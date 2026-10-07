@@ -1,5 +1,7 @@
 package com.localagent.application;
 
+import com.localagent.application.dto.PageResult;
+import com.localagent.application.dto.PageQuery;
 import com.localagent.application.config.RestockPolicy;
 import com.localagent.application.dto.RestockItemCommand;
 import com.localagent.application.dto.RestockOrderResult;
@@ -40,7 +42,7 @@ class CreateRestockOrderUseCaseTest {
         ProductPersistencePort products = new ProductPersistencePort() {
             public Optional<Product> findById(long id) { return id == 4 ? Optional.of(keyboard) : Optional.empty(); }
             public List<Product> searchByName(String name) { return List.of(); }
-            public List<Product> findAll() { return List.of(keyboard); }
+            public PageResult<Product> findPage(PageQuery q) { return new PageResult<>(List.of(keyboard), 0, 10, 1); }
             public List<Product> findAllById(Collection<Long> ids) { return List.of(keyboard); }
             public List<Product> findLowStock() { return List.of(keyboard); }
             public Product save(Product product) { return product; }
@@ -51,7 +53,7 @@ class CreateRestockOrderUseCaseTest {
                 savedOrders.add(withId);
                 return withId;
             }
-            public List<RestockOrder> findAll() { return savedOrders; }
+            public PageResult<RestockOrder> findPage(PageQuery q) { return new PageResult<>(savedOrders, 0, 10, savedOrders.size()); }
         };
         Clock clock = Clock.fixed(Instant.parse("2026-09-29T10:30:00Z"), ZoneOffset.UTC);
         useCase = new CreateRestockOrderUseCaseImpl(orders, products, clock, new RestockPolicy(100, 3));

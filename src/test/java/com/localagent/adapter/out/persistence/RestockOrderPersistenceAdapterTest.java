@@ -1,5 +1,7 @@
 package com.localagent.adapter.out.persistence;
 
+import com.localagent.application.dto.PageResult;
+import com.localagent.application.dto.PageQuery;
 import com.localagent.adapter.out.persistence.restock.RestockOrderPersistenceAdapter;
 import com.localagent.domain.model.RestockOrder;
 import com.localagent.domain.model.RestockOrderItem;
@@ -45,7 +47,7 @@ class RestockOrderPersistenceAdapterTest {
         RestockOrder first = adapter.save(order(new RestockOrderItem(2, 1)));
         RestockOrder second = adapter.save(order(new RestockOrderItem(3, 2), new RestockOrderItem(6, 3)));
 
-        List<RestockOrder> all = adapter.findAll();
+        List<RestockOrder> all = adapter.findPage(new PageQuery(0, 100)).content();
 
         assertEquals(List.of(second.getId(), first.getId()), all.stream().map(RestockOrder::getId).toList());
         assertEquals(2, all.get(0).getItems().size());
@@ -63,7 +65,7 @@ class RestockOrderPersistenceAdapterTest {
         Statistics stats = em.getEntityManagerFactory().unwrap(SessionFactory.class).getStatistics();
         stats.clear();
 
-        List<RestockOrder> all = adapter.findAll();
+        List<RestockOrder> all = adapter.findPage(new PageQuery(0, 100)).content();
 
         assertEquals(8, all.size());
         assertTrue(all.stream().allMatch(o -> o.getItems().size() == 2));
@@ -72,7 +74,27 @@ class RestockOrderPersistenceAdapterTest {
     }
 
     @Test
+    void paginaDeLaMasRecienteALaMasAntiguaConElTotalYSusItems() {
+        for (int i = 1; i <= 5; i++) {
+            adapter.save(order(new RestockOrderItem(2, i), new RestockOrderItem(3, i)));
+        }
+        em.flush();
+        em.clear();
+
+        PageResult<RestockOrder> first = adapter.findPage(new PageQuery(0, 2));
+        assertEquals(2, first.content().size());
+        assertEquals(5, first.totalElements());
+        assertEquals(3, first.totalPages());
+        assertTrue(first.content().get(0).getId() > first.content().get(1).getId(), "la más reciente primero");
+        assertTrue(first.content().stream().allMatch(o -> o.getItems().size() == 2));
+
+        PageResult<RestockOrder> last = adapter.findPage(new PageQuery(2, 2));
+        assertEquals(1, last.content().size());
+        assertTrue(last.last());
+    }
+
+    @Test
     void sinOrdenesDevuelveUnaListaVacia() {
-        assertTrue(adapter.findAll().isEmpty());
+        assertTrue(adapter.findPage(new PageQuery(0, 100)).content().isEmpty());
     }
 }
