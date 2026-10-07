@@ -210,6 +210,13 @@ class ApiContractHttpTest {
                 .andExpect(jsonPath("$.last").value(false));
     }
 
+    @Test
+    void unModeloOcupadoEsUn429ConRetryAfterYSuCodigo() throws Exception {
+        when(askAgent.ask(any(), any())).thenThrow(new com.localagent.application.exception.ModelBusyException());
+        assertError(postJson("/api/agent/query", "{\"message\":\"hola\"}"), 429, "MODEL_BUSY")
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().string("Retry-After", "5"));
+    }
+
     // ---------- protocolo ----------
 
     @Test

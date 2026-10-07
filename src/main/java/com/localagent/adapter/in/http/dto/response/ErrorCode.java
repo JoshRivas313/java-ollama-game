@@ -18,6 +18,7 @@ public enum ErrorCode {
     BUSINESS_RULE_VIOLATION,
 
     // Agente y modelo local
+    MODEL_BUSY,
     MODEL_NOT_ALLOWED,
     MODEL_UNAVAILABLE,
     AGENT_EXECUTION_ERROR,

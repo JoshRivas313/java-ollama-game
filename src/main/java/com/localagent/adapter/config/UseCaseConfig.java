@@ -19,6 +19,7 @@ import com.localagent.application.usecase.GetLowStockProductsUseCaseImpl;
 import com.localagent.application.usecase.GetProductUseCaseImpl;
 import com.localagent.application.usecase.GetRestockOrdersUseCaseImpl;
 import com.localagent.application.usecase.GetSalesSummaryUseCaseImpl;
+import com.localagent.application.config.ModelGate;
 import com.localagent.application.config.ModelPolicy;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -32,7 +33,8 @@ import java.util.Set;
 
 /** Registra los casos de uso como beans; así la capa application queda libre de Spring. */
 @Configuration
-@EnableConfigurationProperties({RestockProperties.class, StoreProperties.class, AgentModelProperties.class})
+@EnableConfigurationProperties({RestockProperties.class, StoreProperties.class, AgentModelProperties.class,
+        AgentConcurrencyProperties.class})
 public class UseCaseConfig {
 
     @Bean
@@ -50,8 +52,13 @@ public class UseCaseConfig {
     }
 
     @Bean
-    AskAgentUseCase askAgentUseCase(AiModelPort model, AgentTracePort trace, ModelPolicy modelPolicy) {
-        return new AskAgentUseCaseImpl(model, trace, modelPolicy);
+    ModelGate modelGate(AgentConcurrencyProperties concurrency) {
+        return new ModelGate(concurrency.maxConcurrent(), concurrency.queueWait());
+    }
+
+    @Bean
+    AskAgentUseCase askAgentUseCase(AiModelPort model, AgentTracePort trace, ModelPolicy modelPolicy, ModelGate gate) {
+        return new AskAgentUseCaseImpl(model, trace, modelPolicy, gate);
     }
 
     @Bean

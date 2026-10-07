@@ -3,12 +3,14 @@ package com.localagent.adapter.in.http;
 import com.localagent.adapter.in.http.dto.response.ErrorCode;
 import com.localagent.adapter.in.http.dto.response.ErrorResponse;
 import com.localagent.application.exception.AgentExecutionException;
+import com.localagent.application.exception.ModelBusyException;
 import com.localagent.application.exception.ModelNotAllowedException;
 import com.localagent.application.exception.ModelUnavailableException;
 import com.localagent.domain.exception.DomainException;
 import com.localagent.domain.exception.ProductNotFoundException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
@@ -96,6 +98,13 @@ public class GlobalExceptionHandler {
     ResponseEntity<ErrorResponse> wrongMethod(HttpRequestMethodNotSupportedException e) {
         return build(HttpStatus.METHOD_NOT_ALLOWED, ErrorCode.METHOD_NOT_ALLOWED,
                 "El método " + e.getMethod() + " no está permitido en esta ruta");
+    }
+
+    /** El modelo local atiende una consulta cada vez: se rechaza en lugar de encolar sin límite. */
+    @ExceptionHandler(ModelBusyException.class)
+    ResponseEntity<ErrorResponse> modelBusy(ModelBusyException e) {
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).header(HttpHeaders.RETRY_AFTER, "5")
+                .body(ErrorResponse.of(ErrorCode.MODEL_BUSY, e.getMessage()));
     }
 
     @ExceptionHandler(ModelNotAllowedException.class)

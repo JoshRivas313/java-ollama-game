@@ -37,6 +37,14 @@ spring:
       connect-timeout: 5s
       read-timeout: 300s
   ai:
+    retry:
+      # Por defecto Spring AI reintenta hasta 10 veces con espera creciente: con Ollama caído la petición quedaba
+      # colgada más de un minuto. Dos intentos bastan para un fallo pasajero.
+      max-attempts: 2
+      on-client-errors: false
+      backoff:
+        initial-interval: 1s
+        max-interval: 5s
     ollama:
       base-url: ${OLLAMA_URL:http://localhost:11434}
       chat:
@@ -45,6 +53,10 @@ spring:
           temperature: 0.1
 
 agent:
+  concurrency:
+    # Un modelo local atiende una consulta cada vez; las demás esperan queue-wait y luego reciben un 429.
+    max-concurrent: ${AGENT_MAX_CONCURRENT:1}
+    queue-wait: ${AGENT_QUEUE_WAIT:2s}
   models:
     # Modelos que el cliente puede elegir por consulta (lista separada por comas). El modelo por defecto
     # (OLLAMA_MODEL) siempre se acepta. Evita que una petición cargue un modelo de decenas de GB.

@@ -1,5 +1,6 @@
 package com.localagent.application.usecase;
 
+import com.localagent.application.config.ModelGate;
 import com.localagent.application.config.ModelPolicy;
 import com.localagent.application.dto.AgentIntent;
 import com.localagent.application.dto.AgentOptions;
@@ -18,17 +19,24 @@ public class AskAgentUseCaseImpl implements AskAgentUseCase {
     private final AiModelPort model;
     private final AgentTracePort trace;
     private final ModelPolicy modelPolicy;
+    private final ModelGate gate;
 
-    public AskAgentUseCaseImpl(AiModelPort model, AgentTracePort trace, ModelPolicy modelPolicy) {
+    public AskAgentUseCaseImpl(AiModelPort model, AgentTracePort trace, ModelPolicy modelPolicy, ModelGate gate) {
         this.model = model;
         this.trace = trace;
         this.modelPolicy = modelPolicy;
+        this.gate = gate;
     }
 
     @Override
     public AgentResult ask(String message, AgentOptions options) {
         AgentOptions opts = options == null ? AgentOptions.defaults() : options;
         modelPolicy.ensureAllowed(opts.model());   // antes de tocar al modelo
+        // Un solo turno para toda la consulta (modelo y clasificación): el modelo local atiende una a la vez.
+        return gate.run(() -> answer(message, opts));
+    }
+
+    private AgentResult answer(String message, AgentOptions opts) {
         long start = System.nanoTime();
         trace.begin();
         ModelReply reply;

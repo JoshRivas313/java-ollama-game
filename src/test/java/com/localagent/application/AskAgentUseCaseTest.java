@@ -1,5 +1,6 @@
 package com.localagent.application;
 
+import com.localagent.application.config.ModelGate;
 import com.localagent.application.config.ModelPolicy;
 import com.localagent.application.dto.AgentIntent;
 import com.localagent.application.exception.ModelNotAllowedException;
@@ -28,6 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
  */
 class AskAgentUseCaseTest {
 
+    private static final ModelGate GATE = new ModelGate(1, java.time.Duration.ofMillis(50));
     private static final ModelPolicy POLICY = new ModelPolicy(Set.of("m", "gemma4:e2b"));
 
     private final List<String> classifyCalls = new ArrayList<>();
@@ -53,7 +55,7 @@ class AskAgentUseCaseTest {
             }
             public ModelStatus status() { return null; }
         };
-        return new AskAgentUseCaseImpl(model, trace, POLICY).ask("pregunta", AgentOptions.defaults());
+        return new AskAgentUseCaseImpl(model, trace, POLICY, GATE).ask("pregunta", AgentOptions.defaults());
     }
 
     private interface TraceFill { void apply(AgentTracePort t); }
@@ -120,7 +122,7 @@ class AskAgentUseCaseTest {
             public AgentIntent classify(String question, String answer, AgentOptions options) { return null; }
             public ModelStatus status() { return null; }
         };
-        AskAgentUseCaseImpl useCase = new AskAgentUseCaseImpl(model, trace, POLICY);
+        AskAgentUseCaseImpl useCase = new AskAgentUseCaseImpl(model, trace, POLICY, GATE);
 
         assertThrows(ModelNotAllowedException.class, () -> useCase.ask("hola", new AgentOptions("gemma4:31b", false)));
         assertEquals(List.of(), askCalls);   // el modelo enorme nunca se llegó a cargar

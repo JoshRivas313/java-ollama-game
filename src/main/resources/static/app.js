@@ -220,6 +220,7 @@
     const raw = e.message || "";
     // Los mensajes del servidor son seguros y dicen qué hacer (Ollama apagado, modelo sin descargar, modelo no permitido).
     if (e.code === "MODEL_UNAVAILABLE") return { title: "El modelo local no está disponible", hint: raw };
+    if (e.code === "MODEL_BUSY") return { title: "El modelo está ocupado", hint: raw };
     if (e.code === "MODEL_NOT_ALLOWED") return { title: "Ese modelo no está permitido", hint: raw };
     if (e.code === "VALIDATION_ERROR" || e.code === "MALFORMED_REQUEST") return { title: "Revisa la consulta", hint: raw };
     if (e.code === "BUSINESS_RULE_VIOLATION") return { title: "El negocio no acepta esa petición", hint: raw };
