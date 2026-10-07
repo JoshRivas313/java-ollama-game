@@ -36,6 +36,9 @@ function load({ protocol = "http:", fetchImpl = async () => json({ status: "READ
   const documentListeners = {};
   const fetched = [];
   const timeouts = [];
+  const timeoutFns = [];
+  const windowListeners = {};
+  const navigator = { onLine };
   const document = {
     hidden: false, documentElement: new El("html"),
     getElementById(id) {
@@ -51,15 +54,15 @@ function load({ protocol = "http:", fetchImpl = async () => json({ status: "READ
     addEventListener(t, f) { (documentListeners[t] ||= []).push(f); },
   };
   const ctx = vm.createContext({
-    document, location: { protocol }, navigator: { onLine },
-    window: { addEventListener() {} }, localStorage: { getItem: () => null, setItem() {} },
+    document, location: { protocol }, navigator,
+    window: { addEventListener(t, f) { (windowListeners[t] ||= []).push(f); } }, localStorage: { getItem: () => null, setItem() {} },
     matchMedia: () => ({ matches: false }), performance: { now: () => 0 },
     fetch: async (url, opts) => { fetched.push(String(url)); return fetchImpl(url, opts); },
-    setInterval: () => 0, clearInterval() {}, clearTimeout: () => {}, setTimeout: (fn, ms) => { timeouts.push(ms); return timeouts.length; },
+    setInterval: () => 0, clearInterval() {}, clearTimeout: () => {}, setTimeout: (fn, ms) => { timeouts.push(ms); timeoutFns.push(fn); return timeouts.length; },
     Intl, Date, console, AbortController, Promise, Map, Set, JSON, Object, String, Number, Boolean, Math, Array, Error,
   });
   vm.runInContext(APP_JS, ctx);
-  return { byId, fetched, timeouts, documentListeners, document };
+  return { byId, fetched, timeouts, timeoutFns, documentListeners, windowListeners, navigator, document };
 }
 
 function json(body, status = 200) {
@@ -233,4 +236,34 @@ test("solo las órdenes aparecidas tras la pregunta llevan el sello, y la siguie
 
   await ask(app);
   assert.equal(stamped(app).length, 0, "la pregunta siguiente retira el sello");
+});
+
+// ---------- indicador de red: el cable ----------
+test("con red el cable está continuo y sin red se corta", async () => {
+  const online = load({ onLine: true });
+  assert.match(online.byId.get("b-net").className, /\blink\b/);
+  assert.doesNotMatch(online.byId.get("b-net").className, /\bcut\b/);
+  assert.match(online.byId.get("b-net").textContent, /con red/);
+
+  const offline = load({ onLine: false });
+  assert.match(offline.byId.get("b-net").className, /\bcut\b/);
+  assert.match(offline.byId.get("b-net").className, /\bok\b/, "sin internet es lo esperado: verde");
+  assert.match(offline.byId.get("b-net").textContent, /sin internet · local/);
+});
+
+test("al cortarse la red cambia el indicador y se anuncia; la carga inicial no se anuncia", async () => {
+  const app = load({ onLine: true });
+  assert.equal(app.timeoutFns.length, 0, "la carga inicial no anuncia nada");
+
+  app.navigator.onLine = false;
+  app.windowListeners["offline"].forEach((f) => f());
+  assert.match(app.byId.get("b-net").className, /\bcut\b/);
+  app.timeoutFns.forEach((f) => f());
+  assert.match(app.byId.get("live").textContent, /Sin internet\. El agente sigue funcionando en local/);
+
+  app.navigator.onLine = true;
+  app.windowListeners["online"].forEach((f) => f());
+  assert.match(app.byId.get("b-net").className, /\blink\b/);
+  app.timeoutFns.forEach((f) => f());
+  assert.match(app.byId.get("live").textContent, /Hay red de nuevo/);
 });

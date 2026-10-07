@@ -86,9 +86,17 @@
   // Un archivo abierto desde el disco (file:, data:) no puede hablar con el backend: se avisa de la causa real en
   // lugar de culpar a un backend que quizá funciona.
   const servedByBackend = location.protocol === "http:" || location.protocol === "https:";
+  // Con red el indicador es un cable continuo (ámbar: el agente no la necesita); sin red, el cable se corta (verde).
+  // El cambio se anuncia, pero no la carga inicial.
+  let wasOnline = null;
   function refreshNet() {
-    if (navigator.onLine) setStat("b-net", "warn", "con red");
-    else setStat("b-net", "ok", "sin internet");
+    const online = navigator.onLine;
+    if (online) setStat("b-net", "warn link", "con red");
+    else setStat("b-net", "ok cut", "sin internet · local");
+    if (wasOnline !== null && wasOnline !== online) {
+      announce(online ? "Hay red de nuevo. El agente no la necesita." : "Sin internet. El agente sigue funcionando en local.");
+    }
+    wasOnline = online;
   }
   window.addEventListener("online", refreshNet);
   window.addEventListener("offline", refreshNet);

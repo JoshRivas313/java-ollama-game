@@ -94,6 +94,14 @@
   .stat.ok { color: var(--verified); }   .stat.ok .mk { background: var(--verified); }
   .stat.warn { color: var(--alert); }    .stat.warn .mk { background: var(--alert); }
   .stat.bad { color: var(--error); }     .stat.bad .mk { background: var(--error); }
+  /* Indicador de red como cable: continuo con red; sin red se parte en dos mitades que se separan una vez. */
+  .stat.link .mk { width: 18px; }
+  .stat.cut .mk { position: relative; width: 18px; background: none; }
+  .stat.cut .mk::before, .stat.cut .mk::after { content: ""; position: absolute; top: 0; height: 10px; width: 6px; background: var(--verified); }
+  .stat.cut .mk::before { left: 0; animation: snip-l .7s ease-out; }
+  .stat.cut .mk::after { right: 0; animation: snip-r .7s ease-out; }
+  @keyframes snip-l { from { width: 9px; } to { width: 6px; } }
+  @keyframes snip-r { from { width: 9px; } to { width: 6px; } }
 
   /* 5 · Composición asimétrica: la corrida a la izquierda, la base de datos como riel */
   .layout { max-width: 1240px; margin: 0 auto; padding: var(--s-6) var(--s-4) var(--s-7);
@@ -256,6 +264,6 @@
   table.mini { display: block; overflow-x: auto; }   /* una tabla ancha se desplaza dentro de su caja, no la página */
 
   @media (prefers-reduced-motion: reduce) {
-    .clock::after, .order.fresh, .trace > li { animation: none; }
+    .clock::after, .order.fresh, .trace > li, .stat.cut .mk::before, .stat.cut .mk::after { animation: none; }
     * { transition-duration: 0ms !important; }
   }
