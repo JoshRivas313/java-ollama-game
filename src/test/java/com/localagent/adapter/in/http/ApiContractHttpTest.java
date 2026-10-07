@@ -143,6 +143,14 @@ class ApiContractHttpTest {
                 .andExpect(status().isOk());
     }
 
+    @Test
+    void unModeloNoPermitidoEsUn422ConSuCodigoYLaListaDeLosPermitidos() throws Exception {
+        when(askAgent.ask(any(), any())).thenThrow(
+                new com.localagent.application.exception.ModelNotAllowedException("gemma4:31b", java.util.Set.of("gemma4:e4b")));
+        assertError(postJson("/api/agent/query", "{\"message\":\"hola\",\"model\":\"gemma4:31b\"}"), 422, "MODEL_NOT_ALLOWED")
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("gemma4:e4b")));
+    }
+
     // ---------- protocolo ----------
 
     @Test

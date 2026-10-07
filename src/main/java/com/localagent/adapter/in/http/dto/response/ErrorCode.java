@@ -19,6 +19,7 @@ public enum ErrorCode {
     DOMAIN_ERROR,
 
     // Agente y modelo local
+    MODEL_NOT_ALLOWED,
     MODEL_UNAVAILABLE,
     AGENT_EXECUTION_ERROR,
 

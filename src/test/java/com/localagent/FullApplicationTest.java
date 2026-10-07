@@ -107,6 +107,19 @@ class FullApplicationTest {
         assertTrue(page.getBody().contains("<title>"));
     }
 
+    @Test
+    void laListaDeModelosPermitidosDeLaConfiguracionRealSeAplica() {
+        when(model.ask(any(), any())).thenReturn(new ModelReply("ok", null, "gemma4:e2b"));
+        when(model.classify(any(), any(), any())).thenReturn(AgentIntent.OUT_OF_SCOPE);
+
+        ResponseEntity<JsonNode> blocked = postJson("/api/agent/query", "{\"message\":\"hola\",\"model\":\"gemma4:31b\"}");
+        assertEquals(HttpStatus.UNPROCESSABLE_ENTITY, blocked.getStatusCode());
+        assertEquals("MODEL_NOT_ALLOWED", blocked.getBody().get("error").asText());
+        verify(model, never()).ask(any(), any());
+
+        assertEquals(HttpStatus.OK, postJson("/api/agent/query", "{\"message\":\"hola\",\"model\":\"gemma4:e2b\"}").getStatusCode());
+    }
+
     // ---------- el agente, con el modelo simulado y las herramientas reales ----------
 
     @Test

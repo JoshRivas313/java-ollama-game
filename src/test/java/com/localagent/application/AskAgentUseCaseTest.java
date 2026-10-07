@@ -1,6 +1,8 @@
 package com.localagent.application;
 
+import com.localagent.application.config.ModelPolicy;
 import com.localagent.application.dto.AgentIntent;
+import com.localagent.application.exception.ModelNotAllowedException;
 import com.localagent.application.dto.AgentOptions;
 import com.localagent.application.dto.AgentResult;
 import com.localagent.application.dto.AgentTrace;
@@ -14,15 +16,19 @@ import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
  * El usuario ve siempre el texto real del modelo, la intención se deduce de las herramientas usadas y solo se pregunta
  * al modelo cuando no hubo ninguna (hallazgo del QA: el paso de clasificación reescribía la respuesta y costaba ~9 s).
  */
 class AskAgentUseCaseTest {
+
+    private static final ModelPolicy POLICY = new ModelPolicy(Set.of("m", "gemma4:e2b"));
 
     private final List<String> classifyCalls = new ArrayList<>();
     private AgentIntent classifyResult = AgentIntent.OUT_OF_SCOPE;
@@ -47,7 +53,7 @@ class AskAgentUseCaseTest {
             }
             public ModelStatus status() { return null; }
         };
-        return new AskAgentUseCaseImpl(model, trace).ask("pregunta", AgentOptions.defaults());
+        return new AskAgentUseCaseImpl(model, trace, POLICY).ask("pregunta", AgentOptions.defaults());
     }
 
     private interface TraceFill { void apply(AgentTracePort t); }
@@ -98,5 +104,28 @@ class AskAgentUseCaseTest {
         assertEquals("El modelo no devolvió texto.", r.message());
         assertNull(r.intent());
         assertEquals(List.of(), classifyCalls);
+    }
+
+    @Test
+    void unModeloNoPermitidoSeRechazaAntesDeLlamarAlModelo() {
+        List<String> askCalls = new ArrayList<>();
+        AgentTracePort trace = new AgentTracePort() {
+            public void begin() { }
+            public void toolExecuted(String tool, Object result, boolean write) { }
+            public void toolFailed(String tool, String error, boolean write) { }
+            public AgentTrace end() { return new AgentTrace(List.of(), Map.of(), List.of(), false); }
+        };
+        AiModelPort model = new AiModelPort() {
+            public ModelReply ask(String message, AgentOptions options) { askCalls.add(message); return new ModelReply("x", null, "m"); }
+            public AgentIntent classify(String question, String answer, AgentOptions options) { return null; }
+            public ModelStatus status() { return null; }
+        };
+        AskAgentUseCaseImpl useCase = new AskAgentUseCaseImpl(model, trace, POLICY);
+
+        assertThrows(ModelNotAllowedException.class, () -> useCase.ask("hola", new AgentOptions("gemma4:31b", false)));
+        assertEquals(List.of(), askCalls);   // el modelo enorme nunca se llegó a cargar
+
+        useCase.ask("hola", new AgentOptions("gemma4:e2b", false));   // uno permitido sí pasa
+        assertEquals(List.of("hola"), askCalls);
     }
 }

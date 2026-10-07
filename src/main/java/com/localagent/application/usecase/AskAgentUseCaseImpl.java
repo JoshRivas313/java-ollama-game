@@ -1,5 +1,6 @@
 package com.localagent.application.usecase;
 
+import com.localagent.application.config.ModelPolicy;
 import com.localagent.application.dto.AgentIntent;
 import com.localagent.application.dto.AgentOptions;
 import com.localagent.application.dto.AgentResult;
@@ -16,15 +17,18 @@ public class AskAgentUseCaseImpl implements AskAgentUseCase {
 
     private final AiModelPort model;
     private final AgentTracePort trace;
+    private final ModelPolicy modelPolicy;
 
-    public AskAgentUseCaseImpl(AiModelPort model, AgentTracePort trace) {
+    public AskAgentUseCaseImpl(AiModelPort model, AgentTracePort trace, ModelPolicy modelPolicy) {
         this.model = model;
         this.trace = trace;
+        this.modelPolicy = modelPolicy;
     }
 
     @Override
     public AgentResult ask(String message, AgentOptions options) {
         AgentOptions opts = options == null ? AgentOptions.defaults() : options;
+        modelPolicy.ensureAllowed(opts.model());   // antes de tocar al modelo
         long start = System.nanoTime();
         trace.begin();
         ModelReply reply;

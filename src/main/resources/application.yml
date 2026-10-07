@@ -31,6 +31,10 @@ spring:
           temperature: 0.1
 
 agent:
+  models:
+    # Modelos que el cliente puede elegir por consulta (lista separada por comas). El modelo por defecto
+    # (OLLAMA_MODEL) siempre se acepta. Evita que una petición cargue un modelo de decenas de GB.
+    allowed: ${AGENT_ALLOWED_MODELS:gemma4:e2b,gemma4:e4b}
   store:
     # Moneda de los precios y de los totales de venta; se informa en la API y al modelo.
     currency: ${AGENT_STORE_CURRENCY:PEN}

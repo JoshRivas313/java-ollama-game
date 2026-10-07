@@ -3,6 +3,7 @@ package com.localagent.adapter.in.http;
 import com.localagent.adapter.in.http.dto.response.ErrorCode;
 import com.localagent.adapter.in.http.dto.response.ErrorResponse;
 import com.localagent.application.exception.AgentExecutionException;
+import com.localagent.application.exception.ModelNotAllowedException;
 import com.localagent.application.exception.ModelUnavailableException;
 import com.localagent.domain.exception.DomainException;
 import com.localagent.domain.exception.InvalidQuantityException;
@@ -97,6 +98,11 @@ public class GlobalExceptionHandler {
     ResponseEntity<ErrorResponse> wrongMethod(HttpRequestMethodNotSupportedException e) {
         return build(HttpStatus.METHOD_NOT_ALLOWED, ErrorCode.METHOD_NOT_ALLOWED,
                 "El método " + e.getMethod() + " no está permitido en esta ruta");
+    }
+
+    @ExceptionHandler(ModelNotAllowedException.class)
+    ResponseEntity<ErrorResponse> modelNotAllowed(ModelNotAllowedException e) {
+        return build(HttpStatus.UNPROCESSABLE_ENTITY, ErrorCode.MODEL_NOT_ALLOWED, e.getMessage());
     }
 
     @ExceptionHandler(ModelUnavailableException.class)

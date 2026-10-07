@@ -19,15 +19,19 @@ import com.localagent.application.usecase.GetLowStockProductsUseCaseImpl;
 import com.localagent.application.usecase.GetProductUseCaseImpl;
 import com.localagent.application.usecase.GetRestockOrdersUseCaseImpl;
 import com.localagent.application.usecase.GetSalesSummaryUseCaseImpl;
+import com.localagent.application.config.ModelPolicy;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 import java.time.Clock;
+import java.util.HashSet;
+import java.util.Set;
 
 /** Registra los casos de uso como beans; así la capa application queda libre de Spring. */
 @Configuration
-@EnableConfigurationProperties({RestockProperties.class, StoreProperties.class})
+@EnableConfigurationProperties({RestockProperties.class, StoreProperties.class, AgentModelProperties.class})
 public class UseCaseConfig {
 
     @Bean
@@ -35,9 +39,18 @@ public class UseCaseConfig {
         return Clock.systemDefaultZone();
     }
 
+    /** Modelos elegibles por consulta: la lista configurada más el modelo por defecto, que siempre se acepta. */
     @Bean
-    AskAgentUseCase askAgentUseCase(AiModelPort model, AgentTracePort trace) {
-        return new AskAgentUseCaseImpl(model, trace);
+    ModelPolicy modelPolicy(AgentModelProperties models,
+                            @Value("${spring.ai.ollama.chat.options.model}") String defaultModel) {
+        Set<String> allowed = new HashSet<>(models.allowed());
+        allowed.add(defaultModel);
+        return new ModelPolicy(allowed);
+    }
+
+    @Bean
+    AskAgentUseCase askAgentUseCase(AiModelPort model, AgentTracePort trace, ModelPolicy modelPolicy) {
+        return new AskAgentUseCaseImpl(model, trace, modelPolicy);
     }
 
     @Bean
