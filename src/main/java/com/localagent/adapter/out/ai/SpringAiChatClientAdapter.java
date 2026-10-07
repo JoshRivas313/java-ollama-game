@@ -1,6 +1,6 @@
 package com.localagent.adapter.out.ai;
 
-import com.localagent.application.dto.AgentAnswer;
+import com.localagent.application.dto.AgentIntent;
 import com.localagent.application.dto.AgentOptions;
 import com.localagent.application.dto.ModelReply;
 import com.localagent.application.dto.ModelStatus;
@@ -49,14 +49,18 @@ public class SpringAiChatClientAdapter implements AiModelPort {
             - Responde en español y de forma breve.
             """;
 
-    private static final String STRUCTURING_PROMPT = """
-            Clasifica la interacción y devuelve SOLO el JSON pedido.
-            - summary: la respuesta final para el usuario, en español, breve, conservando los datos concretos.
-            - intent: QUERY si solo se consultaron datos, ACTION si se creó o modificó algo (por ejemplo una orden),
-              OUT_OF_SCOPE si la pregunta no trata de inventario ni ventas.
+    private static final String CLASSIFY_PROMPT = """
+            Clasifica la petición del usuario y devuelve SOLO el JSON pedido.
+            - QUERY: pide consultar datos de inventario o de ventas.
+            - ACTION: pide crear o modificar algo (por ejemplo una orden de reposición).
+            - OUT_OF_SCOPE: no trata de inventario ni de ventas (saludos, cultura general, etc.).
             """;
 
-    private final BeanOutputConverter<AgentAnswer> converter = new BeanOutputConverter<>(AgentAnswer.class);
+    /** Forma de la respuesta de clasificación; Ollama la aplica con el esquema JSON nativo. */
+    record IntentClassification(AgentIntent intent) {
+    }
+
+    private final BeanOutputConverter<IntentClassification> converter = new BeanOutputConverter<>(IntentClassification.class);
     private final ChatClient chatClient;
     private final ChatClient structuringClient;
     private final Clock clock;
@@ -77,7 +81,7 @@ public class SpringAiChatClientAdapter implements AiModelPort {
 
     @Override
     public ModelReply ask(String message, AgentOptions options) {
-        String model = options.model() == null || options.model().isBlank() ? defaultModel : options.model();
+        String model = resolveModel(options);
         OllamaChatOptions.Builder chatOptions = OllamaChatOptions.builder().model(model);
         // Sin thinking solicitado se desactiva de forma explícita: si no, Ollama razona por defecto y cada
         // llamada genera cientos de tokens ocultos (en CPU, unos 9 tokens/s) que dominan la latencia.
@@ -93,7 +97,7 @@ public class SpringAiChatClientAdapter implements AiModelPort {
                     .options(chatOptions.build())
                     .call()
                     .chatResponse();
-            return toReply(message, response, model, options.thinking());
+            return toReply(response, model, options.thinking());
         } catch (RuntimeException e) {
             if (isConnectionProblem(e)) {
                 throw new ModelUnavailableException(
@@ -104,7 +108,7 @@ public class SpringAiChatClientAdapter implements AiModelPort {
         }
     }
 
-    private ModelReply toReply(String question, ChatResponse response, String model, boolean thinkingRequested) {
+    private ModelReply toReply(ChatResponse response, String model, boolean thinkingRequested) {
         String text = response == null || response.getResult() == null ? null
                 : response.getResult().getOutput().getText();
         String thinking = null;
@@ -112,31 +116,35 @@ public class SpringAiChatClientAdapter implements AiModelPort {
             Object t = response.getResult().getMetadata().get("thinking");
             thinking = t == null || t.toString().isBlank() ? null : t.toString();
         }
-        if (text == null || text.isBlank()) {
-            return new ModelReply(new AgentAnswer("El modelo no devolvió texto.", null), thinking, model, false);
-        }
-        return new ModelReply(structure(question, text, model), thinking, model, true);
+        return new ModelReply(text == null ? "" : text.strip(), thinking, model);
     }
 
-    /** Paso 2: sin tools, con el esquema JSON nativo de Ollama, para garantizar un objeto tipado. */
-    private AgentAnswer structure(String question, String text, String model) {
+    /**
+     * Clasifica la petición con una llamada sin tools y con el esquema JSON nativo de Ollama. Solo se usa cuando el
+     * modelo no invocó herramientas: si las usó, la intención se deduce de lo ocurrido y esta llamada se ahorra.
+     * Un fallo aquí nunca rompe la consulta: devuelve null y el usuario ve igual la respuesta del modelo.
+     */
+    @Override
+    public AgentIntent classify(String question, String answer, AgentOptions options) {
+        String model = resolveModel(options);
         try {
             String json = structuringClient.prompt()
-                    .system(STRUCTURING_PROMPT)
-                    .user("Pregunta del usuario:\n" + question + "\n\nRespuesta del asistente:\n" + text)
+                    .system(CLASSIFY_PROMPT)
+                    .user("Petición del usuario:\n" + question)
                     .options(OllamaChatOptions.builder().model(model).format(converter.getJsonSchemaMap())
                             .disableThinking().build())
                     .call()
                     .content();
-            AgentAnswer answer = converter.convert(json);
-            if (answer != null && answer.summary() != null) {
-                return answer;
-            }
+            IntentClassification result = converter.convert(json);
+            return result == null ? null : result.intent();
         } catch (RuntimeException e) {
-            log.warn("No se pudo estructurar la salida de '{}' ({}); se devuelve el texto crudo", model,
-                    e.getMessage());
+            log.warn("No se pudo clasificar la petición con '{}' ({})", model, e.getMessage());
+            return null;
         }
-        return new AgentAnswer(text.strip(), null);
+    }
+
+    private String resolveModel(AgentOptions options) {
+        return options.model() == null || options.model().isBlank() ? defaultModel : options.model();
     }
 
     @Override

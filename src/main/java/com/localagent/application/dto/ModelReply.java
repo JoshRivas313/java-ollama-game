@@ -1,13 +1,11 @@
 package com.localagent.application.dto;
 
 /**
- * Respuesta del modelo.
+ * Respuesta cruda del modelo: el texto tal como lo escribió, sin reescribir.
  *
- * @param answer     respuesta ya tipada; si el modelo no respetó el esquema, {@code intent} es null y
- *                   {@code summary} contiene el texto crudo
- * @param thinking   razonamiento del modelo (null si thinking mode está apagado)
- * @param model      modelo que realmente respondió
- * @param structured true si la salida se pudo convertir al objeto tipado
+ * @param text     respuesta del modelo (vacía si no devolvió texto)
+ * @param thinking razonamiento del modelo (null si thinking mode está apagado)
+ * @param model    modelo que realmente respondió
  */
-public record ModelReply(AgentAnswer answer, String thinking, String model, boolean structured) {
+public record ModelReply(String text, String thinking, String model) {
 }

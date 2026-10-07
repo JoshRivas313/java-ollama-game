@@ -1,5 +1,6 @@
 package com.localagent.application.usecase;
 
+import com.localagent.application.dto.AgentIntent;
 import com.localagent.application.dto.AgentOptions;
 import com.localagent.application.dto.AgentResult;
 import com.localagent.application.dto.AgentTrace;
@@ -11,6 +12,8 @@ import com.localagent.application.port.out.AiModelPort;
 
 public class AskAgentUseCaseImpl implements AskAgentUseCase {
 
+    static final String NO_TEXT = "El modelo no devolvió texto.";
+
     private final AiModelPort model;
     private final AgentTracePort trace;
 
@@ -21,18 +24,36 @@ public class AskAgentUseCaseImpl implements AskAgentUseCase {
 
     @Override
     public AgentResult ask(String message, AgentOptions options) {
+        AgentOptions opts = options == null ? AgentOptions.defaults() : options;
         long start = System.nanoTime();
         trace.begin();
         ModelReply reply;
         AgentTrace recorded;
         try {
-            reply = model.ask(message, options == null ? AgentOptions.defaults() : options);
+            reply = model.ask(message, opts);
         } finally {
             recorded = trace.end();
         }
+
+        // El usuario ve siempre el texto real del modelo; la intención nunca lo reescribe.
+        boolean hasText = reply.text() != null && !reply.text().isBlank();
+        String text = hasText ? reply.text() : NO_TEXT;
+        AgentIntent intent = hasText ? intentOf(message, text, recorded, opts) : null;
+
         long elapsedMs = (System.nanoTime() - start) / 1_000_000;
-        return new AgentResult(reply.answer().summary(), reply.answer().intent(), reply.model(), reply.thinking(),
-                recorded.toolsUsed(), elapsedMs, recorded.toolResults(), recorded.toolErrors());
+        return new AgentResult(text, intent, reply.model(), reply.thinking(), recorded.toolsUsed(), elapsedMs,
+                recorded.toolResults(), recorded.toolErrors());
+    }
+
+    /**
+     * Con herramientas usadas la intención se deduce de lo que pasó, sin otra llamada al modelo: ACTION si intentó
+     * modificar datos y QUERY si solo leyó. Solo sin herramientas hace falta clasificar la pregunta.
+     */
+    private AgentIntent intentOf(String question, String answer, AgentTrace recorded, AgentOptions opts) {
+        if (!recorded.toolsUsed().isEmpty()) {
+            return recorded.attemptedWrite() ? AgentIntent.ACTION : AgentIntent.QUERY;
+        }
+        return model.classify(question, answer, opts);
     }
 
     @Override

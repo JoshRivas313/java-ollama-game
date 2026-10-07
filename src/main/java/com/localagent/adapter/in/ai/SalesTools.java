@@ -23,7 +23,7 @@ public class SalesTools {
             + "más vendido (por unidades). Úsala para preguntas sobre ventas o producto más vendido.")
     public Object getSalesSummary(
             @ToolParam(description = "Fecha en formato ISO yyyy-MM-dd, por ejemplo 2026-09-29") String date) {
-        return runner.run("getSalesSummary", () -> {
+        return runner.run("getSalesSummary", false, () -> {
             try {
                 return getSalesSummary.getSummary(LocalDate.parse(date.trim()));
             } catch (DateTimeParseException e) {

@@ -20,13 +20,14 @@ class ToolRunner {
         this.trace = trace;
     }
 
-    Object run(String tool, Supplier<Object> action) {
+    /** @param write true si la herramienta modifica datos; permite deducir la intención sin preguntarle al modelo */
+    Object run(String tool, boolean write, Supplier<Object> action) {
         try {
             Object result = action.get();
-            trace.toolExecuted(tool, result);
+            trace.toolExecuted(tool, result, write);
             return result;
         } catch (DomainException | IllegalArgumentException e) {
-            trace.toolFailed(tool, e.getMessage());
+            trace.toolFailed(tool, e.getMessage(), write);
             return Map.of("error", e.getMessage());
         }
     }

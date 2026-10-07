@@ -6,9 +6,10 @@ public interface AgentTracePort {
 
     void begin();
 
-    void toolExecuted(String tool, Object result);
+    /** @param write true si la herramienta modifica datos */
+    void toolExecuted(String tool, Object result, boolean write);
 
-    void toolFailed(String tool, String error);
+    void toolFailed(String tool, String error, boolean write);
 
     AgentTrace end();
 }

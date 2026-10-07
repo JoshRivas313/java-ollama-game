@@ -27,8 +27,8 @@ class RestockToolsTest {
 
     private final AgentTracePort trace = new AgentTracePort() {
         public void begin() { }
-        public void toolExecuted(String tool, Object result) { ok.add(tool); }
-        public void toolFailed(String tool, String error) { failed.add(tool + ": " + error); }
+        public void toolExecuted(String tool, Object result, boolean write) { ok.add(tool + (write ? " (escritura)" : "")); }
+        public void toolFailed(String tool, String error, boolean write) { failed.add(tool + ": " + error); }
         public AgentTrace end() { return null; }
     };
 
@@ -53,7 +53,7 @@ class RestockToolsTest {
 
         assertEquals(List.of(new RestockTargetCommand(2, 20), new RestockTargetCommand(3, 20)), received);
         assertEquals(order, result);
-        assertEquals(List.of("createRestockOrder"), ok);
+        assertEquals(List.of("createRestockOrder (escritura)"), ok);   // la herramienta se registra como escritura
         assertTrue(failed.isEmpty());
     }
 

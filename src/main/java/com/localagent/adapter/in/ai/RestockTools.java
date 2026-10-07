@@ -32,7 +32,7 @@ public class RestockTools {
             + "objetivo, la herramienta responde con un error que lo nombra.")
     public Object createRestockOrder(
             @ToolParam(description = "Productos a reponer, cada uno con su stock objetivo") List<RestockItem> items) {
-        return runner.run("createRestockOrder", () -> createRestockOrder.createToTarget(
+        return runner.run("createRestockOrder", true, () -> createRestockOrder.createToTarget(
                 (items == null ? List.<RestockItem>of() : items).stream()
                         .map(i -> new RestockTargetCommand(i.productId(), i.targetStock()))
                         .toList()));

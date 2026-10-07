@@ -24,6 +24,7 @@ public class AgentTraceAdapter implements AgentTracePort {
         final List<String> tools = new ArrayList<>();
         final Map<String, Object> results = new LinkedHashMap<>();
         final List<String> errors = new ArrayList<>();
+        boolean attemptedWrite;
     }
 
     private final ThreadLocal<State> current = new ThreadLocal<>();
@@ -34,22 +35,24 @@ public class AgentTraceAdapter implements AgentTracePort {
     }
 
     @Override
-    public void toolExecuted(String tool, Object result) {
+    public void toolExecuted(String tool, Object result, boolean write) {
         log.info("Tool ejecutada: {}", tool);
         State s = current.get();
         if (s != null) {
             s.tools.add(tool);
             s.results.put(tool, result);
+            s.attemptedWrite |= write;
         }
     }
 
     @Override
-    public void toolFailed(String tool, String error) {
+    public void toolFailed(String tool, String error, boolean write) {
         log.warn("Tool fallida: {} -> {}", tool, error);
         State s = current.get();
         if (s != null) {
             s.tools.add(tool);
             s.errors.add(tool + ": " + error);
+            s.attemptedWrite |= write;
         }
     }
 
@@ -58,9 +61,9 @@ public class AgentTraceAdapter implements AgentTracePort {
         State s = current.get();
         current.remove();
         if (s == null) {
-            return new AgentTrace(List.of(), Map.of(), List.of());
+            return new AgentTrace(List.of(), Map.of(), List.of(), false);
         }
         log.info("Consulta finalizada. Tools usadas: {}", s.tools);
-        return new AgentTrace(List.copyOf(s.tools), new LinkedHashMap<>(s.results), List.copyOf(s.errors));
+        return new AgentTrace(List.copyOf(s.tools), new LinkedHashMap<>(s.results), List.copyOf(s.errors), s.attemptedWrite);
     }
 }
