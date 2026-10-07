@@ -40,6 +40,9 @@ class FullApplicationTest {
     @Autowired TestRestTemplate http;
     @Autowired InventoryTools inventoryTools;
     @Autowired RestockTools restockTools;
+    @Autowired com.localagent.application.port.in.CreateRestockOrderUseCase createRestockOrder;
+    @Autowired com.localagent.application.port.in.GetRestockOrdersUseCase getRestockOrders;
+    @Autowired com.localagent.application.port.in.AskAgentUseCase askAgent;
     @MockitoBean AiModelPort model;
 
     private ResponseEntity<JsonNode> get(String path) {
@@ -57,6 +60,14 @@ class FullApplicationTest {
     }
 
     // ---------- datos y configuración reales ----------
+
+    @Test
+    void losCasosDeUsoDeDatosCorrenEnTransaccionPeroLaConsultaAlModeloNo() {
+        assertTrue(org.springframework.aop.support.AopUtils.isAopProxy(createRestockOrder), "escritura: una transacción por llamada");
+        assertTrue(org.springframework.aop.support.AopUtils.isAopProxy(getRestockOrders), "lectura: solo lectura");
+        // La llamada al modelo dura segundos o minutos: envolverla mantendría una conexión de la base ocupada todo ese tiempo.
+        assertFalse(org.springframework.aop.support.AopUtils.isAopProxy(askAgent));
+    }
 
     @Test
     void arrancaYSiembraLosDatosDeDemostracion() {

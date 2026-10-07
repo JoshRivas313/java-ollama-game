@@ -24,6 +24,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.transaction.PlatformTransactionManager;
 
 import java.time.Clock;
 import java.util.HashSet;
@@ -59,31 +60,34 @@ public class UseCaseConfig {
     }
 
     @Bean
-    GetProductUseCase getProductUseCase(ProductPersistencePort products) {
-        return new GetProductUseCaseImpl(products);
+    GetProductUseCase getProductUseCase(ProductPersistencePort products, PlatformTransactionManager tm) {
+        return TransactionalUseCases.readOnly(GetProductUseCase.class, new GetProductUseCaseImpl(products), tm);
     }
 
     @Bean
-    GetLowStockProductsUseCase getLowStockProductsUseCase(ProductPersistencePort products) {
-        return new GetLowStockProductsUseCaseImpl(products);
+    GetLowStockProductsUseCase getLowStockProductsUseCase(ProductPersistencePort products, PlatformTransactionManager tm) {
+        return TransactionalUseCases.readOnly(GetLowStockProductsUseCase.class, new GetLowStockProductsUseCaseImpl(products), tm);
     }
 
     @Bean
     GetSalesSummaryUseCase getSalesSummaryUseCase(SalePersistencePort sales, ProductPersistencePort products,
-                                                  StoreProperties store) {
-        return new GetSalesSummaryUseCaseImpl(sales, products, store.currency());
+                                                  StoreProperties store, PlatformTransactionManager tm) {
+        return TransactionalUseCases.readOnly(GetSalesSummaryUseCase.class,
+                new GetSalesSummaryUseCaseImpl(sales, products, store.currency()), tm);
     }
 
     @Bean
     CreateRestockOrderUseCase createRestockOrderUseCase(RestockOrderPersistencePort orders,
                                                         ProductPersistencePort products, Clock clock,
-                                                        RestockProperties limits) {
-        return new CreateRestockOrderUseCaseImpl(orders, products, clock, limits.toPolicy());
+                                                        RestockProperties limits, PlatformTransactionManager tm) {
+        return TransactionalUseCases.readWrite(CreateRestockOrderUseCase.class,
+                new CreateRestockOrderUseCaseImpl(orders, products, clock, limits.toPolicy()), tm);
     }
 
     @Bean
     GetRestockOrdersUseCase getRestockOrdersUseCase(RestockOrderPersistencePort orders,
-                                                    ProductPersistencePort products) {
-        return new GetRestockOrdersUseCaseImpl(orders, products);
+                                                    ProductPersistencePort products, PlatformTransactionManager tm) {
+        return TransactionalUseCases.readOnly(GetRestockOrdersUseCase.class,
+                new GetRestockOrdersUseCaseImpl(orders, products), tm);
     }
 }
