@@ -67,14 +67,29 @@
     try { localStorage.setItem("theme", next); } catch (_) {}
   };
 
-  /* ---------- modo presentación: letra grande y más contraste para proyector ---------- */
-  function setPresent(on) {
-    if (on) root.dataset.present = ""; else delete root.dataset.present;
-    $("present").setAttribute("aria-pressed", String(on));
-    try { localStorage.setItem("present", on ? "1" : "0"); } catch (_) {}
+  /* ---------- interruptores de la franja: presentación (letra grande) y cómo funciona (clases de Java) ---------- */
+  // Cada uno es un atributo en <html> que el CSS lee; se recuerdan entre recargas (el almacenamiento puede estar bloqueado).
+  function flag(buttonId, attr) {
+    const set = (on) => {
+      if (on) root.dataset[attr] = ""; else delete root.dataset[attr];
+      $(buttonId).setAttribute("aria-pressed", String(on));
+      try { localStorage.setItem(attr, on ? "1" : "0"); } catch (_) {}
+    };
+    $(buttonId).onclick = () => set(!(attr in root.dataset));
+    try { if (localStorage.getItem(attr) === "1") set(true); } catch (_) {}
   }
-  $("present").onclick = () => setPresent(!("present" in root.dataset));
-  try { if (localStorage.getItem("present") === "1") setPresent(true); } catch (_) {}
+  flag("present", "present");
+  flag("tech", "tech");
+
+  // Qué parte de Java ejecuta cada herramienta: la cadena real hexagonal, de la @Tool hasta SQLite.
+  const CHAINS = {
+    getProductByName: ["InventoryTools.getProductByName", "GetProductUseCase", "ProductPersistencePort", "ProductJpaRepository", "SQLite"],
+    getLowStockProducts: ["InventoryTools.getLowStockProducts", "GetLowStockProductsUseCase", "ProductPersistencePort", "ProductJpaRepository", "SQLite"],
+    getSalesSummary: ["SalesTools.getSalesSummary", "GetSalesSummaryUseCase", "SalePersistencePort", "SaleJpaRepository", "SQLite"],
+    createRestockOrder: ["RestockTools.createRestockOrder", "CreateRestockOrderUseCase", "RestockOrderPersistencePort", "RestockOrderJpaRepository", "SQLite"]
+  };
+  // Nota técnica de un paso: solo se ve con "Cómo funciona" activado.
+  const tech = (label, text) => el("p", "tech", null, el("b", "", label + " "), text);
 
   /* ---------- estado ---------- */
   function setStat(id, cls, text) {
@@ -311,6 +326,7 @@
         ? el("p", "callout ok", "Sin herramientas: correcto, la pregunta no trata de inventario ni ventas.")
         : el("p", "callout", "Sin herramientas: el modelo respondió solo con su propio conocimiento, sin consultar la base de datos. Verifica la respuesta."));
     }
+    decisionKids.push(tech("Spring AI", "ChatClient (SpringAiChatClientAdapter) le da al modelo los métodos @Tool y Gemma 4 elige cuál llamar, vía Ollama."));
     if (r.thinking) decisionKids.push(fold("Razonamiento del modelo (thinking)", r.thinking));
 
     // 03 · DATOS
@@ -318,6 +334,7 @@
       ? Object.entries(data).map(([tool, val]) => dataBlock(tool, val))
       : [el("p", "callout", "No hay datos de la base: la respuesta no se apoya en ninguna consulta.")];
     if (r.errors && r.errors.length) dataKids.push(fold("Errores de tools (" + r.errors.length + ")", r.errors.join("\n")));
+    r.toolsUsed.filter((t) => CHAINS[t]).forEach((t) => dataKids.push(tech(t + "()", CHAINS[t].join(" → "))));
     if (Object.keys(data).length) dataKids.push(fold("JSON completo devuelto por las tools", JSON.stringify(data, null, 2)));
 
     // 04 · EFECTO
@@ -328,6 +345,8 @@
       : wrote
         ? el("p", "effect", "■ La herramienta de escritura falló: no se creó ninguna orden.")
         : el("p", "effect", "○ Solo lectura: la base de datos no cambió.");
+    const effectKids = [effect];
+    if (wrote) effectKids.push(tech("Servidor", "el caso de uso calcula la cantidad (objetivo − stock) y valida los límites (RestockPolicy) dentro de una transacción; el modelo no hace cuentas."));
 
     // 05 · RESPUESTA
     const meta = [r.intent ? "intención " + r.intent : null, "⏱ " + fmtSecs(r.executionTimeMs), r.model].filter(Boolean).join("  ·  ");
@@ -338,8 +357,9 @@
       el("ol", "trace", null,
         step(0, "02", "Decisión", r.toolsUsed.length ? "decision" : "alert", ...decisionKids),
         step(1, "03", "Datos", Object.keys(data).length ? "verified" : "alert", ...dataKids),
-        step(2, "04", "Efecto", created ? "decision" : "", effect),
-        step(3, "05", "Respuesta", "", el("p", "msg", r.message || "(sin texto)"), el("p", "meta", meta))));
+        step(2, "04", "Efecto", created ? "decision" : "", ...effectKids),
+        step(3, "05", "Respuesta", "", el("p", "msg", r.message || "(sin texto)"), el("p", "meta", meta),
+             tech("Intención", "se deduce de las herramientas usadas (ACTION si intentó escribir, QUERY si solo leyó), sin otra llamada al modelo."))));
   }
   function describeError(e) {
     const raw = e.message || "";

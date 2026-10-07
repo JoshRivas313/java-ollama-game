@@ -429,3 +429,45 @@ test("el botón Presentación activa y desactiva el modo, lo anuncia con aria-pr
   assert.ok(!("present" in again.document.documentElement.dataset));
   assert.equal(memory.get("present"), "0");
 });
+
+// ---------- cómo funciona: clases de Java por paso ----------
+const techNotes = (app) => all(app.byId.get("result")).filter((n) => n.className === "tech");
+
+test("cada paso lleva su nota técnica con las clases reales de Java, la cadena hexagonal hasta SQLite", async () => {
+  const data = { getLowStockProducts: [{ name: "Teclado Logitech" }], createRestockOrder: { id: 1, items: [{ productName: "Teclado Logitech", requestedQuantity: 5 }], skipped: [] } };
+  const app = load({ fetchImpl: backend(() => reply(data, ["getLowStockProducts", "createRestockOrder"])) });
+  await tick(); await tick();
+
+  await ask(app);
+
+  const text = techNotes(app).map((n) => n.textContent).join("\n");
+  assert.match(text, /Spring AI .*ChatClient.*@Tool.*Ollama/);
+  assert.match(text, /getLowStockProducts\(\) InventoryTools\.getLowStockProducts → GetLowStockProductsUseCase → ProductPersistencePort → ProductJpaRepository → SQLite/);
+  assert.match(text, /createRestockOrder\(\) RestockTools\.createRestockOrder → CreateRestockOrderUseCase → RestockOrderPersistencePort → RestockOrderJpaRepository → SQLite/);
+  assert.match(text, /Servidor .*RestockPolicy.*transacción/);
+  assert.match(text, /Intención .*sin otra llamada/);
+});
+
+test("sin herramientas no se inventa una cadena y sin escritura no hay nota del servidor", async () => {
+  const app = load({ fetchImpl: backend(() => reply({}, [])) });
+  await tick(); await tick();
+
+  await ask(app);
+
+  const text = techNotes(app).map((n) => n.textContent).join("\n");
+  assert.doesNotMatch(text, /UseCase|SQLite|RestockPolicy/);
+  assert.match(text, /Spring AI/);
+});
+
+test("el botón Cómo funciona activa las notas con aria-pressed y recuerda la elección", async () => {
+  memory.clear();
+  const app = load();
+  const btn = app.byId.get("tech"), root = app.document.documentElement;
+  assert.ok(!("tech" in root.dataset));
+
+  btn.onclick();
+  assert.ok("tech" in root.dataset);
+  assert.equal(btn.getAttribute("aria-pressed"), "true");
+  assert.ok("tech" in load().document.documentElement.dataset, "se recuerda al recargar");
+  assert.ok(!("present" in root.dataset), "no activa el modo presentación");
+});

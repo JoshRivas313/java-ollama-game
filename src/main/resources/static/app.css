@@ -74,6 +74,12 @@
   :root[data-present] .strip-in, :root[data-present] .layout { max-width: 1680px; }
   :root[data-present] .note, :root[data-present] .ex-note { display: none; }
 
+  /* "Cómo funciona": notas sobre qué clase de Java/Spring ejecuta cada paso; ocultas hasta activarlo. */
+  .tech { display: none; margin: var(--s-3) 0 0; padding: var(--s-2) var(--s-3); border-left: 3px solid var(--decision);
+          background: var(--surface-sunk); font: var(--fs-data) var(--font-mono); overflow-wrap: anywhere; }
+  .tech b { color: var(--decision); }
+  :root[data-tech] .tech { display: block; }
+
   /* 3 · Base */
   * { box-sizing: border-box; }
   html { background: var(--surface); }
