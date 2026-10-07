@@ -233,7 +233,8 @@
   .ledger td { padding: var(--s-2) var(--s-2) var(--s-2) 0; border-top: 1px solid var(--rule); }
   .ledger tbody tr:first-child td { border-top: 0; }
   .ledger th.num, .ledger td.num { text-align: right; padding-right: 0; padding-left: var(--s-2);
-                                   font-family: var(--font-mono); font-size: var(--fs-data); font-variant-numeric: tabular-nums; }
+                                   font-family: var(--font-mono); font-size: var(--fs-data); font-variant-numeric: tabular-nums;
+                                   white-space: nowrap; }   /* una cifra nunca se parte en dos líneas */
   .ledger tr.low td:first-child { box-shadow: inset 3px 0 0 var(--alert); padding-left: var(--s-3); }
   .low-tag { margin-left: var(--s-2); font: 700 var(--fs-label) var(--font-mono); letter-spacing: .06em; color: var(--alert); white-space: nowrap; }
   /* Fila que tocó una herramienta en la última consulta: filete + etiqueta (el color nunca es la única señal). */
