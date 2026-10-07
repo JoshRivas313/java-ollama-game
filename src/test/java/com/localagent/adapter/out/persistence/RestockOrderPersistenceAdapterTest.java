@@ -8,6 +8,7 @@ import com.localagent.application.dto.PageResult;
 import com.localagent.domain.model.RestockOrder;
 import com.localagent.domain.model.RestockOrderItem;
 import com.localagent.domain.valueobject.RestockStatus;
+import com.localagent.support.SqlRecorder;
 import com.localagent.support.SqliteJpaTest;
 import jakarta.persistence.EntityManager;
 import org.hibernate.SessionFactory;
@@ -67,6 +68,23 @@ class RestockOrderPersistenceAdapterTest {
         assertEquals(List.of(second.getId(), first.getId()), all.stream().map(RestockOrder::getId).toList());
         assertEquals(2, all.get(0).getItems().size());
         assertEquals(new RestockOrderItem(productA, 1), all.get(1).getItems().get(0));
+    }
+
+    // Auditoría (mejora): con @OneToMany unidireccional Hibernate insertaba cada ítem con order_id nulo y luego hacía un
+    // UPDATE por ítem para escribir la clave foránea. Con la relación bidireccional el INSERT ya la lleva.
+    @Test
+    void guardarUnaOrdenEscribeLaClaveForaneaEnElInsertSinUpdates() {
+        em.flush();
+        SqlRecorder.STATEMENTS.clear();
+
+        adapter.save(order(new RestockOrderItem(productA, 1), new RestockOrderItem(productB, 2)));
+        em.flush();
+
+        List<String> sql = SqlRecorder.STATEMENTS;
+        assertEquals(2, sql.stream().filter(q -> q.startsWith("insert into restock_order_items")).count(), sql.toString());
+        assertTrue(sql.stream().filter(q -> q.startsWith("insert into restock_order_items")).allMatch(q -> q.contains("order_id")),
+                "el INSERT del ítem incluye la clave foránea: " + sql);
+        assertTrue(sql.stream().noneMatch(q -> q.startsWith("update")), "no debe haber UPDATE: " + sql);
     }
 
     // Hallazgo N+1 de la auditoría: con los ítems EAGER, listar N órdenes hacía 1 + N consultas.

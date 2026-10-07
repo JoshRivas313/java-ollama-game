@@ -21,7 +21,8 @@ import java.lang.annotation.Target;
 @Retention(RetentionPolicy.RUNTIME)
 @Documented
 @DataJpaTest(properties = {"spring.datasource.url=jdbc:sqlite::memory:",
-        "spring.jpa.properties.hibernate.generate_statistics=true"})
+        "spring.jpa.properties.hibernate.generate_statistics=true",
+        "spring.jpa.properties.hibernate.session_factory.statement_inspector=com.localagent.support.SqlRecorder"})
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({ProductPersistenceAdapter.class, SalePersistenceAdapter.class, RestockOrderPersistenceAdapter.class})
 public @interface SqliteJpaTest {

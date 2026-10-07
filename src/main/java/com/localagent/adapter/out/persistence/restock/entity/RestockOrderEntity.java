@@ -10,7 +10,6 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import org.hibernate.annotations.JdbcTypeCode;
@@ -39,9 +38,8 @@ public class RestockOrderEntity {
     private LocalDateTime createdAt;
 
     // LAZY (por defecto) + @BatchSize: al listar N órdenes los ítems se cargan en lotes de 50, no de uno en uno.
-    @OneToMany(cascade = CascadeType.ALL, orphanRemoval = true)
+    @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
     @BatchSize(size = 50)
-    @JoinColumn(name = "order_id")
     private List<RestockOrderItemEntity> items = new ArrayList<>();
 
     protected RestockOrderEntity() {
@@ -52,7 +50,13 @@ public class RestockOrderEntity {
         this.id = id;
         this.status = status;
         this.createdAt = createdAt;
-        this.items = new ArrayList<>(items);
+        items.forEach(this::addItem);
+    }
+
+    /** Mantiene los dos lados de la relación en sincronía. */
+    private void addItem(RestockOrderItemEntity item) {
+        items.add(item);
+        item.attachTo(this);
     }
 
     public Long getId() { return id; }
