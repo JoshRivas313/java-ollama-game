@@ -5,6 +5,9 @@ import com.localagent.domain.model.RestockOrder;
 import com.localagent.domain.model.RestockOrderItem;
 import com.localagent.domain.valueobject.RestockStatus;
 import com.localagent.support.SqliteJpaTest;
+import jakarta.persistence.EntityManager;
+import org.hibernate.SessionFactory;
+import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
@@ -21,6 +24,7 @@ class RestockOrderPersistenceAdapterTest {
     private static final LocalDateTime WHEN = LocalDateTime.of(2026, 10, 6, 10, 30);
 
     @Autowired RestockOrderPersistenceAdapter adapter;
+    @Autowired EntityManager em;
 
     private RestockOrder order(RestockOrderItem... items) {
         return RestockOrder.create(List.of(items), WHEN);
@@ -46,6 +50,25 @@ class RestockOrderPersistenceAdapterTest {
         assertEquals(List.of(second.getId(), first.getId()), all.stream().map(RestockOrder::getId).toList());
         assertEquals(2, all.get(0).getItems().size());
         assertEquals(new RestockOrderItem(2, 1), all.get(1).getItems().get(0));
+    }
+
+    // Hallazgo N+1 de la auditoría: con los ítems EAGER, listar N órdenes hacía 1 + N consultas.
+    @Test
+    void listarVariasOrdenesNoHaceUnaConsultaPorOrden() {
+        for (int i = 1; i <= 8; i++) {
+            adapter.save(order(new RestockOrderItem(2, i), new RestockOrderItem(3, i)));
+        }
+        em.flush();
+        em.clear();
+        Statistics stats = em.getEntityManagerFactory().unwrap(SessionFactory.class).getStatistics();
+        stats.clear();
+
+        List<RestockOrder> all = adapter.findAll();
+
+        assertEquals(8, all.size());
+        assertTrue(all.stream().allMatch(o -> o.getItems().size() == 2));
+        assertTrue(stats.getPrepareStatementCount() <= 3,
+                "8 órdenes deben cargarse con a lo sumo 3 sentencias y se hicieron " + stats.getPrepareStatementCount());
     }
 
     @Test

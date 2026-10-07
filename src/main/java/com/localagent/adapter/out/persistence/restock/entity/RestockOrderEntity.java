@@ -1,12 +1,12 @@
 package com.localagent.adapter.out.persistence.restock.entity;
 
 import com.localagent.domain.valueobject.RestockStatus;
+import org.hibernate.annotations.BatchSize;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
-import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -33,7 +33,9 @@ public class RestockOrderEntity {
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 
-    @OneToMany(cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
+    // LAZY (por defecto) + @BatchSize: al listar N órdenes los ítems se cargan en lotes de 50, no de uno en uno.
+    @OneToMany(cascade = CascadeType.ALL, orphanRemoval = true)
+    @BatchSize(size = 50)
     @JoinColumn(name = "order_id")
     private List<RestockOrderItemEntity> items = new ArrayList<>();
 

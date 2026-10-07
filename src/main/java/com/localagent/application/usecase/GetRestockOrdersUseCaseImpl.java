@@ -19,6 +19,6 @@ public class GetRestockOrdersUseCaseImpl implements GetRestockOrdersUseCase {
 
     @Override
     public List<RestockOrderResult> getAll() {
-        return orders.findAll().stream().map(o -> RestockOrderMapper.toResult(o, products)).toList();
+        return RestockOrderMapper.toResults(orders.findAll(), products);
     }
 }
