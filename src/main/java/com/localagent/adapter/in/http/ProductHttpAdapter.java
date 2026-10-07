@@ -1,5 +1,6 @@
 package com.localagent.adapter.in.http;
 
+import jakarta.validation.constraints.Positive;
 import com.localagent.adapter.in.http.dto.response.ProductResponse;
 import org.springframework.data.domain.Pageable;
 import com.localagent.application.dto.PageQuery;
@@ -41,7 +42,7 @@ public class ProductHttpAdapter {
 
     @Operation(summary = "Consultar un producto por id")
     @GetMapping("/{id}")
-    public ProductResponse byId(@PathVariable long id) {
+    public ProductResponse byId(@PathVariable @Positive long id) {
         return ProductResponse.from(getProduct.byId(id));
     }
 }

@@ -109,6 +109,31 @@ class ApiContractHttpTest {
         assertError(postJson("/api/agent/query", "{\"message\":\"" + "a".repeat(2001) + "\"}"), 400, "VALIDATION_ERROR");
     }
 
+    // ---------- errores de validación legibles por máquina (details) ----------
+
+    @Test
+    void laValidacionDelCuerpoListaCadaCampoInvalidoEnDetails() throws Exception {
+        assertError(postJson("/api/restock-orders", "{\"items\":[{\"productId\":0,\"quantity\":0}]}"), 400, "VALIDATION_ERROR")
+                .andExpect(jsonPath("$.details.length()").value(2))
+                .andExpect(jsonPath("$.details[?(@.field=='items[0].productId')].message").value("productId debe ser mayor a 0"))
+                .andExpect(jsonPath("$.details[?(@.field=='items[0].quantity')].message").value("quantity debe ser mayor a 0"))
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("items[0].quantity")));
+    }
+
+    @Test
+    void elIdDeRutaDebeSerPositivo() throws Exception {
+        for (String id : List.of("0", "-5")) {
+            assertError(mvc.perform(get("/api/products/" + id)), 400, "VALIDATION_ERROR")
+                    .andExpect(jsonPath("$.details[0].field").value("id"));
+        }
+    }
+
+    @Test
+    void unErrorSinCamposNoTrataDetailsEnLaRespuesta() throws Exception {
+        assertError(mvc.perform(get("/api/nada")), 404, "NOT_FOUND")
+                .andExpect(jsonPath("$.details").doesNotExist());
+    }
+
     // ---------- límites de /evaluate y del modelo (cada caso y modelo es una corrida de 10 a 60 s) ----------
 
     @Test

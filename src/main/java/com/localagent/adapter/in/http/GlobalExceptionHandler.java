@@ -21,10 +21,12 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.stream.Collectors;
 
 /**
@@ -53,9 +55,26 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     ResponseEntity<ErrorResponse> validation(MethodArgumentNotValidException e) {
-        String msg = e.getBindingResult().getFieldErrors().stream()
-                .map(f -> f.getField() + ": " + f.getDefaultMessage()).collect(Collectors.joining("; "));
-        return build(HttpStatus.BAD_REQUEST, ErrorCode.VALIDATION_ERROR, msg);
+        List<ErrorResponse.Detail> details = e.getBindingResult().getFieldErrors().stream()
+                .map(f -> new ErrorResponse.Detail(f.getField(), f.getDefaultMessage())).toList();
+        return validationError(details);
+    }
+
+    /** Restricciones sobre parámetros de ruta o de consulta (por ejemplo @Positive en un {id}). */
+    @ExceptionHandler(HandlerMethodValidationException.class)
+    ResponseEntity<ErrorResponse> parameterValidation(HandlerMethodValidationException e) {
+        List<ErrorResponse.Detail> details = e.getParameterValidationResults().stream()
+                .flatMap(r -> r.getResolvableErrors().stream()
+                        .map(err -> new ErrorResponse.Detail(r.getMethodParameter().getParameterName(), err.getDefaultMessage())))
+                .toList();
+        return validationError(details);
+    }
+
+    /** El texto de message resume los campos (compatibilidad y lectura humana); details los trae uno a uno. */
+    private static ResponseEntity<ErrorResponse> validationError(List<ErrorResponse.Detail> details) {
+        String summary = details.stream().map(d -> d.field() + ": " + d.message()).collect(Collectors.joining("; "));
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(ErrorResponse.of(ErrorCode.VALIDATION_ERROR, summary, details));
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
