@@ -27,7 +27,7 @@ import java.time.Clock;
 
 /** Registra los casos de uso como beans; así la capa application queda libre de Spring. */
 @Configuration
-@EnableConfigurationProperties(RestockProperties.class)
+@EnableConfigurationProperties({RestockProperties.class, StoreProperties.class})
 public class UseCaseConfig {
 
     @Bean
@@ -56,8 +56,9 @@ public class UseCaseConfig {
     }
 
     @Bean
-    GetSalesSummaryUseCase getSalesSummaryUseCase(SalePersistencePort sales, ProductPersistencePort products) {
-        return new GetSalesSummaryUseCaseImpl(sales, products);
+    GetSalesSummaryUseCase getSalesSummaryUseCase(SalePersistencePort sales, ProductPersistencePort products,
+                                                  StoreProperties store) {
+        return new GetSalesSummaryUseCaseImpl(sales, products, store.currency());
     }
 
     @Bean

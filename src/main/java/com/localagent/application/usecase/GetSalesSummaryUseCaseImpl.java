@@ -17,10 +17,12 @@ public class GetSalesSummaryUseCaseImpl implements GetSalesSummaryUseCase {
 
     private final SalePersistencePort sales;
     private final ProductPersistencePort products;
+    private final String currency;
 
-    public GetSalesSummaryUseCaseImpl(SalePersistencePort sales, ProductPersistencePort products) {
+    public GetSalesSummaryUseCaseImpl(SalePersistencePort sales, ProductPersistencePort products, String currency) {
         this.sales = sales;
         this.products = products;
+        this.currency = currency;
     }
 
     @Override
@@ -39,6 +41,6 @@ public class GetSalesSummaryUseCaseImpl implements GetSalesSummaryUseCase {
                 })
                 .orElse(null);
 
-        return new SalesSummaryResult(date, total, day.size(), best);
+        return new SalesSummaryResult(date, total, currency, day.size(), best);
     }
 }

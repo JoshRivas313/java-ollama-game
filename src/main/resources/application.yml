@@ -31,6 +31,9 @@ spring:
           temperature: 0.1
 
 agent:
+  store:
+    # Moneda de los precios y de los totales de venta; se informa en la API y al modelo.
+    currency: ${AGENT_STORE_CURRENCY:PEN}
   restock:
     # Defensa del servidor frente a cualquier origen (API, agente o un modelo que se equivoque).
     max-quantity-per-item: ${AGENT_RESTOCK_MAX_QUANTITY_PER_ITEM:1000}

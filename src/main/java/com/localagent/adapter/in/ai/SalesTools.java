@@ -19,8 +19,9 @@ public class SalesTools {
         this.runner = runner;
     }
 
-    @Tool(description = "Devuelve el resumen de ventas de un día: total vendido, número de ventas y el producto "
-            + "más vendido (por unidades). Úsala para preguntas sobre ventas o producto más vendido.")
+    @Tool(description = "Devuelve el resumen de ventas de un día: totalSales es DINERO en la moneda indicada en "
+            + "currency (nunca unidades), totalOrders es el número de ventas y bestSellingProduct es el producto más "
+            + "vendido con unitsSold en UNIDADES. Úsala para preguntas sobre ventas o producto más vendido.")
     public Object getSalesSummary(
             @ToolParam(description = "Fecha en formato ISO yyyy-MM-dd, por ejemplo 2026-09-29") String date) {
         return runner.run("getSalesSummary", false, () -> {
