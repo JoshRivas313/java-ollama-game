@@ -18,6 +18,9 @@
     { name: "createRestockOrder", kind: "write" }
   ];
   let knownOrderIds = new Set();
+  // Productos que tocó la última consulta: nombre → "read" (consultado) | "write" (entra en una orden). Se muestran
+  // marcados en el inventario para unir lo que dijo el modelo con los datos reales.
+  let touched = new Map();
   let controller = null;
   let timer = null;
 
@@ -87,6 +90,18 @@
   window.addEventListener("offline", refreshNet);
 
   /* ---------- libro mayor: inventario y órdenes ---------- */
+  // Qué productos tocaron las herramientas, a partir de los datos reales que devolvieron.
+  function touchedFrom(data) {
+    const out = new Map();
+    const mark = (name, kind) => { if (typeof name === "string" && out.get(name) !== "write") out.set(name, kind); };
+    const list = (v) => Array.isArray(v) ? v : (v && typeof v === "object" ? [v] : []);
+    list(data.getProductByName).forEach((p) => mark(p.name, "read"));
+    list(data.getLowStockProducts).forEach((p) => mark(p.name, "read"));
+    if (data.getSalesSummary && data.getSalesSummary.bestSellingProduct) mark(data.getSalesSummary.bestSellingProduct.name, "read");
+    const order = data.createRestockOrder;
+    if (order && Array.isArray(order.items)) order.items.forEach((i) => mark(i.productName, "write"));
+    return out;
+  }
   async function loadProducts() {
     const wrap = $("products");
     try {
@@ -97,7 +112,9 @@
       const rows = products.map((p) => {
         const name = el("td", "", p.name);
         if (p.lowStock) name.append(el("span", "low-tag", "▲ BAJO"));
-        return el("tr", p.lowStock ? "low" : "", null, name, el("td", "num", String(p.stock)),
+        const mark = touched.get(p.name);
+        if (mark) name.append(el("span", "touch-tag", mark === "write" ? "■ EN ORDEN" : "○ CONSULTADO"));
+        return el("tr", [p.lowStock ? "low" : "", mark ? "touched " + mark : ""].join(" ").trim(), null, name, el("td", "num", String(p.stock)),
                   el("td", "num", String(p.minimumStock)), el("td", "num", fmtMoney(p.price)));
       });
       const table = el("table", "", null, el("caption", "sr-only", "Inventario actual"),
@@ -252,6 +269,7 @@
     const question = $("msg").value.trim();
     if (!question || controller) return;
     controller = new AbortController();
+    touched = new Map();   // las marcas son de la consulta anterior
     $("send").disabled = true; $("cancel").hidden = false;
     const res = $("result");
     const clock = el("div", "clock", "00:00");
@@ -275,6 +293,7 @@
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body), signal: controller.signal
       });
+      touched = touchedFrom(r.data || {});
       res.replaceChildren(renderAnswer(question, r));
       announce("Respuesta lista. " + (r.toolsUsed.length ? "Herramientas usadas: " + r.toolsUsed.join(", ") + "." : "No se usaron herramientas.")
                + " " + (r.message || ""));

@@ -1,5 +1,5 @@
 // Pruebas de la lógica de app.js sin navegador ni dependencias: Node ejecuta el script real contra un DOM mínimo.
-// Ejecutar: node --test src/test/js
+// Ejecutar: node --test src/test/js/app.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -55,7 +55,7 @@ function load({ protocol = "http:", fetchImpl = async () => json({ status: "READ
     window: { addEventListener() {} }, localStorage: { getItem: () => null, setItem() {} },
     matchMedia: () => ({ matches: false }), performance: { now: () => 0 },
     fetch: async (url, opts) => { fetched.push(String(url)); return fetchImpl(url, opts); },
-    setInterval: () => 0, clearTimeout: () => {}, setTimeout: (fn, ms) => { timeouts.push(ms); return timeouts.length; },
+    setInterval: () => 0, clearInterval() {}, clearTimeout: () => {}, setTimeout: (fn, ms) => { timeouts.push(ms); return timeouts.length; },
     Intl, Date, console, AbortController, Promise, Map, Set, JSON, Object, String, Number, Boolean, Math, Array, Error,
   });
   vm.runInContext(APP_JS, ctx);
@@ -123,4 +123,82 @@ test("un modelo no disponible se distingue de un backend caído", async () => {
 
   assert.match(app.byId.get("b-model").textContent, /modelo no disponible/);
   assert.equal(app.byId.get("b-model").title, "Ollama no responde");
+});
+
+// ---------- marcas en el libro mayor ----------
+const PRODUCTS = [
+  { name: "Teclado Logitech", stock: 3, minimumStock: 5, price: 80, lowStock: true },
+  { name: "Mouse Gamer", stock: 20, minimumStock: 5, price: 30, lowStock: false },
+];
+const EMPTY_PAGE = { content: [], page: 0, size: 20, totalElements: 0, totalPages: 0, last: true };
+
+/** Backend simulado: `answer` es la respuesta de /query; `orders` lo que devuelve /restock-orders. */
+function backend(answer, orders = () => EMPTY_PAGE) {
+  return async (url, opts) => {
+    url = String(url);
+    if (url.includes("/status")) return json({ status: "READY", model: "gemma4:e2b" });
+    if (url.includes("/query")) return json(answer());
+    if (url.includes("/products")) return json({ ...EMPTY_PAGE, content: PRODUCTS });
+    return json(orders());
+  };
+}
+const reply = (data, toolsUsed) => ({ success: true, message: "ok", intent: "X", model: "m", thinking: null,
+  toolsUsed, executionTimeMs: 10, data, errors: [] });
+
+function all(node, out = []) { out.push(node); node.children.forEach((c) => all(c, out)); return out; }
+const rowsOf = (app) => all(app.byId.get("products")).filter((n) => n.tagName === "tr" && n.children.some((c) => c.tagName === "td"));
+async function ask(app, question = "pregunta") {
+  app.byId.get("msg").value = question;
+  await app.byId.get("send").onclick();
+  await tick(); await tick();
+}
+
+test("tras una consulta, el inventario marca los productos que tocaron las herramientas", async () => {
+  const app = load({ fetchImpl: backend(() => reply({ getProductByName: [{ name: "Teclado Logitech" }] }, ["getProductByName"])) });
+  await tick(); await tick();
+  assert.ok(rowsOf(app).every((r) => !/touched/.test(r.className)), "antes de preguntar no hay marcas");
+
+  await ask(app);
+
+  const [teclado, mouse] = rowsOf(app);
+  assert.match(teclado.className, /touched read/);
+  assert.match(teclado.textContent, /CONSULTADO/, "la marca lleva texto: el color no es la única señal");
+  assert.doesNotMatch(mouse.className, /touched/);
+});
+
+test("un producto que entra en una orden se marca como EN ORDEN, y esa marca gana a la de consulta", async () => {
+  const data = { getLowStockProducts: [{ name: "Teclado Logitech" }, { name: "Mouse Gamer" }],
+    createRestockOrder: { id: 7, items: [{ productName: "Teclado Logitech", requestedQuantity: 17 }] } };
+  const app = load({ fetchImpl: backend(() => reply(data, ["getLowStockProducts", "createRestockOrder"])) });
+  await tick(); await tick();
+
+  await ask(app);
+
+  const [teclado, mouse] = rowsOf(app);
+  assert.match(teclado.className, /touched write/);
+  assert.match(teclado.textContent, /EN ORDEN/);
+  assert.doesNotMatch(teclado.textContent, /CONSULTADO/);
+  assert.match(mouse.className, /touched read/);
+});
+
+test("las marcas son de la última consulta: una pregunta sin herramientas las quita", async () => {
+  const answers = [reply({ getProductByName: [{ name: "Mouse Gamer" }] }, ["getProductByName"]), reply({}, [])];
+  const app = load({ fetchImpl: backend(() => answers.shift()) });
+  await tick(); await tick();
+
+  await ask(app);
+  assert.equal(rowsOf(app).filter((r) => /touched/.test(r.className)).length, 1);
+
+  await ask(app);
+  assert.equal(rowsOf(app).filter((r) => /touched/.test(r.className)).length, 0);
+});
+
+test("el resumen de ventas marca el producto más vendido", async () => {
+  const data = { getSalesSummary: { totalSales: 100, bestSellingProduct: { id: 2, name: "Mouse Gamer", unitsSold: 4 } } };
+  const app = load({ fetchImpl: backend(() => reply(data, ["getSalesSummary"])) });
+  await tick(); await tick();
+
+  await ask(app);
+
+  assert.match(rowsOf(app)[1].className, /touched read/);
 });

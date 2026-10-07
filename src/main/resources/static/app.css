@@ -224,6 +224,13 @@
                                    font-family: var(--font-mono); font-size: var(--fs-data); font-variant-numeric: tabular-nums; }
   .ledger tr.low td:first-child { box-shadow: inset 3px 0 0 var(--alert); padding-left: var(--s-3); }
   .low-tag { margin-left: var(--s-2); font: 700 var(--fs-label) var(--font-mono); letter-spacing: .06em; color: var(--alert); white-space: nowrap; }
+  /* Fila que tocó una herramienta en la última consulta: filete + etiqueta (el color nunca es la única señal). */
+  .ledger tr.touched td:first-child { box-shadow: inset 3px 0 0 var(--text-muted); padding-left: var(--s-3); }
+  .ledger tr.touched.write td:first-child { box-shadow: inset 3px 0 0 var(--decision); }
+  .ledger tr.low.touched td:first-child { box-shadow: inset 3px 0 0 var(--alert), inset 6px 0 0 var(--decision); padding-left: var(--s-4); }
+  .ledger tr.touched { background: var(--surface-sunk); }
+  .touch-tag { margin-left: var(--s-2); font: 700 var(--fs-label) var(--font-mono); letter-spacing: .06em; color: var(--text-muted); white-space: nowrap; }
+  .touched.write .touch-tag { color: var(--decision); }
   .note { margin: var(--s-4) 0 0; font-size: .9375rem; font-style: italic; color: var(--text-muted); max-width: 46ch; }
   .order { padding: var(--s-3) 0; border-top: 1px solid var(--rule); }
   .order:first-child { border-top: 0; padding-top: 0; }
