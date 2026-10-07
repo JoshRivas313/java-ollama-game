@@ -1,44 +1,217 @@
 # Local Agent — NO INTERNET. NO PROBLEM.
 
-Agente de IA local (Gemma + Ollama + Spring AI) sobre un inventario/ventas en SQLite, con arquitectura hexagonal.
+Un agente de IA que corre **completamente en tu laptop**: Gemma (vía Ollama) razona, decide qué herramienta ejecutar y
+consulta datos reales de un inventario con ventas en SQLite. Ninguna información sale del equipo y funciona con el
+Wi-Fi apagado.
+
+Spring Boot 3.5 · Spring AI 1.1 · Ollama · SQLite · arquitectura hexagonal.
+
+## Contenido
+
+1. [Qué hace](#qué-hace)
+2. [Requisitos](#requisitos)
+3. [Puesta en marcha](#puesta-en-marcha)
+4. [Configuración](#configuración)
+5. [Interfaz web](#interfaz-web)
+6. [API](#api)
+7. [Códigos de error](#códigos-de-error)
+8. [Arquitectura](#arquitectura)
+9. [Pruebas](#pruebas)
+10. [Rendimiento esperado](#rendimiento-esperado)
+11. [Limitaciones conocidas](#limitaciones-conocidas)
+
+## Qué hace
+
+Casos de uso de una tienda: consultar un producto, ver el stock crítico, resumir las ventas de un día y crear una
+orden de reposición. El modelo decide cuál de estas cuatro herramientas usar:
+
+| Herramienta | Tipo | Para qué |
+|---|---|---|
+| `getProductByName` | lectura | stock y precio de un producto por nombre |
+| `getLowStockProducts` | lectura | productos con stock por debajo del mínimo |
+| `getSalesSummary` | lectura | ventas del día y producto más vendido |
+| `createRestockOrder` | **escritura** | crea una orden que lleva cada producto a un stock objetivo |
+
+La respuesta de la API incluye en `data` el resultado **real** de cada herramienta (no texto del modelo), de modo que
+se puede comprobar contra la base de datos lo que el modelo afirma.
 
 ## Requisitos
-- Java 21+, Maven
-- [Ollama](https://ollama.com) con un modelo Gemma que soporte tools: `ollama pull gemma4`
 
-## Ejecutar
-    mvn package
-    java -jar target/local-agent-0.1.0.jar
+- Java 21 o superior y Maven.
+- [Ollama](https://ollama.com) con un modelo Gemma que soporte herramientas:
+  ```bash
+  ollama pull gemma4:e2b
+  ollama pull gemma4:e4b
+  ```
+- Internet **solo** para instalar: descargar dependencias de Maven la primera vez y el modelo con `ollama pull`.
+  Para ejecutar no hace falta.
 
-Si tu GPU NVIDIA falla con `CUDA error` (las consultas se cuelgan), arranca Ollama en CPU:
-`CUDA_VISIBLE_DEVICES=-1 ollama serve`.
+## Puesta en marcha
 
-Variables: `OLLAMA_URL` (http://localhost:11434), `OLLAMA_MODEL` (gemma4), `LOCALAGENT_DB` (localagent.db).
-Interfaz web: http://localhost:8080/ (una sola página dentro del jar, sin recursos externos)
-Swagger: http://localhost:8080/swagger-ui/index.html
+```bash
+mvn package
+OLLAMA_MODEL=gemma4:e2b java -jar target/local-agent-0.1.0.jar
+```
 
-## Demo
-    curl -X POST localhost:8080/api/agent/query -H "Content-Type: application/json" \
-      -d '{"message":"¿Qué productos tienen stock crítico?"}'
-    curl -X POST localhost:8080/api/agent/actions/restock -H "Content-Type: application/json" \
-      -d '{"message":"Revisa los productos críticos y repón todos hasta 20 unidades"}'
-    curl localhost:8080/api/restock-orders
-    curl localhost:8080/api/agent/status
+Abre **http://localhost:8080** (no abras `index.html` como archivo: la página necesita al backend que la sirve).
 
-`data` en la respuesta del agente contiene los resultados reales de cada tool (no texto del modelo), indexados por nombre de tool.
+### Si tu GPU NVIDIA falla
+
+Si las consultas se cuelgan o Ollama registra `CUDA error`, arranca Ollama solo en CPU:
+
+```bash
+CUDA_VISIBLE_DEVICES=-1 ollama serve
+```
+
+En Windows, cierra antes la aplicación de la bandeja de Ollama: si la dejas abierta, reinicia el servidor con la GPU.
+Ollama también se **actualiza solo**; antes de una presentación comprueba con `ollama ps` que el modelo corre en CPU.
+
+## Configuración
+
+Todo se configura con variables de entorno; ninguna es obligatoria. Hay una plantilla en [`.env.example`](.env.example).
+
+| Variable | Por defecto | Para qué |
+|---|---|---|
+| `OLLAMA_URL` | `http://localhost:11434` | dónde escucha Ollama |
+| `OLLAMA_MODEL` | `gemma4` | modelo que se usa si la consulta no indica otro |
+| `AGENT_ALLOWED_MODELS` | `gemma4:e2b,gemma4:e4b` | modelos que una consulta puede elegir (evita cargar uno enorme) |
+| `AGENT_MAX_CONCURRENT` | `1` | consultas simultáneas al modelo; las demás reciben 429 |
+| `AGENT_QUEUE_WAIT` | `2s` | cuánto espera un turno antes de rechazar |
+| `AGENT_STORE_CURRENCY` | `PEN` | moneda de precios y ventas |
+| `AGENT_RESTOCK_MAX_QUANTITY_PER_ITEM` | `1000` | máximo de unidades por producto en una orden |
+| `AGENT_RESTOCK_MAX_ITEMS_PER_ORDER` | `50` | máximo de productos por orden |
+| `LOCALAGENT_DB` | `localagent.db` | archivo SQLite |
+| `SERVER_ADDRESS` | `127.0.0.1` | interfaz de red; ver [seguridad](#limitaciones-conocidas) |
+| `SERVER_PORT` | `8080` | puerto |
+| `SWAGGER_ENABLED` | `true` | documentación interactiva en `/swagger-ui/index.html` |
+
+Los valores inválidos (por ejemplo un máximo negativo) hacen que la aplicación falle al arrancar con un mensaje claro.
+
+## Interfaz web
+
+Una sola página sin recursos externos (sin fuentes ni CDN): `index.html`, `app.css` y `app.js`. Sigue el recorrido de una
+consulta como un registro de vuelo: pregunta → decisión del modelo → datos reales → efecto → respuesta.
+
+- El indicador de red es un cable: continuo con red y **cortado** cuando se apaga el Wi-Fi.
+- Tras cada pregunta, las filas del inventario que tocó una herramienta quedan marcadas (`○ CONSULTADO`, `■ EN ORDEN`)
+  y la orden creada lleva el sello `NUEVA`.
+- Dos temas (claro y oscuro), teclado completo, lectores de pantalla y `prefers-reduced-motion`.
+
+## API
+
+Documentación interactiva: http://localhost:8080/swagger-ui/index.html
+
+| Método y ruta | Descripción |
+|---|---|
+| `POST /api/agent/query` | pregunta libre; el modelo decide las herramientas (`message`, `model`, `thinking` opcionales) |
+| `POST /api/agent/actions/restock` | igual, pero exige que se haya creado una orden |
+| `GET /api/agent/status` | si el modelo está disponible |
+| `POST /api/agent/evaluate` | compara herramientas esperadas y reales y la latencia por modelo |
+| `GET /api/agent/evaluate/cases` | casos de evaluación por defecto |
+| `GET /api/products?page=&size=` | inventario paginado (máximo 100 por página) |
+| `GET /api/products/low-stock` | productos con stock crítico |
+| `GET /api/products/{id}` | un producto |
+| `GET /api/sales/summary?date=` | resumen de ventas de un día |
+| `GET /api/restock-orders?page=&size=` | órdenes de reposición paginadas |
+
+```bash
+curl -X POST localhost:8080/api/agent/query -H "Content-Type: application/json" \
+  -d '{"message":"¿Cuántas unidades quedan del Teclado Logitech?"}'
+```
+
+> En Git Bash de Windows los acentos en un JSON escrito en la línea de comandos pueden dar 400: envía el JSON desde un
+> archivo UTF-8 con `--data-binary @archivo.json`.
+
+### Reposición hasta un objetivo
+
+El modelo no hace cuentas: indica por producto el **stock objetivo** y el servidor calcula `objetivo − stock actual`.
+Los productos que ya alcanzan el objetivo se omiten y se listan en `skipped`; si ninguno necesita reposición no se crea
+ninguna orden y la respuesta lo explica. Con datos de ejemplo, "repón hasta 20" da 17, 18 y 16 unidades.
+
+## Códigos de error
+
+Todas las respuestas de error tienen la forma `{"success": false, "error": "CÓDIGO", "message": "…"}` (con `details`
+en errores de validación). Los mensajes nunca incluyen texto interno del servidor ni del proveedor del modelo.
+
+| Código | HTTP | Cuándo |
+|---|---|---|
+| `VALIDATION_ERROR` | 400 | campos que no cumplen las reglas (`details` indica cuáles) |
+| `MALFORMED_REQUEST` | 400 | JSON inválido o con tipos incorrectos |
+| `MISSING_PARAMETER`, `INVALID_PARAMETER` | 400 | parámetros de ruta o consulta |
+| `UNSUPPORTED_MEDIA_TYPE` | 415 | cuerpo que no es JSON |
+| `PRODUCT_NOT_FOUND` | 404 | el producto no existe |
+| `BUSINESS_RULE_VIOLATION` | 422 | regla de negocio (cantidad inválida, límite de la orden, nada que reponer…) |
+| `MODEL_NOT_ALLOWED` | 422 | modelo fuera de `AGENT_ALLOWED_MODELS` |
+| `MODEL_BUSY` | 429 | el modelo ya atiende otra consulta (`Retry-After`) |
+| `MODEL_UNAVAILABLE` | 503 | Ollama apagado o modelo sin descargar |
+| `AGENT_EXECUTION_ERROR` | 500 | fallo del agente al ejecutar |
+| `NOT_FOUND`, `METHOD_NOT_ALLOWED`, `HTTP_ERROR`, `INTERNAL_ERROR` | 404 / 405 / varios / 500 | ruteo y fallos no previstos |
 
 ## Arquitectura
-`domain` (sin Spring) → `application` (puertos + casos de uso, sin Spring) → `adapter` (http, ai tools, ollama, jpa/sqlite, observabilidad, config).
-Flujo: `@Tool` → UseCase → OutputPort → Adapter. Las tools nunca tocan JPA.
 
-## Salida estructurada, thinking y evaluación
-- `POST /api/agent/query` acepta `model` y `thinking` opcionales. Con `thinking: true` la respuesta trae el razonamiento del modelo.
-- El agente responde en dos pasos: primero el modelo con tools (sin formato), luego una llamada sin tools que lo convierte a `AgentAnswer` (`summary`, `intent`).
-  Pedir JSON en el mismo prompt que las tools hace que el modelo responda directo sin llamarlas.
-- `POST /api/agent/evaluate` compara tools esperadas vs. reales y la latencia por modelo (`{"models":["gemma4:e2b","gemma4:e4b"]}`).
-  Si un modelo usa `createRestockOrder` por error, la orden sí se crea.
+Hexagonal: el dominio y la aplicación no conocen ningún framework.
 
-## Front end
-`src/main/resources/static/index.html` es un único archivo (HTML, CSS y JS inline). Muestra la consulta al agente, las tools usadas,
-el tiempo, el razonamiento (con thinking), el inventario y las órdenes. El indicador de red del navegador pasa a "sin internet"
-cuando se apaga el Wi-Fi. Nota: una orden de reposición no modifica el stock, así que el inventario sigue mostrando los productos como críticos.
+```
+domain       modelos y reglas (sin Spring)
+application  puertos y casos de uso (sin Spring)
+adapter
+  in/http    controladores REST, DTOs, manejo de errores, cabeceras de seguridad
+  in/ai      herramientas @Tool que el modelo puede invocar
+  out/ai     cliente de Ollama con Spring AI
+  out/persistence  JPA sobre SQLite
+  config     ensamblado de beans y propiedades tipadas
+```
+
+Flujo: `@Tool` → caso de uso → puerto de salida → adaptador. Las herramientas nunca tocan JPA. La regla está
+comprobada por `ArchitectureRulesTest`.
+
+Detalles que importan:
+
+- **Dos llamadas por consulta:** primero el modelo con herramientas y sin formato; después, solo si hizo falta, una
+  llamada sin herramientas que clasifica la intención. Pedir JSON en el mismo prompt que las herramientas hace que el
+  modelo responda directo sin llamarlas.
+- **`thinking`:** desactivado por defecto porque multiplica la latencia (de ~40 s a ~116 s en CPU con `gemma4:e4b`).
+- **Esquema con Flyway:** `V1__create_schema.sql` es idempotente; Hibernate solo valida (`ddl-auto: validate`).
+- **Concurrencia:** `ModelGate` deja pasar una consulta al modelo cada vez; las demás reciben 429 en lugar de acumularse.
+
+## Pruebas
+
+```bash
+mvn test                              # backend: dominio, casos de uso, HTTP, persistencia, arquitectura, E2E
+node --test src/test/js/app.test.mjs  # interfaz: el app.js real contra un DOM mínimo, sin dependencias
+```
+
+El modelo se simula en las pruebas, así que no necesitan Ollama. Para medir el modelo real usa
+`POST /api/agent/evaluate`.
+
+## Rendimiento esperado
+
+Medido en un portátil con CPU (la GPU de este equipo falla con CUDA), con la base de ejemplo:
+
+| Situación | `gemma4:e2b` | `gemma4:e4b` |
+|---|---|---|
+| Primera consulta tras arrancar (carga en frío del modelo) | 30–70 s | 40–65 s |
+| Consulta con una herramienta (modelo caliente) | 3,5–4,5 s | 4–8 s |
+| Stock crítico + orden de reposición (modelo caliente) | 5–10 s | 13–16 s |
+| Endpoints sin modelo | milisegundos | milisegundos |
+
+Cifras de cinco rondas de tres preguntas con `gemma4:e2b` (15 de 15 correctas, cantidades 17/18/16 exactas) y de la
+evaluación de seis casos con ambos modelos. Los tiempos son los mismos con y sin internet. En la evaluación de 6 casos (incluye trampas) ambos aciertan 5/6.
+Calienta el modelo con una pregunta antes de una demostración.
+
+## Limitaciones conocidas
+
+- **Sin autenticación.** Escucha solo en `127.0.0.1`. Para exponerla en red hay que añadir antes Spring Security.
+- **Cancelar desde el navegador no detiene al modelo:** la interfaz deja de esperar, pero Ollama termina la generación.
+- **Las órdenes no modifican el stock:** registran el pedido; por eso los productos siguen marcados como bajos.
+- **Un modelo pequeño se equivoca a veces.** En "Repón hasta 2 unidades" intenta crear una orden aunque no haga falta;
+  el servidor la rechaza y no se guarda nada, pero la evaluación lo cuenta como herramienta innecesaria.
+- **Latencia en CPU:** la primera consulta tras reiniciar tarda de más y el arranque en frío del backend puede pasar
+  del minuto.
+- **Rutas mal formadas** (por ejemplo con `%` inválido) pueden recibir un 400 en HTML de Tomcat, anterior a la aplicación.
+- **`/api/products/low-stock` no está paginado.**
+- **Ollama se actualiza solo** y reinicia su servidor sin la variable de CPU.
+
+## Licencia
+
+MIT. Ver [LICENSE](LICENSE).
