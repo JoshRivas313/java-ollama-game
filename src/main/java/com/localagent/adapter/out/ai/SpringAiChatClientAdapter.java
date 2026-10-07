@@ -11,10 +11,12 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.model.ChatResponse;
+import org.springframework.ai.chat.prompt.PromptTemplate;
 import org.springframework.ai.converter.BeanOutputConverter;
 import org.springframework.ai.ollama.api.OllamaChatOptions;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
@@ -25,6 +27,7 @@ import java.net.http.HttpResponse;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDate;
+import java.util.Map;
 
 /** Adaptador de salida: habla con Gemma (vía Ollama) usando el ChatClient de Spring AI. */
 @Component
@@ -32,30 +35,11 @@ public class SpringAiChatClientAdapter implements AiModelPort {
 
     private static final Logger log = LoggerFactory.getLogger(SpringAiChatClientAdapter.class);
 
-    private static final String SYSTEM_PROMPT = """
-            Eres un asistente de inventario y ventas. Hoy es %s.
-            Reglas:
-            - Para obtener datos usa SIEMPRE las herramientas; nunca inventes productos, stock ni ventas.
-            - Usa una herramienta solo si hace falta para responder. Si la pregunta no trata de inventario
-              o ventas, no uses ninguna herramienta y dilo con amabilidad.
-            - Para reponer "hasta N unidades", llama a createRestockOrder con N como stock objetivo de cada producto
-              (targetStock); el servidor calcula cuántas unidades pedir, no hagas cuentas tú.
-            - Si createRestockOrder dice que un producto ya alcanza el objetivo, no lo incluyas y vuelve a pedir la orden
-              con los demás; si ninguno necesita reposición, díselo al usuario y no crees la orden.
-            - Si getProductByName devuelve varios productos, menciónalos todos con su stock; no elijas uno por tu cuenta.
-            - Solo crea órdenes de reposición cuando el usuario lo pida explícitamente.
-            - Si una herramienta devuelve un error, explícalo con claridad al usuario. Nunca digas que una orden se
-              creó si la herramienta respondió con un error: si no volviste a pedirla con éxito, di que no se creó nada.
-            - Primero llama a las herramientas que necesites; solo cuando tengas sus resultados, escribe la respuesta final.
-            - Responde en español y de forma breve.
-            """;
-
-    private static final String CLASSIFY_PROMPT = """
-            Clasifica la petición del usuario y devuelve SOLO el JSON pedido.
-            - QUERY: pide consultar datos de inventario o de ventas.
-            - ACTION: pide crear o modificar algo (por ejemplo una orden de reposición).
-            - OUT_OF_SCOPE: no trata de inventario ni de ventas (saludos, cultura general, etc.).
-            """;
+    // Los prompts viven en src/main/resources/prompts y se rellenan con parámetros ({today}, {question}): editarlos no
+    // exige tocar código y el texto del usuario nunca se concatena dentro de la plantilla.
+    private static final PromptTemplate SYSTEM_PROMPT = new PromptTemplate(new ClassPathResource("prompts/system.st"));
+    private static final PromptTemplate CLASSIFY_SYSTEM = new PromptTemplate(new ClassPathResource("prompts/classify-system.st"));
+    private static final PromptTemplate CLASSIFY_USER = new PromptTemplate(new ClassPathResource("prompts/classify-user.st"));
 
     /** Forma de la respuesta de clasificación; Ollama la aplica con el esquema JSON nativo. */
     record IntentClassification(AgentIntent intent) {
@@ -93,7 +77,7 @@ public class SpringAiChatClientAdapter implements AiModelPort {
         }
         try {
             ChatResponse response = chatClient.prompt()
-                    .system(SYSTEM_PROMPT.formatted(LocalDate.now(clock)))
+                    .system(SYSTEM_PROMPT.render(Map.of("today", LocalDate.now(clock).toString())))
                     .user(message)
                     .options(chatOptions.build())
                     .call()
@@ -135,8 +119,8 @@ public class SpringAiChatClientAdapter implements AiModelPort {
         String model = resolveModel(options);
         try {
             String json = structuringClient.prompt()
-                    .system(CLASSIFY_PROMPT)
-                    .user("Petición del usuario:\n" + question)
+                    .system(CLASSIFY_SYSTEM.render())
+                    .user(CLASSIFY_USER.render(Map.of("question", question)))
                     .options(OllamaChatOptions.builder().model(model).format(converter.getJsonSchemaMap())
                             .disableThinking().build())
                     .call()

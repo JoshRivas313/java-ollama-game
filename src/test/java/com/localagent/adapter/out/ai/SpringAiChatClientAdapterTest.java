@@ -194,6 +194,20 @@ class SpringAiChatClientAdapterTest {
     }
 
     @Test
+    void laPreguntaDelUsuarioViajaComoValorNoComoParteDeLaPlantilla() {
+        ArgumentCaptor<String> classifyUser = ArgumentCaptor.forClass(String.class);
+        when(structuringClient.prompt().system(anyString()).user(classifyUser.capture()).options(options.capture())
+                .call().content()).thenReturn("{\"intent\":\"QUERY\"}");
+
+        // Llaves y marcas que una plantilla interpretaría si se concatenaran dentro de ella.
+        String hostile = "{today} <b>x</b> {question} $a$";
+        adapter.classify(hostile, "r", AgentOptions.defaults());
+
+        assertTrue(classifyUser.getValue().contains(hostile), classifyUser.getValue());
+        assertTrue(classifyUser.getValue().startsWith("Petición del usuario:"), classifyUser.getValue());
+    }
+
+    @Test
     void reconoceLasTresIntenciones() {
         for (AgentIntent expected : AgentIntent.values()) {
             classifierReturns("{\"intent\":\"" + expected.name() + "\"}");
