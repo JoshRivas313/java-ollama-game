@@ -21,8 +21,9 @@ final class RestockOrderMapper {
     private RestockOrderMapper() {
     }
 
-    static RestockOrderResult toResult(RestockOrder order, ProductPersistencePort products) {
-        return toResults(List.of(order), products).get(0);
+    /** Para quien ya cargó los productos (la creación de una orden): no vuelve a consultarlos. */
+    static RestockOrderResult toResult(RestockOrder order, Map<Long, Product> byId) {
+        return toResults(List.of(order), byId).get(0);
     }
 
     /**
@@ -34,7 +35,10 @@ final class RestockOrderMapper {
                 .collect(Collectors.toSet());
         Map<Long, Product> byId = ids.isEmpty() ? Map.of()
                 : products.findAllById(ids).stream().collect(Collectors.toMap(Product::getId, Function.identity()));
+        return toResults(orders, byId);
+    }
 
+    static List<RestockOrderResult> toResults(List<RestockOrder> orders, Map<Long, Product> byId) {
         return orders.stream().map(order -> {
             List<RestockOrderResult.Item> items = order.getItems().stream().map(i -> {
                 Product p = byId.get(i.productId());

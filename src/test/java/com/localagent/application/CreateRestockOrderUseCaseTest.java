@@ -34,16 +34,17 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class CreateRestockOrderUseCaseTest {
 
     private final List<RestockOrder> savedOrders = new ArrayList<>();
+    private final List<String> productQueries = new ArrayList<>();
     private CreateRestockOrderUseCaseImpl useCase;
 
     @BeforeEach
     void setUp() {
         Product keyboard = new Product(4L, "Teclado Logitech", 3, 10, new BigDecimal("180"));
         ProductPersistencePort products = new ProductPersistencePort() {
-            public Optional<Product> findById(long id) { return id == 4 ? Optional.of(keyboard) : Optional.empty(); }
+            public Optional<Product> findById(long id) { productQueries.add("findById(" + id + ")"); return id == 4 ? Optional.of(keyboard) : Optional.empty(); }
             public List<Product> searchByName(String name) { return List.of(); }
             public PageResult<Product> findPage(PageQuery q) { return new PageResult<>(List.of(keyboard), 0, 10, 1); }
-            public List<Product> findAllById(Collection<Long> ids) { return List.of(keyboard); }
+            public List<Product> findAllById(Collection<Long> ids) { productQueries.add("findAllById(" + ids + ")"); return ids.contains(4L) ? List.of(keyboard) : List.of(); }
             public List<Product> findLowStock() { return List.of(keyboard); }
             public Product save(Product product) { return product; }
         };
@@ -57,6 +58,25 @@ class CreateRestockOrderUseCaseTest {
         };
         Clock clock = Clock.fixed(Instant.parse("2026-09-29T10:30:00Z"), ZoneOffset.UTC);
         useCase = new CreateRestockOrderUseCaseImpl(orders, products, clock, new RestockPolicy(100, 3));
+    }
+
+    // Auditoría (mejora): antes era un findById por producto y otra consulta más para armar la respuesta.
+    @Test
+    void cadaOperacionConsultaLosProductosUnaSolaVez() {
+        useCase.createToTarget(List.of(new RestockTargetCommand(4, 20)));
+        assertEquals(List.of("findAllById([4])"), productQueries);
+
+        productQueries.clear();
+        useCase.create(List.of(new RestockItemCommand(4, 5)));
+        assertEquals(List.of("findAllById([4])"), productQueries);
+    }
+
+    @Test
+    void unProductoRepetidoEnLaPeticionSeConsultaUnaVezYLaOrdenLoRechaza() {
+        assertThrows(RestockOrderException.class,
+                () -> useCase.create(List.of(new RestockItemCommand(4, 1), new RestockItemCommand(4, 2))));
+        assertEquals(List.of("findAllById([4])"), productQueries);
+        assertTrue(savedOrders.isEmpty());
     }
 
     @Test

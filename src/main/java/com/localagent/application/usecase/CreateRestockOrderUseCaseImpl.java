@@ -18,7 +18,11 @@ import com.localagent.domain.model.RestockOrderItem;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 public class CreateRestockOrderUseCaseImpl implements CreateRestockOrderUseCase {
 
@@ -36,21 +40,26 @@ public class CreateRestockOrderUseCaseImpl implements CreateRestockOrderUseCase 
     }
 
     @Override
+    public RestockOrderResult create(List<RestockItemCommand> items) {
+        List<RestockItemCommand> commands = items == null ? List.of() : items;
+        ensureWithinItemLimit(commands.size());
+        Map<Long, Product> byId = loadProducts(commands.stream().map(RestockItemCommand::productId).toList());
+        return place(commands, byId);
+    }
+
+    @Override
     public RestockOrderResult createToTarget(List<RestockTargetCommand> targets) {
         List<RestockTargetCommand> wanted = targets == null ? List.of() : targets;
-        if (wanted.size() > policy.maxItemsPerOrder()) {
-            throw new RestockOrderException("Una orden admite como máximo %d productos y se enviaron %d"
-                    .formatted(policy.maxItemsPerOrder(), wanted.size()));
-        }
+        ensureWithinItemLimit(wanted.size());
+        Map<Long, Product> byId = loadProducts(wanted.stream().map(RestockTargetCommand::productId).toList());
 
         List<RestockItemCommand> items = new ArrayList<>();
         List<String> alreadyThere = new ArrayList<>();
         for (RestockTargetCommand t : wanted) {
-            Product product = products.findById(t.productId())
-                    .orElseThrow(() -> ProductNotFoundException.withId(t.productId()));
+            Product product = byId.get(t.productId());
             if (t.targetStock() < 1) {
-                throw new InvalidQuantityException(
-                        "El stock objetivo de '%s' debe ser al menos 1 y se recibió %d".formatted(product.getName(), t.targetStock()));
+                throw new InvalidQuantityException("El stock objetivo de '%s' debe ser al menos 1 y se recibió %d"
+                        .formatted(product.getName(), t.targetStock()));
             }
             int needed = product.quantityNeeded(t.targetStock());
             if (needed == 0) {
@@ -64,32 +73,41 @@ public class CreateRestockOrderUseCaseImpl implements CreateRestockOrderUseCase 
             throw new RestockNotNeededException("Estos productos ya alcanzan el objetivo y no necesitan reposición: "
                     + String.join("; ", alreadyThere) + ". Pide la orden sin ellos; si ninguno necesita reposición, no se crea.");
         }
-        return create(items);
+        return place(items, byId);
     }
 
-    @Override
-    public RestockOrderResult create(List<RestockItemCommand> items) {
-        List<RestockItemCommand> commands = items == null ? List.of() : items;
-        if (commands.size() > policy.maxItemsPerOrder()) {
-            throw new RestockOrderException("Una orden admite como máximo %d productos y se enviaron %d"
-                    .formatted(policy.maxItemsPerOrder(), commands.size()));
-        }
-
-        // Falla antes de guardar nada si algún producto no existe o alguna cantidad excede el límite.
-        List<RestockOrderItem> domainItems = commands.stream()
-                .map(i -> {
-                    Product product = products.findById(i.productId())
-                            .orElseThrow(() -> ProductNotFoundException.withId(i.productId()));
-                    if (i.quantity() > policy.maxQuantityPerItem()) {
-                        throw new InvalidQuantityException(
-                                "No se pueden pedir %d unidades de '%s': el máximo por producto en una orden es %d"
-                                        .formatted(i.quantity(), product.getName(), policy.maxQuantityPerItem()));
-                    }
-                    return new RestockOrderItem(i.productId(), i.quantity());
-                })
-                .toList();
+    /** Valida cada ítem contra los límites y guarda la orden. Falla antes de guardar nada. */
+    private RestockOrderResult place(List<RestockItemCommand> commands, Map<Long, Product> byId) {
+        List<RestockOrderItem> domainItems = commands.stream().map(i -> {
+            if (i.quantity() > policy.maxQuantityPerItem()) {
+                throw new InvalidQuantityException(
+                        "No se pueden pedir %d unidades de '%s': el máximo por producto en una orden es %d"
+                                .formatted(i.quantity(), byId.get(i.productId()).getName(), policy.maxQuantityPerItem()));
+            }
+            return new RestockOrderItem(i.productId(), i.quantity());
+        }).toList();
 
         RestockOrder saved = orders.save(RestockOrder.create(domainItems, LocalDateTime.now(clock)));
-        return RestockOrderMapper.toResult(saved, products);
+        return RestockOrderMapper.toResult(saved, byId);
+    }
+
+    private void ensureWithinItemLimit(int count) {
+        if (count > policy.maxItemsPerOrder()) {
+            throw new RestockOrderException("Una orden admite como máximo %d productos y se enviaron %d"
+                    .formatted(policy.maxItemsPerOrder(), count));
+        }
+    }
+
+    /** Una sola consulta para todos los productos de la orden; falla con el primero que no exista. */
+    private Map<Long, Product> loadProducts(List<Long> ids) {
+        Map<Long, Product> byId = ids.isEmpty() ? Map.of()
+                : products.findAllById(new LinkedHashSet<>(ids)).stream()
+                .collect(Collectors.toMap(Product::getId, Function.identity()));
+        for (Long id : ids) {
+            if (!byId.containsKey(id)) {
+                throw ProductNotFoundException.withId(id);
+            }
+        }
+        return byId;
     }
 }
