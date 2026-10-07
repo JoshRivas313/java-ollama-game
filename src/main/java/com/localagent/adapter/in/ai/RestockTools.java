@@ -28,8 +28,9 @@ public class RestockTools {
     @Tool(description = "Crea UNA orden de reposición que lleva cada producto hasta un stock objetivo. Esta acción "
             + "MODIFICA la base de datos: úsala solo cuando el usuario pida explícitamente reponer o crear una orden. "
             + "Por cada producto indica su productId y el stock objetivo (targetStock). NO calcules cantidades: el "
-            + "servidor calcula cuántas unidades pedir (objetivo menos stock actual). Si un producto ya alcanza el "
-            + "objetivo, la herramienta responde con un error que lo nombra.")
+            + "servidor calcula cuántas unidades pedir (objetivo menos stock actual). Los productos que ya alcanzan el "
+            + "objetivo se omiten y se listan en 'skipped'; si ninguno necesita reposición, responde con un error y "
+            + "no crea la orden.")
     public Object createRestockOrder(
             @ToolParam(description = "Productos a reponer, cada uno con su stock objetivo") List<RestockItem> items) {
         return runner.run("createRestockOrder", true, () -> createRestockOrder.createToTarget(

@@ -40,11 +40,13 @@ class CreateRestockOrderUseCaseTest {
     @BeforeEach
     void setUp() {
         Product keyboard = new Product(4L, "Teclado Logitech", 3, 10, new BigDecimal("180"));
+        Product mouse = new Product(5L, "Mouse MX Master", 20, 8, new BigDecimal("450"));   // ya por encima de 20
+        List<Product> catalog = List.of(keyboard, mouse);
         ProductPersistencePort products = new ProductPersistencePort() {
             public Optional<Product> findById(long id) { productQueries.add("findById(" + id + ")"); return id == 4 ? Optional.of(keyboard) : Optional.empty(); }
             public List<Product> searchByName(String name) { return List.of(); }
             public PageResult<Product> findPage(PageQuery q) { return new PageResult<>(List.of(keyboard), 0, 10, 1); }
-            public List<Product> findAllById(Collection<Long> ids) { productQueries.add("findAllById(" + ids + ")"); return ids.contains(4L) ? List.of(keyboard) : List.of(); }
+            public List<Product> findAllById(Collection<Long> ids) { productQueries.add("findAllById(" + ids + ")"); return catalog.stream().filter(p -> ids.contains(p.getId())).toList(); }
             public List<Product> findLowStock() { return List.of(keyboard); }
             public Product save(Product product) { return product; }
         };
@@ -87,12 +89,38 @@ class CreateRestockOrderUseCaseTest {
     }
 
     @Test
-    void rechazaLaOrdenSiElProductoYaAlcanzaElObjetivo() {
+    void noCreaOrdenSiElUnicoProductoYaAlcanzaElObjetivo() {
         // stock 3: objetivo 3 y objetivo 2 no necesitan reposición
         RestockNotNeededException e = assertThrows(RestockNotNeededException.class,
                 () -> useCase.createToTarget(List.of(new RestockTargetCommand(4, 3))));
         assertTrue(e.getMessage().contains("Teclado Logitech") && e.getMessage().contains("stock 3"), e.getMessage());
         assertThrows(RestockNotNeededException.class, () -> useCase.createToTarget(List.of(new RestockTargetCommand(4, 2))));
+        assertTrue(savedOrders.isEmpty());
+    }
+
+    @Test
+    void laOrdenOmiteLosProductosQueYaAlcanzanElObjetivoYLosInforma() {
+        RestockOrderResult r = useCase.createToTarget(List.of(new RestockTargetCommand(4, 20), new RestockTargetCommand(5, 20)));
+
+        assertEquals(1, r.items().size(), "solo el teclado necesita reposición");
+        assertEquals("Teclado Logitech", r.items().get(0).productName());
+        assertEquals(17, r.items().get(0).requestedQuantity());
+        assertEquals(List.of(new RestockOrderResult.Skipped(5, "Mouse MX Master", 20, 20)), r.skipped());
+        assertEquals(1, savedOrders.size());
+        assertEquals(1, savedOrders.get(0).getItems().size(), "el omitido no se guarda en la orden");
+    }
+
+    @Test
+    void sinOmitidosLaListaVieneVacia() {
+        assertTrue(useCase.createToTarget(List.of(new RestockTargetCommand(4, 20))).skipped().isEmpty());
+        assertTrue(useCase.create(List.of(new RestockItemCommand(4, 5))).skipped().isEmpty());
+    }
+
+    @Test
+    void siNingunoNecesitaReposicionNoSeCreaLaOrdenYElErrorNombraATodos() {
+        RestockNotNeededException e = assertThrows(RestockNotNeededException.class,
+                () -> useCase.createToTarget(List.of(new RestockTargetCommand(4, 3), new RestockTargetCommand(5, 10))));
+        assertTrue(e.getMessage().contains("Teclado Logitech") && e.getMessage().contains("Mouse MX Master"), e.getMessage());
         assertTrue(savedOrders.isEmpty());
     }
 

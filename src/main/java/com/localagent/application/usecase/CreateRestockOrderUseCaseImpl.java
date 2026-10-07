@@ -54,7 +54,7 @@ public class CreateRestockOrderUseCaseImpl implements CreateRestockOrderUseCase 
         Map<Long, Product> byId = loadProducts(wanted.stream().map(RestockTargetCommand::productId).toList());
 
         List<RestockItemCommand> items = new ArrayList<>();
-        List<String> alreadyThere = new ArrayList<>();
+        List<RestockOrderResult.Skipped> skipped = new ArrayList<>();
         for (RestockTargetCommand t : wanted) {
             Product product = byId.get(t.productId());
             if (t.targetStock() < 1) {
@@ -63,17 +63,19 @@ public class CreateRestockOrderUseCaseImpl implements CreateRestockOrderUseCase 
             }
             int needed = product.quantityNeeded(t.targetStock());
             if (needed == 0) {
-                alreadyThere.add("%s (stock %d, objetivo %d)".formatted(product.getName(), product.getStock(), t.targetStock()));
+                skipped.add(new RestockOrderResult.Skipped(product.getId(), product.getName(), product.getStock(), t.targetStock()));
             } else {
                 items.add(new RestockItemCommand(t.productId(), needed));
             }
         }
-        // Se rechaza la orden completa: así quien la pide ve qué no cuadró y puede reintentar sin esos productos.
-        if (!alreadyThere.isEmpty()) {
-            throw new RestockNotNeededException("Estos productos ya alcanzan el objetivo y no necesitan reposición: "
-                    + String.join("; ", alreadyThere) + ". Pide la orden sin ellos; si ninguno necesita reposición, no se crea.");
+        // Los que ya alcanzan el objetivo no entran en la orden y se informan; solo si ninguno necesita reposición no
+        // hay nada que crear.
+        if (items.isEmpty() && !skipped.isEmpty()) {
+            throw new RestockNotNeededException("Ningún producto necesita reposición, ya alcanzan el objetivo: "
+                    + skipped.stream().map(s -> "%s (stock %d, objetivo %d)".formatted(s.productName(), s.currentStock(), s.targetStock()))
+                    .collect(Collectors.joining("; ")) + ". No se creó ninguna orden.");
         }
-        return place(items, byId);
+        return place(items, byId).withSkipped(skipped);
     }
 
     /** Valida cada ítem contra los límites y guarda la orden. Falla antes de guardar nada. */
