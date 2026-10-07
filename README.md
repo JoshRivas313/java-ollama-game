@@ -95,7 +95,15 @@ consulta como un registro de vuelo: pregunta → decisión del modelo → datos 
 - El indicador de red es un cable: continuo con red y **cortado** cuando se apaga el Wi-Fi.
 - Tras cada pregunta, las filas del inventario que tocó una herramienta quedan marcadas (`○ CONSULTADO`, `■ EN ORDEN`)
   y la orden creada lleva el sello `NUEVA`.
+- **Línea de tiempo** de cada consulta: una cascada que reparte el tiempo entre el modelo (decide, lee, redacta) y las
+  herramientas, que duran milisegundos. Sale de `toolCalls` en la respuesta de la API.
+- **Barras de stock** bajo cada producto: stock actual, mínimo y, punteado, lo pendiente en la última orden (las órdenes
+  no cambian el stock, por eso se dibuja aparte).
+- **Modo presentación** (botón en la franja superior): letra más grande y contraste máximo para proyector.
 - Dos temas (claro y oscuro), teclado completo, lectores de pantalla y `prefers-reduced-motion`.
+
+Para la charla hay dos diapositivas independientes en [`docs/diapositivas.html`](docs/diapositivas.html): el diagrama
+"todo en tu laptop" y la comparación de modelos. Es un solo archivo sin recursos externos; se abre con doble clic.
 
 ## API
 

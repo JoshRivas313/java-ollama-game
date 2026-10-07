@@ -19,6 +19,15 @@ Pensada para una charla en vivo con el Wi-Fi apagado. Todo lo de esta guía est�
 5. Abre **http://localhost:8080** (nunca el `index.html` como archivo).
 6. Ten abierto el video de respaldo en otra ventana.
 
+## Qué enseñar en pantalla
+
+- **Modo presentación** (botón "Presentación"): actívalo antes de empezar; recuerda la elección.
+- **Línea de tiempo** bajo cada pregunta: señala que casi todo el tiempo es del modelo y que la herramienta es una marca
+  de milisegundos. Es la respuesta a "¿por qué tarda?".
+- **Barras de stock**: tras reponer, el tramo punteado muestra lo pendiente en la orden; el stock real no cambia.
+- **Diapositivas** (`docs/diapositivas.html`, flechas para avanzar): el diagrama "todo en tu laptop" para abrir y la
+  comparación `e2b` frente a `e4b` para justificar el modelo.
+
 ## Las tres preguntas, de más simple a más vistosa
 
 | # | Pregunta | Qué enseña | Tiempo (caliente) |

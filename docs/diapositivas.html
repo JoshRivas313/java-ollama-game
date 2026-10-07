@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Local Agent · diapositivas</title>
+<!-- Dos diapositivas para la charla. Un solo archivo, sin recursos externos: se abre con doble clic y funciona sin internet.
+     Avanzar: flechas, espacio o los botones. Cifras: evaluación de 6 casos con gemma4:e2b y gemma4:e4b en CPU, dos corridas. -->
+<style>
+  :root {
+    --paper: #f3efe4; --paper-2: #e8e2d2; --ink: #17150f; --graphite: #5a5548;
+    --vermilion: #b4310d; --teal: #0e6560; --amber: #86550a; --rule: #6e6857;
+    --display: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+    --mono: "Cascadia Mono", "Cascadia Code", ui-monospace, "SF Mono", Consolas, "Liberation Mono", monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --paper: #15140f; --paper-2: #1e1c16; --ink: #ece7d8; --graphite: #a8a28f;
+            --vermilion: #ff8a5c; --teal: #5fc7bc; --amber: #e6b34f; --rule: #7d7766; }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; background: var(--paper); color: var(--ink); font-family: var(--display); }
+  .deck { height: 100%; display: flex; flex-direction: column; }
+  .slide { display: none; flex: 1; min-height: 0; padding: clamp(16px, 3vw, 48px) clamp(16px, 5vw, 80px) 0; flex-direction: column; }
+  .slide.on { display: flex; }
+  .no-js .slide { display: flex; min-height: 100vh; border-bottom: 2px solid var(--ink); }
+  .kicker { font: 700 clamp(.8rem, 1.1vw, 1rem) var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--graphite); margin: 0; }
+  h1 { margin: .25em 0 .1em; font-weight: 400; font-size: clamp(2rem, 4.4vw, 4rem); line-height: 1.1; }
+  .sub { margin: 0 0 clamp(8px, 2vh, 24px); color: var(--graphite); font-size: clamp(1rem, 1.6vw, 1.5rem); max-width: 60ch; }
+  .stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+  svg { width: 100%; max-height: 100%; height: auto; }
+  svg text { font-family: var(--mono); fill: var(--ink); }
+  .box { fill: var(--paper); stroke: var(--ink); stroke-width: 3; }
+  .box.model { stroke: var(--vermilion); }
+  .box.data { stroke: var(--teal); }
+  .zone { fill: var(--paper-2); stroke: var(--rule); stroke-width: 3; stroke-dasharray: 10 8; }
+  .wire { stroke: var(--ink); stroke-width: 3; fill: none; }
+  .cut { stroke: var(--vermilion); stroke-width: 6; }
+  .muted { fill: var(--graphite); }
+  .lbl { font-size: 22px; font-weight: 700; }
+  .small { font-size: 17px; }
+  .nav { display: flex; align-items: center; gap: 12px; padding: 10px clamp(16px, 5vw, 80px); border-top: 2px solid var(--ink); font: 700 .85rem var(--mono); }
+  .nav .sp { flex: 1; }
+  button { font: 700 .85rem var(--mono); text-transform: uppercase; letter-spacing: .08em; padding: 10px 16px; min-height: 44px;
+           background: none; color: var(--ink); border: 2px solid var(--ink); cursor: pointer; }
+  button:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+  .no-js .nav { display: none; }
+
+  /* comparador */
+  .cmp { width: 100%; max-width: 1100px; display: grid; gap: clamp(8px, 1.6vh, 18px); }
+  .row { display: grid; grid-template-columns: minmax(120px, 22%) 1fr; gap: 16px; align-items: center; }
+  .row .name { font: 700 clamp(.85rem, 1.3vw, 1.15rem) var(--mono); }
+  .bars { display: grid; gap: 4px; }
+  .bar { display: grid; grid-template-columns: 1fr 5.5ch; gap: 10px; align-items: center; font: 700 clamp(.8rem, 1.2vw, 1.05rem) var(--mono); }
+  .track { height: clamp(14px, 2.4vh, 24px); background: var(--paper-2); }
+  .fill { height: 100%; width: var(--w); }
+  .e2b .fill { background: var(--vermilion); }
+  .e4b .fill { background: var(--graphite); }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .legend { display: flex; flex-wrap: wrap; gap: 8px 28px; font: 700 clamp(.85rem, 1.2vw, 1.05rem) var(--mono); margin-top: 4px; }
+  .sw { display: inline-block; width: 14px; height: 14px; margin-right: 8px; vertical-align: -1px; }
+  .verdict { margin-top: clamp(4px, 1vh, 12px); font-size: clamp(1.05rem, 1.7vw, 1.55rem); max-width: 62ch; }
+  .tag { font: 700 .72em var(--mono); color: var(--amber); }
+</style>
+</head>
+<body class="no-js">
+<div class="deck">
+
+  <section class="slide" aria-labelledby="t1">
+    <p class="kicker">01 · Dónde corre todo</p>
+    <h1 id="t1">Todo en tu laptop. Nada sale.</h1>
+    <p class="sub">El modelo, la base de datos y la API viven en el mismo equipo: con el Wi-Fi apagado, sigue funcionando igual.</p>
+    <div class="stage">
+      <svg viewBox="0 0 1200 460" role="img" aria-label="Diagrama: dentro de la laptop, el navegador habla con Spring Boot, que usa Ollama con Gemma y una base SQLite. Hacia internet, la conexión está cortada.">
+        <rect class="zone" x="20" y="20" width="800" height="420" rx="6"/>
+        <text x="44" y="56" class="lbl muted">TU LAPTOP</text>
+
+        <rect class="box" x="48" y="170" width="190" height="120"/>
+        <text x="143" y="222" text-anchor="middle" class="lbl">Navegador</text>
+        <text x="143" y="254" text-anchor="middle" class="small muted">localhost:8080</text>
+
+        <rect class="box" x="330" y="170" width="200" height="120"/>
+        <text x="430" y="212" text-anchor="middle" class="lbl">Spring Boot</text>
+        <text x="430" y="242" text-anchor="middle" class="small muted">API + herramientas</text>
+        <text x="430" y="266" text-anchor="middle" class="small muted">Spring AI</text>
+
+        <rect class="box model" x="620" y="66" width="170" height="110"/>
+        <text x="705" y="112" text-anchor="middle" class="lbl">Ollama</text>
+        <text x="705" y="142" text-anchor="middle" class="small muted">Gemma 4 · CPU</text>
+
+        <rect class="box data" x="620" y="282" width="170" height="110"/>
+        <text x="705" y="328" text-anchor="middle" class="lbl">SQLite</text>
+        <text x="705" y="352" text-anchor="middle" class="small muted">inventario</text>
+        <text x="705" y="374" text-anchor="middle" class="small muted">y ventas</text>
+
+        <path class="wire" d="M238 230 H330"/>
+        <path class="wire" d="M530 200 C575 200 575 121 620 121"/>
+        <path class="wire" d="M530 260 C575 260 575 337 620 337"/>
+        <text x="284" y="214" text-anchor="middle" class="small">HTTP</text>
+        <text x="585" y="104" text-anchor="middle" class="small muted">decide</text>
+        <text x="470" y="330" text-anchor="middle" class="small muted">datos reales</text>
+
+        <!-- la salida a internet, cortada -->
+        <path class="wire" d="M820 230 H900" stroke-dasharray="6 8"/>
+        <path class="cut" d="M870 202 L890 258 M890 202 L870 258"/>
+        <path class="wire" d="M990 270 Q1060 230 1130 270 M1010 296 Q1060 266 1110 296 M1034 322 Q1060 304 1086 322" opacity=".45"/>
+        <circle cx="1060" cy="342" r="8" fill="currentColor" opacity=".45"/>
+        <text x="1060" y="390" text-anchor="middle" class="lbl">Internet</text>
+        <text x="1060" y="420" text-anchor="middle" class="small" style="fill: var(--vermilion)">sin salida</text>
+      </svg>
+    </div>
+  </section>
+
+  <section class="slide" aria-labelledby="t2">
+    <p class="kicker">02 · Qué modelo elegir</p>
+    <h1 id="t2">Misma precisión, otra velocidad.</h1>
+    <p class="sub">Evaluación de seis casos (incluye tres trampas). Segundos por caso, con el modelo ya caliente; menos es mejor.</p>
+    <div class="stage">
+      <div class="cmp" id="cmp"></div>
+    </div>
+  </section>
+
+  <div class="nav">
+    <button id="prev" type="button">← Anterior</button>
+    <span class="sp"></span>
+    <span id="pos" aria-live="polite">1 / 2</span>
+    <span class="sp"></span>
+    <button id="next" type="button">Siguiente →</button>
+  </div>
+</div>
+
+<script>
+  document.body.classList.remove("no-js");
+  // Segundos por caso: media de dos corridas de POST /api/agent/evaluate. "Stock crítico" va aparte porque es la primera
+  // consulta tras arrancar y paga la carga del modelo.
+  const DATA = [
+    { name: "Un producto por nombre",  e2b: 1.15, e4b: 5.4 },
+    { name: "Ventas de ayer",          e2b: 2.4,  e4b: 8.5 },
+    { name: "Pregunta fuera de tema",  e2b: 1.35, e4b: 7.05 },
+    { name: "Solo mirar, no escribir", e2b: 3.05, e4b: 13.45 },
+    { name: "Repón hasta 2 unidades",  e2b: 2.8,  e4b: 15.3, trap: true },
+    { name: "Primera consulta (en frío)", e2b: 29.6, e4b: 52.3, cold: true }
+  ];
+  const max = Math.max(...DATA.map((d) => Math.max(d.e2b, d.e4b)));
+  const f = (n) => n.toFixed(n < 10 ? 1 : 0) + " s";
+  const bar = (cls, v) => `<div class="bar ${cls}"><div class="track"><div class="fill" style="--w:${(v / max * 100).toFixed(1)}%"></div></div><span class="num">${f(v)}</span></div>`;
+  document.getElementById("cmp").innerHTML =
+    DATA.map((d) => `<div class="row"><div class="name">${d.name}${d.trap ? ' <span class="tag">△ falla en ambos</span>' : ""}</div><div class="bars">${bar("e2b", d.e2b)}${bar("e4b", d.e4b)}</div></div>`).join("") +
+    `<div class="legend"><span><i class="sw" style="background:var(--vermilion)"></i>gemma4:e2b · 5 de 6 correctas</span><span><i class="sw" style="background:var(--graphite)"></i>gemma4:e4b · 5 de 6 correctas</span></div>` +
+    `<p class="verdict">Los dos aciertan 5 de 6 y fallan en la misma trampa. <strong>e2b</strong> responde de 3,5 a 5,5 veces más rápido con el modelo caliente: por eso es el de la demo.</p>`;
+
+  const slides = [...document.querySelectorAll(".slide")];
+  let i = Math.min(Math.max((parseInt(location.hash.slice(1), 10) || 1) - 1, 0), slides.length - 1);
+  function show(n) {
+    i = Math.min(Math.max(n, 0), slides.length - 1);
+    slides.forEach((s, k) => s.classList.toggle("on", k === i));
+    document.getElementById("pos").textContent = (i + 1) + " / " + slides.length;
+    document.getElementById("prev").disabled = i === 0;
+    document.getElementById("next").disabled = i === slides.length - 1;
+    try { history.replaceState(null, "", "#" + (i + 1)); } catch (_) {}
+  }
+  document.getElementById("prev").onclick = () => show(i - 1);
+  document.getElementById("next").onclick = () => show(i + 1);
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowRight" || e.key === "PageDown" || e.key === " ") { e.preventDefault(); show(i + 1); }
+    if (e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); show(i - 1); }
+  });
+  show(i);
+</script>
+</body>
+</html>
