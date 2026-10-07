@@ -60,8 +60,11 @@ Abre **http://localhost:8080** (no abras `index.html` como archivo: la página n
 Si las consultas se cuelgan o Ollama registra `CUDA error`, arranca Ollama solo en CPU:
 
 ```bash
-CUDA_VISIBLE_DEVICES=-1 ollama serve
+CUDA_VISIBLE_DEVICES=-1 OLLAMA_LLM_LIBRARY=cpu OLLAMA_NUM_GPU=0 ollama serve
 ```
+
+Con Ollama 0.40 `CUDA_VISIBLE_DEVICES=-1` por sí sola **ya no fuerza la CPU**: `ollama ps` mostraba 75 % CPU / 25 % GPU. Con
+las tres variables juntas sale `100% CPU`. Comprueba siempre con `ollama ps`.
 
 En Windows, cierra antes la aplicación de la bandeja de Ollama: si la dejas abierta, reinicia el servidor con la GPU.
 Ollama también se **actualiza solo**; antes de una presentación comprueba con `ollama ps` que el modelo corre en CPU.
@@ -99,6 +102,7 @@ consulta como un registro de vuelo: pregunta → decisión del modelo → datos 
   herramientas, que duran milisegundos. Sale de `toolCalls` en la respuesta de la API.
 - **Barras de stock** bajo cada producto: stock actual, mínimo y, punteado, lo pendiente en la última orden (las órdenes
   no cambian el stock, por eso se dibuja aparte).
+- **Cómo funciona** (botón en la franja superior): notas bajo cada paso con las clases reales de Java/Spring que lo ejecutan.
 - **Modo presentación** (botón en la franja superior): letra más grande y contraste máximo para proyector.
 - Dos temas (claro y oscuro), teclado completo, lectores de pantalla y `prefers-reduced-motion`.
 
@@ -196,12 +200,18 @@ El modelo se simula en las pruebas, así que no necesitan Ollama. Para medir el 
 
 Medido en un portátil con CPU (la GPU de este equipo falla con CUDA), con la base de ejemplo:
 
+Mediciones con el modelo repartido 75 % CPU / 25 % GPU (lo que hacía Ollama 0.40 con solo `CUDA_VISIBLE_DEVICES=-1`):
+
 | Situación | `gemma4:e2b` | `gemma4:e4b` |
 |---|---|---|
 | Primera consulta tras arrancar (carga en frío del modelo) | 30–70 s | 40–65 s |
 | Consulta con una herramienta (modelo caliente) | 3,5–4,5 s | 4–8 s |
 | Stock crítico + orden de reposición (modelo caliente) | 5–10 s | 13–16 s |
 | Endpoints sin modelo | milisegundos | milisegundos |
+
+En **CPU pura** (`100% CPU`) las tres preguntas de la demo tardan unos 5 s, 6 s y 17 s con `gemma4:e2b`: el reparto con la GPU
+casi duplica la velocidad de la consulta que escribe, pero el equipo la tuvo caída por CUDA, así que para una demostración
+es preferible el modo seguro.
 
 Cifras de cinco rondas de tres preguntas con `gemma4:e2b` (15 de 15 correctas, cantidades 17/18/16 exactas) y de la
 evaluación de seis casos con ambos modelos. Los tiempos son los mismos con y sin internet. En la evaluación de 6 casos (incluye trampas) ambos aciertan 5/6.
