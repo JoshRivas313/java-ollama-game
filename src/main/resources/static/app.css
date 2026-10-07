@@ -240,6 +240,12 @@
           font: 700 var(--fs-data) var(--font-mono); text-decoration: underline; text-underline-offset: 4px;
           text-decoration-color: var(--decision); }
 
+  /* Texto largo sin espacios (URLs, identificadores, respuestas del modelo): se parte en lugar de ensanchar la página. */
+  .layout > * { min-width: 0; }
+  .msg, .q, .hint, .callout, .effect, .data-h, .meta, .cmp, td, .order li, .note, .wait-txt { overflow-wrap: anywhere; }
+  .ledger table, table.mini { max-width: 100%; }
+  table.mini { display: block; overflow-x: auto; }   /* una tabla ancha se desplaza dentro de su caja, no la página */
+
   @media (prefers-reduced-motion: reduce) {
     .clock::after, .order.fresh, .trace > li { animation: none; }
     * { transition-duration: 0ms !important; }

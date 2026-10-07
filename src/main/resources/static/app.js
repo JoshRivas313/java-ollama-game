@@ -62,14 +62,23 @@
     b.className = "stat " + cls;
     b.lastElementChild.textContent = text;
   }
+  let retryTimer = null;
   async function refreshStatus() {
+    clearTimeout(retryTimer);
     try {
       const s = await api("/api/agent/status");
       if (s.status === "READY") setStat("b-model", "ok", s.model + " · local");
       else setStat("b-model", "bad", "modelo no disponible");
       $("b-model").title = s.detail || "";
-    } catch (e) { setStat("b-model", "bad", "backend no responde"); }
+    } catch (e) {
+      setStat("b-model", "bad", "backend no responde");
+      // Reintenta pronto: si el backend se reinició no hay que esperar al siguiente sondeo de 20 s.
+      retryTimer = setTimeout(refreshStatus, 3000);
+    }
   }
+  // Un archivo abierto desde el disco (file:, data:) no puede hablar con el backend: se avisa de la causa real en
+  // lugar de culpar a un backend que quizá funciona.
+  const servedByBackend = location.protocol === "http:" || location.protocol === "https:";
   function refreshNet() {
     if (navigator.onLine) setStat("b-net", "warn", "con red");
     else setStat("b-net", "ok", "sin internet");
@@ -293,6 +302,21 @@
   // En pantallas estrechas los ejemplos empiezan plegados para que el resultado quede cerca.
   if (matchMedia("(max-width: 700px)").matches) $("examples").open = false;
 
-  refreshNet(); refreshStatus(); loadProducts(); loadOrders();
-  setInterval(refreshStatus, 20000);
+  refreshNet();
+  if (servedByBackend) {
+    refreshStatus(); loadProducts(); loadOrders();
+    setInterval(refreshStatus, 20000);
+    // Al volver a la pestaña (los temporizadores se frenan en segundo plano) se actualiza todo de inmediato.
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) { refreshStatus(); loadProducts(); loadOrders(); }
+    });
+  } else {
+    setStat("b-model", "bad", "abierta como archivo");
+    $("b-model").title = "Esta página no la sirve el backend. Ábrela en http://localhost:8080";
+    const warn = el("p", "callout", "Esta página se abrió como archivo y no puede hablar con el backend. Ábrela en http://localhost:8080.");
+    warn.setAttribute("role", "alert");
+    $("main").prepend(warn);
+    $("products").textContent = "Sin conexión con el backend.";
+    $("orders").textContent = "Sin conexión con el backend.";
+  }
 })();

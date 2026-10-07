@@ -143,6 +143,16 @@ class FullApplicationTest {
         assertEquals("nosniff", swagger.getFirst("X-Content-Type-Options"));
     }
 
+    // Hallazgos de accesibilidad y presentación del QA: sin h1, sin favicon (un 404 en cada carga) y sin descripción.
+    @Test
+    void laPaginaTieneUnH1UnFaviconYUnaDescripcion() {
+        String html = http.getForEntity("/", String.class).getBody();
+        assertEquals(1, java.util.regex.Pattern.compile("<h1[ >]").matcher(html).results().count(), "exactamente un h1");
+        assertTrue(html.contains("rel=\"icon\""), "favicon incrustado: no genera una petición /favicon.ico que falle");
+        assertTrue(html.contains("name=\"description\""));
+        assertTrue(html.contains("lang=\"es\""));
+    }
+
     @Test
     void laPaginaNoUsaScriptsNiEstilosIncrustadosPorqueLaPoliticaLosBloquearia() {
         String html = http.getForEntity("/", String.class).getBody();
