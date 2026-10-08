@@ -19,7 +19,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class ConfigurationPropertiesTest {
 
     @Configuration
-    @EnableConfigurationProperties({RestockProperties.class, StoreProperties.class, AgentModelProperties.class,
+    @EnableConfigurationProperties({RestockProperties.class, StoreProperties.class, PricingProperties.class, AgentModelProperties.class,
             AgentConcurrencyProperties.class})
     static class PropertiesOnly {
     }
@@ -39,6 +39,34 @@ class ConfigurationPropertiesTest {
             assertThat(ctx.getBean(AgentConcurrencyProperties.class).maxConcurrent()).isEqualTo(1);
             assertThat(ctx.getBean(AgentConcurrencyProperties.class).queueWait()).isEqualTo(Duration.ofSeconds(2));
         });
+    }
+
+    @Test
+    void lasTarifasDeCostoVienenApagadasPorDefecto() {
+        runner.run(ctx -> {
+            PricingProperties p = ctx.getBean(PricingProperties.class);
+            assertThat(p.localPowerWatts()).isZero();
+            assertThat(p.electricityPerKwh()).isZero();
+            assertThat(p.cloudInputPerMillion()).isZero();
+            assertThat(p.cloudOutputPerMillion()).isZero();
+            assertThat(p.currency()).isEqualTo("USD");
+        });
+    }
+
+    @Test
+    void lasTarifasConfiguradasSeEnlazanYLasNegativasOLasMonedasInvalidasFallanAlArrancar() {
+        runner.withPropertyValues("agent.pricing.currency=PEN", "agent.pricing.local-power-watts=45",
+                "agent.pricing.electricity-per-kwh=0.9", "agent.pricing.cloud-input-per-million=1.5",
+                "agent.pricing.cloud-output-per-million=6").run(ctx -> {
+            PricingProperties p = ctx.getBean(PricingProperties.class);
+            assertThat(p.currency()).isEqualTo("PEN");
+            assertThat(p.localPowerWatts()).isEqualTo(45.0);
+            assertThat(p.cloudOutputPerMillion()).isEqualTo(6.0);
+        });
+        runner.withPropertyValues("agent.pricing.cloud-input-per-million=-1").run(ctx ->
+                assertThat(ctx).hasFailed().getFailure().rootCause().hasMessageContaining("no puede ser negativa"));
+        runner.withPropertyValues("agent.pricing.currency=dolares").run(ctx ->
+                assertThat(ctx).hasFailed().getFailure().rootCause().hasMessageContaining("código ISO"));
     }
 
     @Test

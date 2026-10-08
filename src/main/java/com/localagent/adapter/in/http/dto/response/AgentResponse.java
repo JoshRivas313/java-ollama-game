@@ -18,8 +18,13 @@ public record AgentResponse<T>(
         @Schema(description = "Cuándo terminó cada tool, en ms desde el inicio de la consulta; el resto del tiempo es del modelo")
         List<ToolCall> toolCalls,
         @Schema(description = "Tokens que consumió la consulta, medidos por el modelo; null si no los informó")
-        Tokens tokens
+        Tokens tokens,
+        @Schema(description = "Costo ESTIMADO con las tarifas configuradas (agent.pricing); null si no hay tarifas. Nunca es un cobro real")
+        Cost cost
 ) {
+
+    public record Cost(String currency, Double local, Double cloud, boolean estimated) {
+    }
 
     public record Tokens(int prompt, int completion, int total) {
     }

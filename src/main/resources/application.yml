@@ -64,6 +64,14 @@ agent:
   store:
     # Moneda de los precios y de los totales de venta; se informa en la API y al modelo.
     currency: ${AGENT_STORE_CURRENCY:PEN}
+  pricing:
+    # Estimación de costo por consulta. Todo en cero (por defecto) = no se muestra ningún costo. Las tarifas las pones tú:
+    # no hay precios de ningún servicio en el código porque cambian.
+    currency: ${AGENT_PRICING_CURRENCY:USD}
+    local-power-watts: ${AGENT_LOCAL_POWER_WATTS:0}                # potencia del equipo mientras responde el modelo
+    electricity-per-kwh: ${AGENT_ELECTRICITY_PER_KWH:0}            # tarifa eléctrica por kWh
+    cloud-input-per-million: ${AGENT_CLOUD_INPUT_PER_MILLION:0}    # precio por millón de tokens de entrada del servicio con el que comparas
+    cloud-output-per-million: ${AGENT_CLOUD_OUTPUT_PER_MILLION:0}  # ídem, de salida
   restock:
     # Defensa del servidor frente a cualquier origen (API, agente o un modelo que se equivoque).
     max-quantity-per-item: ${AGENT_RESTOCK_MAX_QUANTITY_PER_ITEM:1000}

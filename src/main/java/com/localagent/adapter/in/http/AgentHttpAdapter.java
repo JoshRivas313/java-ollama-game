@@ -6,6 +6,7 @@ import com.localagent.adapter.in.http.dto.request.AgentQueryRequest;
 import com.localagent.adapter.in.http.dto.request.EvaluateRequest;
 import com.localagent.adapter.in.http.dto.response.AgentResponse;
 import com.localagent.adapter.in.http.dto.response.AgentStatusResponse;
+import com.localagent.application.config.CostEstimator;
 import com.localagent.application.dto.AgentOptions;
 import com.localagent.application.dto.AgentResult;
 import com.localagent.application.dto.EvaluationCase;
@@ -36,10 +37,12 @@ public class AgentHttpAdapter {
 
     private final AskAgentUseCase askAgent;
     private final EvaluateAgentUseCase evaluateAgent;
+    private final CostEstimator costs;
 
-    public AgentHttpAdapter(AskAgentUseCase askAgent, EvaluateAgentUseCase evaluateAgent) {
+    public AgentHttpAdapter(AskAgentUseCase askAgent, EvaluateAgentUseCase evaluateAgent, CostEstimator costs) {
         this.askAgent = askAgent;
         this.evaluateAgent = evaluateAgent;
+        this.costs = costs;
     }
 
     @Operation(summary = "Preguntar al agente",
@@ -95,11 +98,13 @@ public class AgentHttpAdapter {
                 new AgentOptions(request.model(), Boolean.TRUE.equals(request.thinking())));
     }
 
-    private static AgentResponse<Map<String, Object>> toResponse(AgentResult r) {
+    private AgentResponse<Map<String, Object>> toResponse(AgentResult r) {
         return new AgentResponse<>(r.success(), r.message(), r.intent() == null ? null : r.intent().name(),
                 r.model(), r.thinking(), r.toolsUsed(), r.executionTimeMs(), r.data(), r.toolErrors(),
                 r.toolCalls().stream().map(c -> new AgentResponse.ToolCall(c.tool(), c.atMs(), c.failed())).toList(),
                 r.tokens() == null ? null : new AgentResponse.Tokens(r.tokens().promptTokens(), r.tokens().completionTokens(),
-                        r.tokens().totalTokens()));
+                        r.tokens().totalTokens()),
+                costs.estimate(r.tokens(), r.executionTimeMs())
+                        .map(c -> new AgentResponse.Cost(c.currency(), c.local(), c.cloud(), true)).orElse(null));
     }
 }

@@ -19,6 +19,7 @@ import com.localagent.application.usecase.GetLowStockProductsUseCaseImpl;
 import com.localagent.application.usecase.GetProductUseCaseImpl;
 import com.localagent.application.usecase.GetRestockOrdersUseCaseImpl;
 import com.localagent.application.usecase.GetSalesSummaryUseCaseImpl;
+import com.localagent.application.config.CostEstimator;
 import com.localagent.application.config.ModelGate;
 import com.localagent.application.config.ModelPolicy;
 import org.springframework.beans.factory.annotation.Value;
@@ -33,7 +34,7 @@ import java.util.Set;
 
 /** Registra los casos de uso como beans; así la capa application queda libre de Spring. */
 @Configuration
-@EnableConfigurationProperties({RestockProperties.class, StoreProperties.class, AgentModelProperties.class,
+@EnableConfigurationProperties({RestockProperties.class, StoreProperties.class, PricingProperties.class, AgentModelProperties.class,
         AgentConcurrencyProperties.class})
 public class UseCaseConfig {
 
@@ -49,6 +50,12 @@ public class UseCaseConfig {
         Set<String> allowed = new HashSet<>(models.allowed());
         allowed.add(defaultModel);
         return new ModelPolicy(allowed);
+    }
+
+    @Bean
+    CostEstimator costEstimator(PricingProperties p) {
+        return new CostEstimator(p.localPowerWatts(), p.electricityPerKwh(), p.cloudInputPerMillion(),
+                p.cloudOutputPerMillion(), p.currency());
     }
 
     @Bean

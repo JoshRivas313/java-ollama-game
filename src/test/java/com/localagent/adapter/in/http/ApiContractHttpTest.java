@@ -49,6 +49,7 @@ class ApiContractHttpTest {
 
     @Autowired MockMvc mvc;
     @MockitoBean AskAgentUseCase askAgent;
+    @MockitoBean com.localagent.application.config.CostEstimator costEstimator;
     @MockitoBean EvaluateAgentUseCase evaluateAgent;
     @MockitoBean GetProductUseCase getProduct;
     @MockitoBean GetLowStockProductsUseCase getLowStock;
@@ -323,5 +324,29 @@ class ApiContractHttpTest {
 
         postJson("/api/agent/query", "{\"message\":\"hola\"}").andExpect(status().isOk())
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.tokens").value(org.hamcrest.Matchers.nullValue()));
+    }
+
+    @Test
+    void conTarifasConfiguradasLaRespuestaTraeElCostoMarcadoComoEstimado() throws Exception {
+        when(askAgent.ask(any(), any())).thenReturn(new com.localagent.application.dto.AgentResult("ok",
+                com.localagent.application.dto.AgentIntent.QUERY, "m", null, java.util.List.of(), 4000, java.util.Map.of(),
+                java.util.List.of(), java.util.List.of(), new com.localagent.application.dto.TokenUsage(1000, 50)));
+        when(costEstimator.estimate(any(), org.mockito.ArgumentMatchers.anyLong())).thenReturn(java.util.Optional.of(
+                new com.localagent.application.dto.CostEstimate("USD", 0.00002, 0.0075)));
+
+        postJson("/api/agent/query", "{\"message\":\"hola\"}").andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.cost.currency").value("USD"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.cost.local").value(0.00002))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.cost.cloud").value(0.0075))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.cost.estimated").value(true));
+    }
+
+    @Test
+    void sinTarifasLaRespuestaNoTraeCosto() throws Exception {
+        when(askAgent.ask(any(), any())).thenReturn(new com.localagent.application.dto.AgentResult("ok",
+                com.localagent.application.dto.AgentIntent.QUERY, "m", null, java.util.List.of(), 10, java.util.Map.of(), java.util.List.of()));
+
+        postJson("/api/agent/query", "{\"message\":\"hola\"}").andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.cost").value(org.hamcrest.Matchers.nullValue()));
     }
 }
