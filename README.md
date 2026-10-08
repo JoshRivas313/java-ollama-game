@@ -84,11 +84,19 @@ Todo se configura con variables de entorno; ninguna es obligatoria. Hay una plan
 | `AGENT_RESTOCK_MAX_QUANTITY_PER_ITEM` | `1000` | máximo de unidades por producto en una orden |
 | `AGENT_RESTOCK_MAX_ITEMS_PER_ORDER` | `50` | máximo de productos por orden |
 | `LOCALAGENT_DB` | `localagent.db` | archivo SQLite |
+| `AGENT_LOCAL_POWER_WATTS` | `0` | potencia del equipo mientras responde el modelo, para estimar la electricidad |
+| `AGENT_ELECTRICITY_PER_KWH` | `0` | tarifa eléctrica por kWh |
+| `AGENT_CLOUD_INPUT_PER_MILLION` | `0` | precio por millón de tokens de entrada del servicio con el que quieres comparar |
+| `AGENT_CLOUD_OUTPUT_PER_MILLION` | `0` | ídem, de salida |
+| `AGENT_PRICING_CURRENCY` | `USD` | moneda de esas tarifas |
 | `SERVER_ADDRESS` | `127.0.0.1` | interfaz de red; ver [seguridad](#limitaciones-conocidas) |
 | `SERVER_PORT` | `8080` | puerto |
 | `SWAGGER_ENABLED` | `true` | documentación interactiva en `/swagger-ui/index.html` |
 
 Los valores inválidos (por ejemplo un máximo negativo) hacen que la aplicación falle al arrancar con un mensaje claro.
+
+**Costo estimado:** viene apagado (las cinco tarifas valen cero). No hay precios de ningún servicio en el código porque
+cambian; los pones tú. Con tarifas, la respuesta incluye `cost` y la página lo muestra siempre como estimación.
 
 ## Interfaz web
 
@@ -100,6 +108,8 @@ consulta como un registro de vuelo: pregunta → decisión del modelo → datos 
   y la orden creada lleva el sello `NUEVA`.
 - **Línea de tiempo** de cada consulta: una cascada que reparte el tiempo entre el modelo (decide, lee, redacta) y las
   herramientas, que duran milisegundos. Sale de `toolCalls` en la respuesta de la API.
+- **Consumo** de cada consulta: tokens de entrada y de salida medidos por el modelo (con las vueltas de herramientas
+  incluidas), el acumulado desde que abriste la página y, si configuraste tarifas, el costo estimado.
 - **Barras de stock** bajo cada producto: stock actual, mínimo y, punteado, lo pendiente en la última orden (las órdenes
   no cambian el stock, por eso se dibuja aparte).
 - Dos temas (claro y oscuro), teclado completo, lectores de pantalla y `prefers-reduced-motion`.

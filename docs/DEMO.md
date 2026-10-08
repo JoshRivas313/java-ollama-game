@@ -23,6 +23,9 @@ Pensada para una charla en vivo con el Wi-Fi apagado. Todo lo de esta guía est�
 
 - **Línea de tiempo** bajo cada pregunta: señala que casi todo el tiempo es del modelo y que la herramienta es una marca
   de milisegundos. Es la respuesta a "¿por qué tarda?".
+- **Consumo** (paso 06): los tokens reales de la consulta. La entrada pesa mucho más que la salida porque las instrucciones
+  y los datos de las herramientas se reenvían en cada vuelta: con dos herramientas fueron 3.411 de entrada y 158 de salida.
+  Si configuraste tarifas (ver README), muestra además el costo estimado frente al de la nube; sin ellas no aparece.
 - **Barras de stock**: tras reponer, el tramo punteado muestra lo pendiente en la orden; el stock real no cambia.
 - **Diapositivas** (`docs/diapositivas.html`, flechas para avanzar): el diagrama "todo en tu laptop" para abrir y la
   comparación `e2b` frente a `e4b` para justificar el modelo.
@@ -65,6 +68,7 @@ solo 2 de cada 10 veces, y «¿Debería reponer el Webcam HD? Solo dame tu opini
 | La consulta no termina | Ollama usa la GPU y se colgó | Cierra Ollama, arráncalo con `CUDA_VISIBLE_DEVICES=-1` |
 | "El modelo está ocupado" | Hay otra consulta en curso | Espera a que termine; solo atiende una a la vez |
 | La pregunta 2 dice que no hay ventas | Base sembrada otro día | Borra `localagent.db` y reinicia el backend |
+| Error 500 al preguntar y el registro de Ollama dice `llama-server terminated` / `0xc0000409` | Ollama se reinició solo con la GPU | Cierra la bandeja de Ollama, reinícialo con las tres variables de CPU y comprueba `100% CPU` |
 | La página dice "abierta como archivo" | Abriste `index.html` desde el disco | Abre http://localhost:8080 |
 
 ## Decir mientras espera
