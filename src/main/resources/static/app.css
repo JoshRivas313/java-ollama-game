@@ -198,6 +198,17 @@
     .tl { grid-template-columns: 1fr auto; row-gap: var(--s-1); }
     .tl-track { grid-column: 1 / -1; grid-row: 2; }
   }
+  /* Consumo de tokens: entrada y salida de la consulta */
+  .tk-list { list-style: none; margin: 0; padding: 0; }
+  .tk { display: grid; grid-template-columns: 5.5rem 1fr 6ch; gap: var(--s-3); align-items: center; padding: var(--s-1) 0;
+        font: var(--fs-data) var(--font-mono); }
+  .tk-track { position: relative; height: 14px; background: var(--surface-sunk); }
+  .tk-fill { position: absolute; inset: 0 auto 0 0; width: max(calc(var(--w, 0) * 100%), 3px); }
+  .tk-fill.in { background: var(--text-muted); }
+  .tk-fill.out { background: var(--decision); }
+  .tk-n { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .tk-total { margin: var(--s-2) 0 0; font: 700 var(--fs-data) var(--font-mono); }
+  .tk-session { margin: var(--s-3) 0 0; font: var(--fs-data) var(--font-mono); color: var(--text-muted); }
   /* Registro: pasos conectados por la línea de traza (cada nodo es un paso de la corrida) */
   .trace { list-style: none; margin: var(--s-4) 0 0; padding: 0; }
   .trace > li { position: relative; padding: 0 0 var(--s-6) var(--s-6);

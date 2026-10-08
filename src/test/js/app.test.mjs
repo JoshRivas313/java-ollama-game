@@ -407,3 +407,46 @@ test("la barra no se anuncia a lectores de pantalla y explica sus cifras al pasa
   assert.ok(bars.every((b) => b.getAttribute("aria-hidden") === "true"));
   assert.match(bars[0].title, /stock 3 · mínimo 5/);
 });
+
+// ---------- consumo de tokens ----------
+const withTokens = (tokens) => ({ ...reply({}, []), tokens });
+const tokenRows = (app) => all(app.byId.get("result")).filter((n) => n.className === "tk");
+
+test("el paso Consumo muestra la entrada y la salida medidas, con barras proporcionales y el total", async () => {
+  const app = load({ fetchImpl: backend(() => withTokens({ prompt: 3000, completion: 600, total: 3600 })) });
+  await tick(); await tick();
+
+  await ask(app);
+
+  const [entrada, salida] = tokenRows(app);
+  assert.match(entrada.textContent, /Entrada.*3.?000/);
+  assert.match(salida.textContent, /Salida.*600/);
+  const fill = (row) => Number(all(row).find((n) => n.className === "tk-track").style.props["--w"]);
+  assert.equal(fill(entrada), 3000 / 3600);
+  assert.equal(fill(salida), 600 / 3600);
+  assert.match(app.byId.get("result").textContent, /3.?600 tokens en total/);
+});
+
+test("sin tokens del modelo no se inventa ninguna cifra", async () => {
+  const app = load({ fetchImpl: backend(() => withTokens(null)) });
+  await tick(); await tick();
+
+  await ask(app);
+
+  assert.equal(tokenRows(app).length, 0);
+  assert.match(app.byId.get("result").textContent, /no informó los tokens/);
+  assert.doesNotMatch(app.byId.get("result").textContent, /\b0 tokens/);
+});
+
+test("el acumulado de la sesión suma las consultas con tokens y no cuenta las que no los traen", async () => {
+  const answers = [withTokens({ prompt: 1000, completion: 10, total: 1010 }), withTokens(null), withTokens({ prompt: 2000, completion: 90, total: 2090 })];
+  const app = load({ fetchImpl: backend(() => answers.shift()) });
+  await tick(); await tick();
+
+  await ask(app);
+  assert.match(app.byId.get("result").textContent, /1 consulta · 1.?010 tokens/);
+  await ask(app);
+  assert.match(app.byId.get("result").textContent, /1 consulta · 1.?010 tokens/, "una consulta sin tokens no suma");
+  await ask(app);
+  assert.match(app.byId.get("result").textContent, /2 consultas · 3.?100 tokens/);
+});

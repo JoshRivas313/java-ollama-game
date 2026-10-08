@@ -27,6 +27,8 @@
   let touched = new Map();
   // Inventario cargado y lo que pide la última orden de cada producto (las órdenes no cambian el stock, así que se
   // dibuja aparte, como lo pendiente, y no sumado a él). Se vuelve a dibujar cuando llega cualquiera de los dos.
+  // Tokens acumulados desde que se abrió la página (no se guardan: es el consumo de esta sesión de trabajo).
+  const session = { queries: 0, prompt: 0, completion: 0 };
   let inventory = null;
   let pending = new Map();
   let controller = null;
@@ -275,7 +277,34 @@
     return fig;
   }
 
+  const fmtInt = (n) => new Intl.NumberFormat("es-PE").format(n);
+  // Paso "Consumo": tokens medidos por el modelo (no estimados) de esta consulta y el acumulado de la sesión.
+  function tokenStep(i, r) {
+    const kids = [];
+    const t = r.tokens;
+    if (!t) {
+      kids.push(el("p", "callout", "El modelo no informó los tokens de esta consulta."));
+    } else {
+      const total = Math.max(t.total, 1);
+      const row = (label, n, cls) => {
+        const track = el("span", "tk-track", null, el("span", "tk-fill " + cls));
+        track.style.setProperty("--w", String(n / total));
+        return el("li", "tk", null, el("span", "tk-l", label), track, el("span", "tk-n", fmtInt(n)));
+      };
+      kids.push(el("ul", "tk-list", null, row("Entrada", t.prompt, "in"), row("Salida", t.completion, "out")),
+        el("p", "tk-total", fmtInt(t.total) + " tokens en total"),
+        el("p", "hint", "La entrada son las instrucciones, la pregunta y los datos que devolvieron las herramientas; se reenvían " +
+          "en cada vuelta, por eso pesa mucho más que la salida."));
+    }
+    kids.push(el("p", "tk-session", session.queries
+      ? "Desde que abriste la página: " + fmtInt(session.queries) + (session.queries === 1 ? " consulta · " : " consultas · ") +
+        fmtInt(session.prompt + session.completion) + " tokens"
+      : "Desde que abriste la página: sin consultas con tokens todavía."));
+    return step(i, "06", "Consumo", "", ...kids);
+  }
+
   function renderAnswer(question, r) {
+    if (r.tokens) { session.queries += 1; session.prompt += r.tokens.prompt; session.completion += r.tokens.completion; }
     const used = new Set(r.toolsUsed);
     const data = r.data || {};
     const created = data.createRestockOrder;
@@ -330,7 +359,8 @@
         step(0, "02", "Decisión", r.toolsUsed.length ? "decision" : "alert", ...decisionKids),
         step(1, "03", "Datos", Object.keys(data).length ? "verified" : "alert", ...dataKids),
         step(2, "04", "Efecto", created ? "decision" : "", effect),
-        step(3, "05", "Respuesta", "", el("p", "msg", r.message || "(sin texto)"), el("p", "meta", meta))));
+        step(3, "05", "Respuesta", "", el("p", "msg", r.message || "(sin texto)"), el("p", "meta", meta)),
+        tokenStep(4, r)));
   }
   function describeError(e) {
     const raw = e.message || "";
