@@ -21,11 +21,8 @@ Pensada para una charla en vivo con el Wi-Fi apagado. Todo lo de esta guía est�
 
 ## Qué enseñar en pantalla
 
-- **Modo presentación** (botón "Presentación"): actívalo antes de empezar; recuerda la elección.
 - **Línea de tiempo** bajo cada pregunta: señala que casi todo el tiempo es del modelo y que la herramienta es una marca
   de milisegundos. Es la respuesta a "¿por qué tarda?".
-- **Cómo funciona** (botón en la franja): bajo cada paso aparece qué clase de Java/Spring lo ejecuta (`@Tool` → caso de uso
-  → puerto → repositorio JPA → SQLite). Actívalo para el público técnico; apagado la pantalla queda limpia.
 - **Barras de stock**: tras reponer, el tramo punteado muestra lo pendiente en la orden; el stock real no cambia.
 - **Diapositivas** (`docs/diapositivas.html`, flechas para avanzar): el diagrama "todo en tu laptop" para abrir y la
   comparación `e2b` frente a `e4b` para justificar el modelo.

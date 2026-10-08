@@ -102,8 +102,6 @@ consulta como un registro de vuelo: pregunta → decisión del modelo → datos 
   herramientas, que duran milisegundos. Sale de `toolCalls` en la respuesta de la API.
 - **Barras de stock** bajo cada producto: stock actual, mínimo y, punteado, lo pendiente en la última orden (las órdenes
   no cambian el stock, por eso se dibuja aparte).
-- **Cómo funciona** (botón en la franja superior): notas bajo cada paso con las clases reales de Java/Spring que lo ejecutan.
-- **Modo presentación** (botón en la franja superior): letra más grande y contraste máximo para proyector.
 - Dos temas (claro y oscuro), teclado completo, lectores de pantalla y `prefers-reduced-motion`.
 
 Para la charla hay dos diapositivas independientes en [`docs/diapositivas.html`](docs/diapositivas.html): el diagrama
