@@ -3,6 +3,7 @@ package com.localagent.adapter.out.ai;
 import com.localagent.application.dto.AgentIntent;
 import com.localagent.application.dto.AgentOptions;
 import com.localagent.application.dto.ModelReply;
+import com.localagent.application.dto.TokenUsage;
 import com.localagent.application.dto.ModelStatus;
 import com.localagent.application.exception.AgentExecutionException;
 import com.localagent.application.exception.ModelUnavailableException;
@@ -106,7 +107,21 @@ public class SpringAiChatClientAdapter implements AiModelPort {
             Object t = response.getResult().getMetadata().get("thinking");
             thinking = t == null || t.toString().isBlank() ? null : t.toString();
         }
-        return new ModelReply(text == null ? "" : text.strip(), thinking, model);
+        return new ModelReply(text == null ? "" : text.strip(), thinking, model, usageOf(response));
+    }
+
+    /**
+     * Spring AI acumula el uso de todas las vueltas de herramientas en la respuesta final. Sin cifras (el modelo no las
+     * informó) o con ceros, se devuelve null: mostrar "0 tokens" sería un dato falso.
+     */
+    private static TokenUsage usageOf(ChatResponse response) {
+        if (response == null || response.getMetadata() == null || response.getMetadata().getUsage() == null) {
+            return null;
+        }
+        Integer in = response.getMetadata().getUsage().getPromptTokens();
+        Integer out = response.getMetadata().getUsage().getCompletionTokens();
+        int prompt = in == null ? 0 : in, completion = out == null ? 0 : out;
+        return prompt + completion == 0 ? null : new TokenUsage(prompt, completion);
     }
 
     /**

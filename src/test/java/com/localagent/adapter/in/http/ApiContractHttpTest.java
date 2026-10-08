@@ -304,11 +304,24 @@ class ApiContractHttpTest {
         when(askAgent.ask(any(), any())).thenReturn(new com.localagent.application.dto.AgentResult("ok",
                 com.localagent.application.dto.AgentIntent.ACTION, "m", null, java.util.List.of("getLowStockProducts"), 900,
                 java.util.Map.of(), java.util.List.of(),
-                java.util.List.of(new com.localagent.application.dto.AgentTrace.ToolCall("getLowStockProducts", 420, false))));
+                java.util.List.of(new com.localagent.application.dto.AgentTrace.ToolCall("getLowStockProducts", 420, false)),
+                new com.localagent.application.dto.TokenUsage(812, 47)));
 
         postJson("/api/agent/query", "{\"message\":\"hola\"}").andExpect(status().isOk())
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.toolCalls[0].tool").value("getLowStockProducts"))
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.toolCalls[0].atMs").value(420))
-                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.toolCalls[0].failed").value(false));
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.toolCalls[0].failed").value(false))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.tokens.prompt").value(812))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.tokens.completion").value(47))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.tokens.total").value(859));
+    }
+
+    @Test
+    void sinTokensDelModeloLaRespuestaLlevaNullEnLugarDeCero() throws Exception {
+        when(askAgent.ask(any(), any())).thenReturn(new com.localagent.application.dto.AgentResult("ok",
+                com.localagent.application.dto.AgentIntent.QUERY, "m", null, java.util.List.of(), 10, java.util.Map.of(), java.util.List.of()));
+
+        postJson("/api/agent/query", "{\"message\":\"hola\"}").andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.tokens").value(org.hamcrest.Matchers.nullValue()));
     }
 }

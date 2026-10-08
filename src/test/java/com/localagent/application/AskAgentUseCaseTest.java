@@ -76,6 +76,24 @@ class AskAgentUseCaseTest {
     }
 
     @Test
+    void losTokensDelModeloLleganAlResultadoYSinCifrasSiguenSiendoNull() {
+        AgentTracePort trace = new AgentTracePort() {
+            public void begin() { }
+            public void toolExecuted(String tool, Object result, boolean write) { }
+            public void toolFailed(String tool, String error, boolean write) { }
+            public AgentTrace end() { return new AgentTrace(List.of(), Map.of(), List.of(), false); }
+        };
+        java.util.function.Function<com.localagent.application.dto.TokenUsage, AgentResult> ask = usage -> new AskAgentUseCaseImpl(new AiModelPort() {
+            public ModelReply ask(String message, AgentOptions options) { return new ModelReply("ok", null, "m", usage); }
+            public AgentIntent classify(String question, String answer, AgentOptions options) { return AgentIntent.QUERY; }
+            public ModelStatus status() { return null; }
+        }, trace, POLICY, GATE).ask("pregunta", AgentOptions.defaults());
+
+        assertEquals(new com.localagent.application.dto.TokenUsage(100, 20), ask.apply(new com.localagent.application.dto.TokenUsage(100, 20)).tokens());
+        assertNull(ask.apply(null).tokens());
+    }
+
+    @Test
     void consultaDeSoloLecturaEsQueryYNoLlamaAlClasificador() {
         AgentResult r = run("Hay 3 productos críticos.", t -> t.toolExecuted("getLowStockProducts", List.of(), false));
         assertEquals(AgentIntent.QUERY, r.intent());

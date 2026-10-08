@@ -57,10 +57,36 @@ class SpringAiChatClientAdapterTest {
                 : new Generation(message, ChatGenerationMetadata.builder().metadata("thinking", thinking).build())));
     }
 
+    private static ChatResponse responseWithUsage(String text, int prompt, int completion) {
+        return new ChatResponse(List.of(new Generation(new AssistantMessage(text))),
+                org.springframework.ai.chat.metadata.ChatResponseMetadata.builder()
+                        .usage(new org.springframework.ai.chat.metadata.DefaultUsage(prompt, completion)).build());
+    }
+
     /** Programa lo que devuelve el cliente con herramientas y deja capturados los argumentos de la llamada. */
     private void toolClientReturns(ChatResponse response) {
         when(toolClient.prompt().system(system.capture()).user(user.capture()).options(options.capture())
                 .call().chatResponse()).thenReturn(response);
+    }
+
+    @Test
+    void devuelveLosTokensQueInformaElModeloSinInventarNiSumarNada() {
+        toolClientReturns(responseWithUsage("Hay 3.", 812, 47));
+
+        com.localagent.application.dto.TokenUsage usage = adapter.ask("pregunta", new AgentOptions(null, false)).usage();
+
+        assertEquals(812, usage.promptTokens());
+        assertEquals(47, usage.completionTokens());
+        assertEquals(859, usage.totalTokens());
+    }
+
+    @Test
+    void sinCifrasDelModeloLosTokensSonNullYNoCeroPorqueCeroSeriaUnDatoFalso() {
+        toolClientReturns(response("Hay 3.", null));
+        assertNull(adapter.ask("pregunta", new AgentOptions(null, false)).usage());
+
+        toolClientReturns(responseWithUsage("Hay 3.", 0, 0));
+        assertNull(adapter.ask("pregunta", new AgentOptions(null, false)).usage());
     }
 
     private void toolClientThrows(RuntimeException error) {

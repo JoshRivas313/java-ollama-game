@@ -6,6 +6,11 @@ package com.localagent.application.dto;
  * @param text     respuesta del modelo (vacía si no devolvió texto)
  * @param thinking razonamiento del modelo (null si thinking mode está apagado)
  * @param model    modelo que realmente respondió
+ * @param usage    tokens consumidos por la consulta; null si el modelo no los informó
  */
-public record ModelReply(String text, String thinking, String model) {
+public record ModelReply(String text, String thinking, String model, TokenUsage usage) {
+
+    public ModelReply(String text, String thinking, String model) {
+        this(text, thinking, model, null);
+    }
 }
