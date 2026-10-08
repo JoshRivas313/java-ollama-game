@@ -278,6 +278,8 @@
   }
 
   const fmtInt = (n) => new Intl.NumberFormat("es-PE").format(n);
+  // Importes muy pequeños (fracciones de centavo): dos cifras significativas, sin notación científica.
+  const fmtCost = (currency, n) => currency + " " + new Intl.NumberFormat("es-PE", { maximumSignificantDigits: 2, maximumFractionDigits: 8 }).format(n);
   // Paso "Consumo": tokens medidos por el modelo (no estimados) de esta consulta y el acumulado de la sesión.
   function tokenStep(i, r) {
     const kids = [];
@@ -295,6 +297,14 @@
         el("p", "tk-total", fmtInt(t.total) + " tokens en total"),
         el("p", "hint", "La entrada son las instrucciones, la pregunta y los datos que devolvieron las herramientas; se reenvían " +
           "en cada vuelta, por eso pesa mucho más que la salida."));
+    }
+    // Costo: solo si quien despliega configuró tarifas. Siempre se rotula como estimación, nunca como un cobro.
+    const c = r.cost;
+    if (c && (c.local != null || c.cloud != null)) {
+      const lines = [];
+      if (c.local != null) lines.push(el("li", "", "En tu laptop (electricidad): " + fmtCost(c.currency, c.local)));
+      if (c.cloud != null) lines.push(el("li", "", "Los mismos tokens en la nube: " + fmtCost(c.currency, c.cloud)));
+      kids.push(el("ul", "tk-cost", null, ...lines), el("p", "hint", "Estimado con las tarifas de la configuración; no es un cobro real."));
     }
     kids.push(el("p", "tk-session", session.queries
       ? "Desde que abriste la página: " + fmtInt(session.queries) + (session.queries === 1 ? " consulta · " : " consultas · ") +

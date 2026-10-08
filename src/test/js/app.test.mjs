@@ -450,3 +450,40 @@ test("el acumulado de la sesión suma las consultas con tokens y no cuenta las q
   await ask(app);
   assert.match(app.byId.get("result").textContent, /2 consultas · 3.?100 tokens/);
 });
+
+// ---------- costo estimado ----------
+test("con tarifas configuradas se muestran los dos costos rotulados como estimación", async () => {
+  const answer = { ...withTokens({ prompt: 3000, completion: 600, total: 3600 }),
+    cost: { currency: "USD", local: 0.00002, cloud: 0.0123, estimated: true } };
+  const app = load({ fetchImpl: backend(() => answer) });
+  await tick(); await tick();
+
+  await ask(app);
+
+  const text = app.byId.get("result").textContent;
+  assert.match(text, /En tu laptop \(electricidad\): USD 0.00002/);
+  assert.match(text, /Los mismos tokens en la nube: USD 0.012/);
+  assert.match(text, /Estimado con las tarifas de la configuración; no es un cobro real/);
+});
+
+test("sin costo en la respuesta no se muestra ningún importe ni aviso de estimación", async () => {
+  const app = load({ fetchImpl: backend(() => withTokens({ prompt: 3000, completion: 600, total: 3600 })) });
+  await tick(); await tick();
+
+  await ask(app);
+
+  const text = app.byId.get("result").textContent;
+  assert.doesNotMatch(text, /USD|electricidad|en la nube|Estimado/);
+});
+
+test("si solo hay una de las dos tarifas se muestra solo ese costo", async () => {
+  const answer = { ...withTokens({ prompt: 10, completion: 5, total: 15 }), cost: { currency: "PEN", local: null, cloud: 0.5, estimated: true } };
+  const app = load({ fetchImpl: backend(() => answer) });
+  await tick(); await tick();
+
+  await ask(app);
+
+  const text = app.byId.get("result").textContent;
+  assert.match(text, /en la nube: PEN 0.5/);
+  assert.doesNotMatch(text, /electricidad/);
+});
