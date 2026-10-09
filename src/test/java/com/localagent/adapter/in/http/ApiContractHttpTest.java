@@ -51,6 +51,7 @@ class ApiContractHttpTest {
     @MockitoBean AskAgentUseCase askAgent;
     @MockitoBean com.localagent.application.config.CostEstimator costEstimator;
     @MockitoBean EvaluateAgentUseCase evaluateAgent;
+    @MockitoBean com.localagent.application.port.in.ReadReceiptUseCase readReceipt;
     @MockitoBean GetProductUseCase getProduct;
     @MockitoBean GetLowStockProductsUseCase getLowStock;
     @MockitoBean GetSalesSummaryUseCase getSalesSummary;
@@ -348,5 +349,59 @@ class ApiContractHttpTest {
 
         postJson("/api/agent/query", "{\"message\":\"hola\"}").andExpect(status().isOk())
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.cost").value(org.hamcrest.Matchers.nullValue()));
+    }
+
+    // ---------- POST /api/receipts/read ----------
+
+    @Test
+    void leerUnaBoletaDevuelveLineasTotalesAvisosYElProductoDelInventario() throws Exception {
+        when(readReceipt.read(any(), any())).thenReturn(new com.localagent.application.dto.ReceiptResult(
+                java.util.List.of(new com.localagent.application.dto.ReceiptResult.Line("tecl. logitech 3u", 1.0, 180.0, 180.0,
+                                new com.localagent.application.dto.ReceiptResult.Match(2, "Teclado Logitech")),
+                        new com.localagent.application.dto.ReceiptResult.Line("Cargador", 1.0, 50.0, 50.0, null)),
+                1230.0, 230.0, false, java.util.List.of("Las líneas suman 230 pero la boleta dice 1230"), "gemma4:e2b", 9500));
+
+        postJson("/api/receipts/read", "{\"text\":\"tecl. logitech 3u 180.00\"}").andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.lines[0].match.productName").value("Teclado Logitech"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.lines[0].match.productId").value(2))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.lines[1].match").value(org.hamcrest.Matchers.nullValue()))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.declaredTotal").value(1230.0))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.computedTotal").value(230.0))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.balanced").value(false))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.warnings[0]").value(org.hamcrest.Matchers.containsString("suman 230")))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.model").value("gemma4:e2b"));
+    }
+
+    @Test
+    void laBoletaSeValidaAntesDeLlegarAlModeloVaciaDemasiadoLargaOConModeloInvalido() throws Exception {
+        assertError(postJson("/api/receipts/read", "{\"text\":\"   \"}"), 400, "VALIDATION_ERROR");
+        assertError(postJson("/api/receipts/read", "{}"), 400, "VALIDATION_ERROR");
+        assertError(postJson("/api/receipts/read", "{\"text\":\"" + "a".repeat(4001) + "\"}"), 400, "VALIDATION_ERROR");
+        assertError(postJson("/api/receipts/read", "{\"text\":\"x\",\"model\":\"../../etc x\"}"), 400, "VALIDATION_ERROR");
+        assertError(postJson("/api/receipts/read", "{\"text\":123}"), 400, "MALFORMED_REQUEST");
+        org.mockito.Mockito.verifyNoInteractions(readReceipt);
+    }
+
+    @Test
+    void elTextoMaximoDeLaBoletaSeAcepta() throws Exception {
+        when(readReceipt.read(any(), any())).thenReturn(new com.localagent.application.dto.ReceiptResult(
+                java.util.List.of(), null, 0, false, java.util.List.of("No se encontró ningún producto en el texto."), "m", 1));
+
+        postJson("/api/receipts/read", "{\"text\":\"" + "a".repeat(4000) + "\"}").andExpect(status().isOk());
+    }
+
+    @Test
+    void erroresDeLaLecturaDeBoletasUsanElContratoComun() throws Exception {
+        org.mockito.Mockito.doThrow(new com.localagent.domain.exception.InvalidReceiptException("La boleta no tiene texto que leer.")).when(readReceipt).read(any(), any());
+        assertError(postJson("/api/receipts/read", "{\"text\":\"x\"}"), 422, "BUSINESS_RULE_VIOLATION");
+
+        org.mockito.Mockito.doThrow(new com.localagent.application.exception.ModelUnavailableException("Ollama apagado", null)).when(readReceipt).read(any(), any());
+        assertError(postJson("/api/receipts/read", "{\"text\":\"x\"}"), 503, "MODEL_UNAVAILABLE");
+
+        org.mockito.Mockito.doThrow(new com.localagent.application.exception.ModelBusyException()).when(readReceipt).read(any(), any());
+        assertError(postJson("/api/receipts/read", "{\"text\":\"x\"}"), 429, "MODEL_BUSY");
+
+        org.mockito.Mockito.doThrow(new com.localagent.application.exception.AgentExecutionException("Error al ejecutar el modelo 'm'", null)).when(readReceipt).read(any(), any());
+        assertError(postJson("/api/receipts/read", "{\"text\":\"x\"}"), 500, "AGENT_EXECUTION_ERROR");
     }
 }

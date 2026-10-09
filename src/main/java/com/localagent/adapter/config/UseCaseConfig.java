@@ -21,6 +21,9 @@ import com.localagent.application.usecase.GetRestockOrdersUseCaseImpl;
 import com.localagent.application.usecase.GetSalesSummaryUseCaseImpl;
 import com.localagent.application.config.CostEstimator;
 import com.localagent.application.config.ModelGate;
+import com.localagent.application.usecase.ReadReceiptUseCaseImpl;
+import com.localagent.application.port.out.ReceiptExtractorPort;
+import com.localagent.application.port.in.ReadReceiptUseCase;
 import com.localagent.application.config.ModelPolicy;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -66,6 +69,13 @@ public class UseCaseConfig {
     @Bean
     AskAgentUseCase askAgentUseCase(AiModelPort model, AgentTracePort trace, ModelPolicy modelPolicy, ModelGate gate) {
         return new AskAgentUseCaseImpl(model, trace, modelPolicy, gate);
+    }
+
+    /** Sin transacción a propósito: igual que AskAgentUseCase, no debe retener la única conexión mientras espera al modelo. */
+    @Bean
+    ReadReceiptUseCase readReceiptUseCase(ReceiptExtractorPort extractor, ProductPersistencePort products,
+                                          ModelPolicy modelPolicy, ModelGate gate) {
+        return new ReadReceiptUseCaseImpl(extractor, products, modelPolicy, gate);
     }
 
     @Bean

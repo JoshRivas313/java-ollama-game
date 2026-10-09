@@ -5,8 +5,6 @@ import com.localagent.application.dto.AgentOptions;
 import com.localagent.application.dto.ModelReply;
 import com.localagent.application.dto.TokenUsage;
 import com.localagent.application.dto.ModelStatus;
-import com.localagent.application.exception.AgentExecutionException;
-import com.localagent.application.exception.ModelUnavailableException;
 import com.localagent.application.port.out.AiModelPort;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -85,17 +83,7 @@ public class SpringAiChatClientAdapter implements AiModelPort {
                     .chatResponse();
             return toReply(response, model, options.thinking());
         } catch (RuntimeException e) {
-            if (isConnectionProblem(e)) {
-                throw new ModelUnavailableException(
-                        "No se pudo conectar con Ollama en " + baseUrl + ". ¿Está corriendo y con el modelo '"
-                                + model + "' descargado?", e);
-            }
-            if (isModelMissing(e)) {
-                throw new ModelUnavailableException("El modelo '" + model + "' no está descargado en Ollama. "
-                        + "Descárgalo con: ollama pull " + model, e);
-            }
-            // El detalle del proveedor queda en la causa (se registra en el log), no en el mensaje que ve el cliente.
-            throw new AgentExecutionException("Error al ejecutar el modelo '" + model + "'", e);
+            throw OllamaErrors.translate(e, model, baseUrl);
         }
     }
 
@@ -174,26 +162,5 @@ public class SpringAiChatClientAdapter implements AiModelPort {
             Thread.currentThread().interrupt();
             return new ModelStatus(false, defaultModel, "ollama", "Comprobación interrumpida");
         }
-    }
-
-    /** Ollama responde 404 con {"error":"model 'x' not found"} cuando el modelo no está descargado. */
-    private static boolean isModelMissing(Throwable t) {
-        for (Throwable c = t; c != null; c = c.getCause()) {
-            String m = c.getMessage();
-            if (m != null && m.contains("404") && m.toLowerCase().contains("not found")) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private static boolean isConnectionProblem(Throwable t) {
-        for (Throwable c = t; c != null; c = c.getCause()) {
-            if (c instanceof java.net.ConnectException || c instanceof java.net.UnknownHostException
-                    || c instanceof org.springframework.web.client.ResourceAccessException) {
-                return true;
-            }
-        }
-        return false;
     }
 }
