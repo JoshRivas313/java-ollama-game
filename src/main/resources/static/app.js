@@ -395,6 +395,55 @@
     return box;
   }
 
+  /* ---------- leer una boleta: la IA extrae, el servidor verifica ---------- */
+  const RECEIPT_EXAMPLES = {
+    cuadra: "DISTRIBUIDORA TECNO SAC  RUC 20512345678\nBoleta 0001-004521        Fecha: 03/10/2026\nCANT  DESCRIPCION             P.UNIT    IMPORTE\n2     Teclado Logitech        180.00    360.00\n1     Mouse MX Master         450.00    450.00\n3     Webcam HD               120.00    360.00\nTOTAL S/ 1170.00",
+    delivery: "TIENDA EL SOL  Tel 987654321  RUC 10456789012\nBoleta B001-00912   09/10/2026\nMonitor Dell 24      1    700.00\nAuriculares Sony     2    250.00\nDelivery                   15.00\nTOTAL                    1215.00"
+  };
+  let receiptController = null;
+  function renderReceipt(r) {
+    const head = el("tr", "", null, ...[["Línea leída", ""], ["Cant.", "num"], ["P. unit.", "num"], ["Importe", "num"], ["En el inventario", ""]].map(([h, c]) => {
+      const th = el("th", c, h); th.scope = "col"; return th; }));
+    const rows = r.lines.map((l) => el("tr", l.match ? "" : "no-match", null, el("td", "", l.description),
+      el("td", "num", String(l.quantity)), el("td", "num", l.unitPrice.toFixed(2)), el("td", "num", l.lineTotal.toFixed(2)),
+      el("td", "", l.match ? "✓ " + l.match.productName : "— sin coincidencia")));
+    const table = el("table", "mini", null, el("caption", "sr-only", "Líneas leídas de la boleta"), el("thead", "", null, head), el("tbody", "", null, ...rows));
+    const sums = el("p", "rc-sums", "Las líneas suman " + r.computedTotal.toFixed(2) + " · la boleta dice " +
+      (r.declaredTotal == null ? "(no se encontró total)" : r.declaredTotal.toFixed(2)));
+    const status = el("p", "rc-status " + (r.balanced ? "ok" : "warn"), r.balanced ? "✓ Cuadra" : "⚠ No cuadra: revísalo");
+    const kids = [status, sums, r.lines.length ? table : ""];
+    if (r.warnings.length) kids.push(el("ul", "rc-warn", null, ...r.warnings.map((w) => el("li", "", w))));
+    kids.push(el("p", "meta", "⏱ " + fmtSecs(r.executionTimeMs) + "  ·  " + r.model + "  ·  solo lectura: no se registró ninguna venta"));
+    return el("div", "rc", null, ...kids);
+  }
+  async function readReceipt() {
+    const text = $("receipt-text").value.trim();
+    const out = $("receipt-result");
+    if (!text) { out.replaceChildren(el("p", "callout", "Pega el texto de una boleta primero.")); return; }
+    if (receiptController) return;
+    receiptController = new AbortController();
+    $("receipt-read").disabled = true; out.setAttribute("aria-busy", "true");
+    out.replaceChildren(el("div", "waiting", null, el("div", "wait-bar"), el("p", "wait-txt", "El modelo local está leyendo la boleta; suele tardar entre 7 y 20 s.")));
+    try {
+      const body = { text };
+      const model = $("model").value.trim();
+      if (model) body.model = model;
+      const r = await api("/api/receipts/read", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: receiptController.signal });
+      out.replaceChildren(renderReceipt(r));
+      announce(r.balanced ? "Boleta leída: las líneas cuadran con el total." : "Boleta leída: no cuadra, revisa los avisos.");
+    } catch (e) {
+      const d = describeError(e);
+      const box = el("div", "callout", null, el("strong", "", d.title + ". "), d.hint);
+      box.setAttribute("role", "alert");
+      out.replaceChildren(box);
+    } finally {
+      receiptController = null; $("receipt-read").disabled = false; out.setAttribute("aria-busy", "false");
+    }
+  }
+  $("receipt-read").onclick = readReceipt;
+  $("receipt-ex1").onclick = () => { $("receipt-text").value = RECEIPT_EXAMPLES.cuadra; };
+  $("receipt-ex2").onclick = () => { $("receipt-text").value = RECEIPT_EXAMPLES.delivery; };
+
   async function ask() {
     const question = $("msg").value.trim();
     if (!question || controller) return;

@@ -487,3 +487,132 @@ test("si solo hay una de las dos tarifas se muestra solo ese costo", async () =>
   assert.match(text, /en la nube: PEN 0.5/);
   assert.doesNotMatch(text, /electricidad/);
 });
+
+// ---------- leer una boleta ----------
+const receipt = (over = {}) => ({
+  lines: [
+    { description: "Teclado Logitech", quantity: 2, unitPrice: 180, lineTotal: 360, match: { productId: 1, productName: "Teclado Logitech" } },
+    { description: "Cargador raro", quantity: 1, unitPrice: 50, lineTotal: 50, match: null }],
+  declaredTotal: 410, computedTotal: 410, balanced: true, warnings: [], model: "gemma4:e2b", executionTimeMs: 9500, ...over });
+
+/** Backend simulado que además recuerda las peticiones de boleta que recibió. */
+function receiptBackend(answer, sent = []) {
+  return async (url, opts) => {
+    url = String(url);
+    if (url.includes("/receipts/read")) { sent.push(JSON.parse(opts.body)); const a = answer(); return a.status ? json(a.body, a.status) : json(a); }
+    return backend(() => reply({}, []))(url, opts);
+  };
+}
+async function readReceiptWith(app, text) {
+  app.document.getElementById("receipt-text").value = text;
+  await app.document.getElementById("receipt-read").onclick();
+  await tick();
+}
+const rcText = (app) => app.document.getElementById("receipt-result").textContent;
+
+test("una boleta que cuadra muestra el visto bueno, las líneas y el producto del inventario de cada una", async () => {
+  const app = load({ fetchImpl: receiptBackend(() => receipt()) });
+  await tick(); await tick();
+
+  await readReceiptWith(app, "2 Teclado Logitech 180.00");
+
+  const text = rcText(app);
+  assert.match(text, /Cuadra/);
+  assert.doesNotMatch(text, /No cuadra/);
+  assert.match(text, /Las líneas suman 410.00 · la boleta dice 410.00/);
+  assert.match(text, /✓ Teclado Logitech/);
+  assert.match(text, /— sin coincidencia/, "una línea que no está en el inventario se dice");
+  assert.match(text, /solo lectura: no se registró ninguna venta/);
+  assert.equal(all(app.document.getElementById("receipt-result")).filter((n) => n.className === "rc-warn").length, 0);
+});
+
+test("una boleta que no cuadra muestra el aviso, la diferencia y marca la línea sin coincidencia", async () => {
+  const answer = receipt({ declaredTotal: 1230, computedTotal: 870, balanced: false,
+    warnings: ["Las líneas suman 870 pero la boleta dice 1230 (diferencia 360)."] });
+  const app = load({ fetchImpl: receiptBackend(() => answer) });
+  await tick(); await tick();
+
+  await readReceiptWith(app, "texto");
+
+  const text = rcText(app);
+  assert.match(text, /No cuadra: revísalo/);
+  assert.match(text, /Las líneas suman 870.00 · la boleta dice 1230.00/);
+  assert.match(text, /diferencia 360/);
+  assert.ok(all(app.document.getElementById("receipt-result")).some((n) => n.className === "no-match"), "la fila sin coincidencia se resalta");
+  assert.match(all(app.document.getElementById("receipt-result")).find((n) => /rc-status/.test(n.className)).className, /warn/);
+});
+
+test("si el modelo no encontró el total, la pantalla lo dice en lugar de mostrar un número inventado", async () => {
+  const app = load({ fetchImpl: receiptBackend(() => receipt({ declaredTotal: null, balanced: false, warnings: ["El modelo no encontró el total de la boleta"] })) });
+  await tick(); await tick();
+
+  await readReceiptWith(app, "texto");
+
+  assert.match(rcText(app), /la boleta dice \(no se encontró total\)/);
+});
+
+test("enviar una boleta sin texto no llama al backend y lo explica", async () => {
+  const sent = [];
+  const app = load({ fetchImpl: receiptBackend(() => receipt(), sent) });
+  await tick(); await tick();
+
+  await readReceiptWith(app, "   ");
+
+  assert.equal(sent.length, 0);
+  assert.match(rcText(app), /Pega el texto de una boleta primero/);
+});
+
+test("envía el texto tal cual y el modelo elegido en la página", async () => {
+  const sent = [];
+  const app = load({ fetchImpl: receiptBackend(() => receipt(), sent) });
+  await tick(); await tick();
+  app.document.getElementById("model").value = "gemma4:e2b";
+
+  await readReceiptWith(app, "  2 Teclado 180.00  ");
+
+  assert.deepEqual(sent, [{ text: "2 Teclado 180.00", model: "gemma4:e2b" }]);
+});
+
+test("un error del servidor se muestra como alerta con la causa, y el botón vuelve a quedar disponible", async () => {
+  const app = load({ fetchImpl: receiptBackend(() => ({ status: 503, body: { success: false, error: "MODEL_UNAVAILABLE", message: "Ollama no responde en http://localhost:11434" } })) });
+  await tick(); await tick();
+
+  await readReceiptWith(app, "texto");
+
+  const alert = all(app.document.getElementById("receipt-result")).find((n) => n.getAttribute("role") === "alert");
+  assert.ok(alert, "hay un aviso con role=alert");
+  assert.match(alert.textContent, /El modelo local no está disponible.*Ollama no responde/);
+  assert.equal(app.document.getElementById("receipt-read").disabled, false);
+  assert.equal(app.document.getElementById("receipt-result").getAttribute("aria-busy"), "false");
+});
+
+test("mientras lee, el botón queda deshabilitado y se ve la espera", async () => {
+  let release;
+  const gate = new Promise((r) => { release = r; });
+  const base = receiptBackend(() => receipt());
+  const app = load({ fetchImpl: async (url, opts) => { if (String(url).includes("/receipts/read")) await gate; return base(url, opts); } });
+  await tick(); await tick();
+
+  app.document.getElementById("receipt-text").value = "texto";
+  const pending = app.document.getElementById("receipt-read").onclick();
+  await tick();
+  assert.equal(app.document.getElementById("receipt-read").disabled, true);
+  assert.equal(app.document.getElementById("receipt-result").getAttribute("aria-busy"), "true");
+  assert.match(rcText(app), /leyendo la boleta/);
+
+  release(); await pending; await tick();
+  assert.equal(app.document.getElementById("receipt-read").disabled, false);
+});
+
+test("los dos ejemplos cargan una boleta en el cuadro de texto", async () => {
+  const app = load({ fetchImpl: receiptBackend(() => receipt()) });
+  await tick(); await tick();
+
+  app.document.getElementById("receipt-ex1").onclick();
+  assert.ok(app.document.getElementById("receipt-text").value.includes("TOTAL S/ 1170.00"));
+  assert.ok(app.document.getElementById("receipt-text").value.includes("\n"), "conserva los saltos de línea de la boleta");
+
+  app.document.getElementById("receipt-ex2").onclick();
+  assert.ok(app.document.getElementById("receipt-text").value.includes("Delivery"));
+  assert.ok(app.document.getElementById("receipt-text").value.includes("1215.00"));
+});

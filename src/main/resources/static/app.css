@@ -198,6 +198,16 @@
     .tl { grid-template-columns: 1fr auto; row-gap: var(--s-1); }
     .tl-track { grid-column: 1 / -1; grid-row: 2; }
   }
+  /* Leer una boleta */
+  .receipt textarea { width: 100%; margin-top: var(--s-3); font: var(--fs-data) var(--font-mono); }
+  .rc { margin-top: var(--s-4); border-top: 2px solid var(--text); padding-top: var(--s-3); }
+  .rc-status { margin: 0; font: 700 var(--fs-body) var(--font-mono); }
+  .rc-status.ok { color: var(--verified); }
+  .rc-status.warn { color: var(--alert); }
+  .rc-sums { margin: var(--s-1) 0 var(--s-3); font: var(--fs-data) var(--font-mono); color: var(--text-muted); }
+  .rc-warn { margin: var(--s-3) 0 0; padding-left: var(--s-5); font-size: var(--fs-data); }
+  .rc-warn li { margin-bottom: var(--s-1); }
+  .rc tr.no-match td { color: var(--alert); }
   /* Consumo de tokens: entrada y salida de la consulta */
   .tk-list { list-style: none; margin: 0; padding: 0; }
   .tk { display: grid; grid-template-columns: 5.5rem 1fr 6ch; gap: var(--s-3); align-items: center; padding: var(--s-1) 0;
@@ -305,7 +315,7 @@
 
   /* Texto largo sin espacios (URLs, identificadores, respuestas del modelo): se parte en lugar de ensanchar la página. */
   .layout > * { min-width: 0; }
-  .tl-l, .msg, .q, .hint, .callout, .effect, .data-h, .meta, .cmp, td, .order li, .note, .wait-txt { overflow-wrap: anywhere; }
+  .rc-warn li, .rc-sums, .tl-l, .msg, .q, .hint, .callout, .effect, .data-h, .meta, .cmp, td, .order li, .note, .wait-txt { overflow-wrap: anywhere; }
   .ledger table, table.mini { max-width: 100%; }
   table.mini { display: block; overflow-x: auto; }   /* una tabla ancha se desplaza dentro de su caja, no la página */
 

@@ -44,6 +44,20 @@
       <ul class="ex-list trap" id="chips-trap"></ul>
     </details>
 
+    <details class="examples receipt" id="receipt">
+      <summary>Leer una boleta</summary>
+      <p class="ex-note">La IA extrae productos, cantidades y precios; el servidor comprueba que las líneas sumen el total y las busca en el inventario. Solo lee: no registra ventas ni cambia el stock.</p>
+      <label for="receipt-text" class="sr-only">Texto de la boleta</label>
+      <textarea id="receipt-text" rows="6" placeholder="Pega aquí el texto de una boleta o factura…"></textarea>
+      <div class="controls">
+        <button class="link" id="receipt-ex1" type="button">Ejemplo que cuadra</button>
+        <button class="link" id="receipt-ex2" type="button">Ejemplo con delivery</button>
+        <span class="spacer"></span>
+        <button class="btn btn-primary" id="receipt-read" type="button">Leer boleta</button>
+      </div>
+      <div id="receipt-result" aria-live="polite" aria-busy="false"></div>
+    </details>
+
     <div id="result" tabindex="-1" aria-busy="false"></div>
     <div id="live" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
   </section>
