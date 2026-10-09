@@ -21,6 +21,9 @@ import com.localagent.application.usecase.GetRestockOrdersUseCaseImpl;
 import com.localagent.application.usecase.GetSalesSummaryUseCaseImpl;
 import com.localagent.application.config.CostEstimator;
 import com.localagent.application.config.ModelGate;
+import com.localagent.application.port.in.TranscribeAudioUseCase;
+import com.localagent.application.port.out.SpeechTranscriberPort;
+import com.localagent.application.usecase.TranscribeAudioUseCaseImpl;
 import com.localagent.application.usecase.ReadReceiptUseCaseImpl;
 import com.localagent.application.port.out.ReceiptExtractorPort;
 import com.localagent.application.port.in.ReadReceiptUseCase;
@@ -76,6 +79,12 @@ public class UseCaseConfig {
     ReadReceiptUseCase readReceiptUseCase(ReceiptExtractorPort extractor, ProductPersistencePort products,
                                           ModelPolicy modelPolicy, ModelGate gate) {
         return new ReadReceiptUseCaseImpl(extractor, products, modelPolicy, gate);
+    }
+
+    /** Sin transacción a propósito: no toca la base y no debe retener la única conexión mientras espera al modelo. */
+    @Bean
+    TranscribeAudioUseCase transcribeAudioUseCase(SpeechTranscriberPort transcriber, ModelPolicy modelPolicy, ModelGate gate) {
+        return new TranscribeAudioUseCaseImpl(transcriber, modelPolicy, gate);
     }
 
     @Bean

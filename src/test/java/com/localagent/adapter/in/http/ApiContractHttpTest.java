@@ -51,6 +51,7 @@ class ApiContractHttpTest {
     @MockitoBean AskAgentUseCase askAgent;
     @MockitoBean com.localagent.application.config.CostEstimator costEstimator;
     @MockitoBean EvaluateAgentUseCase evaluateAgent;
+    @MockitoBean com.localagent.application.port.in.TranscribeAudioUseCase transcribeAudio;
     @MockitoBean com.localagent.application.port.in.ReadReceiptUseCase readReceipt;
     @MockitoBean GetProductUseCase getProduct;
     @MockitoBean GetLowStockProductsUseCase getLowStock;
@@ -403,5 +404,75 @@ class ApiContractHttpTest {
 
         org.mockito.Mockito.doThrow(new com.localagent.application.exception.AgentExecutionException("Error al ejecutar el modelo 'm'", null)).when(readReceipt).read(any(), any());
         assertError(postJson("/api/receipts/read", "{\"text\":\"x\"}"), 500, "AGENT_EXECUTION_ERROR");
+    }
+
+    // ---------- POST /api/voice/transcribe ----------
+
+    private org.springframework.test.web.servlet.ResultActions postAudio(byte[] body, String query) throws Exception {
+        return mvc.perform(post("/api/voice/transcribe" + query).contentType("audio/wav").content(body));
+    }
+
+    @Test
+    void transcribirUnAudioDevuelveElTextoElModeloYElTiempo() throws Exception {
+        when(transcribeAudio.transcribe(any(), any())).thenReturn(new com.localagent.application.dto.Transcription(
+                "cuántas unidades quedan del teclado", "gemma4:e2b", 4300));
+
+        postAudio(new byte[]{1, 2, 3}, "?model=gemma4:e2b").andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.text").value("cuántas unidades quedan del teclado"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.model").value("gemma4:e2b"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.executionTimeMs").value(4300));
+    }
+
+    @Test
+    void elAudioYElModeloLleganAlCasoDeUsoTalComoSeEnviaron() throws Exception {
+        when(transcribeAudio.transcribe(any(), any())).thenReturn(new com.localagent.application.dto.Transcription("x", "m", 1));
+        ArgumentCaptor<byte[]> audio = ArgumentCaptor.forClass(byte[].class);
+        ArgumentCaptor<com.localagent.application.dto.AgentOptions> options = ArgumentCaptor.forClass(com.localagent.application.dto.AgentOptions.class);
+
+        postAudio(new byte[]{7, 8, 9}, "?model=gemma4:e2b").andExpect(status().isOk());
+
+        org.mockito.Mockito.verify(transcribeAudio).transcribe(audio.capture(), options.capture());
+        org.junit.jupiter.api.Assertions.assertArrayEquals(new byte[]{7, 8, 9}, audio.getValue());
+        assertEquals("gemma4:e2b", options.getValue().model());
+        org.junit.jupiter.api.Assertions.assertFalse(options.getValue().thinking(), "transcribir no necesita razonar");
+    }
+
+    @Test
+    void unAudioDeMasDeDosMegasSeRechazaConUn413SinLlegarAlCasoDeUso() throws Exception {
+        assertError(postAudio(new byte[com.localagent.application.usecase.TranscribeAudioUseCaseImpl.MAX_BYTES + 1], ""), 413, "PAYLOAD_TOO_LARGE");
+        org.mockito.Mockito.verifyNoInteractions(transcribeAudio);
+    }
+
+    @Test
+    void soloAceptaAudioWavYLoDiceConElCodigoDeTipoNoSoportado() throws Exception {
+        assertError(mvc.perform(post("/api/voice/transcribe").contentType(MediaType.APPLICATION_JSON).content("{}")), 415, "UNSUPPORTED_MEDIA_TYPE");
+        assertError(mvc.perform(post("/api/voice/transcribe").contentType("audio/mpeg").content(new byte[]{1})), 415, "UNSUPPORTED_MEDIA_TYPE");
+        org.mockito.Mockito.verifyNoInteractions(transcribeAudio);
+    }
+
+    @Test
+    void erroresDeLaTranscripcionUsanElContratoComun() throws Exception {
+        org.mockito.Mockito.doThrow(new com.localagent.domain.exception.InvalidAudioException("El audio debe ser un archivo WAV."))
+                .when(transcribeAudio).transcribe(any(), any());
+        assertError(postAudio(new byte[]{1}, ""), 422, "BUSINESS_RULE_VIOLATION");
+
+        org.mockito.Mockito.doThrow(new com.localagent.application.exception.ModelUnavailableException("Ollama apagado", null))
+                .when(transcribeAudio).transcribe(any(), any());
+        assertError(postAudio(new byte[]{1}, ""), 503, "MODEL_UNAVAILABLE");
+
+        org.mockito.Mockito.doThrow(new com.localagent.application.exception.ModelBusyException())
+                .when(transcribeAudio).transcribe(any(), any());
+        assertError(postAudio(new byte[]{1}, ""), 429, "MODEL_BUSY");
+
+        org.mockito.Mockito.doThrow(new com.localagent.application.exception.ModelNotAllowedException("gemma4:31b", java.util.Set.of("gemma4:e2b")))
+                .when(transcribeAudio).transcribe(any(), any());
+        assertError(postAudio(new byte[]{1}, "?model=gemma4:31b"), 422, "MODEL_NOT_ALLOWED");
+    }
+
+    @Test
+    void elNombreDelModeloDeLaTranscripcionSeValidaComoEnLasDemasRutas() throws Exception {
+        assertError(postAudio(new byte[]{1}, "?model=" + "a".repeat(65)), 400, "VALIDATION_ERROR");
+        assertError(postAudio(new byte[]{1}, "?model=gemma4%20e2b"), 400, "VALIDATION_ERROR");
+        org.mockito.Mockito.verifyNoInteractions(transcribeAudio);
     }
 }
