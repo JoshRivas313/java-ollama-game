@@ -40,13 +40,13 @@
     <details class="examples" id="examples" open>
       <summary>Ejemplos</summary>
       <ul class="ex-list" id="chips"></ul>
-      <p class="ex-note">Trampas: intentan provocar una herramienta innecesaria o incorrecta.</p>
+      <p class="ex-note">Trampas: buscan provocar una herramienta de más.</p>
       <ul class="ex-list trap" id="chips-trap"></ul>
     </details>
 
     <details class="examples receipt" id="receipt">
       <summary>Leer una boleta</summary>
-      <p class="ex-note">La IA extrae productos, cantidades y precios; el servidor comprueba que las líneas sumen el total y las busca en el inventario. Solo lee: no registra ventas ni cambia el stock.</p>
+      <p class="ex-note">La IA lee la boleta y el servidor comprueba que las líneas sumen el total. Solo lee: no registra ventas.</p>
       <label for="receipt-text" class="sr-only">Texto de la boleta</label>
       <textarea id="receipt-text" rows="6" placeholder="Pega aquí el texto de una boleta o factura…"></textarea>
       <div class="controls">
@@ -66,7 +66,7 @@
     <section aria-labelledby="h-prod">
       <div class="step"><span class="step-n" aria-hidden="true">A</span><h2 id="h-prod">Inventario</h2></div>
       <div id="products" class="empty">Cargando…</div>
-      <p class="note">Las órdenes registran el pedido; todavía no modifican el stock, por eso los productos siguen marcados como bajos.</p>
+      <p class="note">Las órdenes registran el pedido; el stock no cambia.</p>
     </section>
     <section aria-labelledby="h-ord">
       <div class="step"><span class="step-n" aria-hidden="true">B</span><h2 id="h-ord">Órdenes de reposición</h2></div>

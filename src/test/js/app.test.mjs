@@ -333,11 +333,11 @@ test("la línea de tiempo parte el total en modelo, marcas de herramienta y mode
 
   const segs = bar(app);
   assert.deepEqual(segs.map((n) => n.className.split(" ")[1]), ["model", "read", "model", "write", "model"]);
-  assert.match(segs[0].textContent, /decide qué usar.*3\.0 s/);
+  assert.match(segs[0].textContent, /decide.*3\.0 s/);
   assert.match(segs[1].textContent, /getLowStockProducts\(\)/);
-  assert.match(segs[2].textContent, /lee el resultado.*2\.0 s/);
+  assert.match(segs[2].textContent, /lee.*2\.0 s/);
   assert.match(segs[3].textContent, /createRestockOrder\(\)/);
-  assert.match(segs[4].textContent, /redacta la respuesta.*3\.0 s/);
+  assert.match(segs[4].textContent, /redacta.*3\.0 s/);
 });
 
 test("sin herramientas la línea de tiempo es un solo tramo del modelo", async () => {
@@ -347,7 +347,7 @@ test("sin herramientas la línea de tiempo es un solo tramo del modelo", async (
   await ask(app);
 
   assert.equal(bar(app).length, 1);
-  assert.match(bar(app)[0].textContent, /sin usar herramientas.*1\.5 s/);
+  assert.match(bar(app)[0].textContent, /responde.*1\.5 s/);
 });
 
 test("una herramienta fallida se marca como fallo en la línea de tiempo", async () => {
@@ -424,7 +424,7 @@ test("el paso Consumo muestra la entrada y la salida medidas, con barras proporc
   const fill = (row) => Number(all(row).find((n) => n.className === "tk-track").style.props["--w"]);
   assert.equal(fill(entrada), 3000 / 3600);
   assert.equal(fill(salida), 600 / 3600);
-  assert.match(app.byId.get("result").textContent, /3.?600 tokens en total/);
+  assert.match(app.byId.get("result").textContent, /3.?600 tokens · entrada 3.?000 · salida 600/);
 });
 
 test("sin tokens del modelo no se inventa ninguna cifra", async () => {
@@ -615,4 +615,96 @@ test("los dos ejemplos cargan una boleta en el cuadro de texto", async () => {
   app.document.getElementById("receipt-ex2").onclick();
   assert.ok(app.document.getElementById("receipt-text").value.includes("Delivery"));
   assert.ok(app.document.getElementById("receipt-text").value.includes("1215.00"));
+});
+
+// ---------- interfaz depurada: lo que ya no se repite ----------
+const titles = (app) => all(app.document.getElementById("result")).filter((n) => n.tagName === "h3").map((n) => n.textContent);
+const numbers = (app) => all(app.document.getElementById("result")).filter((n) => n.className === "step-n").map((n) => n.textContent);
+
+test("una consulta de solo lectura no tiene paso Efecto: la numeración se ajusta y la respuesta dice que fue solo lectura", async () => {
+  const app = load({ fetchImpl: backend(() => timed({ getProductByName: [{ name: "Teclado Logitech" }] }, ["getProductByName"], [{ tool: "getProductByName", atMs: 900, failed: false }], 1500)) });
+  await tick(); await tick();
+
+  await ask(app);
+
+  assert.deepEqual(titles(app), ["Decisión", "Datos", "Respuesta", "Consumo"]);
+  assert.deepEqual(numbers(app), ["02", "03", "04", "05"], "sin saltos de número");
+  const meta = all(app.document.getElementById("result")).find((n) => n.className === "meta");
+  assert.match(meta.textContent, /solo lectura/);
+  assert.doesNotMatch(meta.textContent, /⏱/, "el tiempo total ya está en la línea de tiempo");
+});
+
+test("una consulta que escribe sí tiene paso Efecto y no se llama solo lectura", async () => {
+  const data = { createRestockOrder: { id: 3, items: [{ productName: "Webcam HD", requestedQuantity: 16 }], skipped: [] } };
+  const app = load({ fetchImpl: backend(() => timed(data, ["createRestockOrder"], [{ tool: "createRestockOrder", atMs: 900, failed: false }], 1500)) });
+  await tick(); await tick();
+
+  await ask(app);
+
+  assert.deepEqual(titles(app), ["Decisión", "Datos", "Efecto", "Respuesta", "Consumo"]);
+  assert.deepEqual(numbers(app), ["02", "03", "04", "05", "06"]);
+  const meta = all(app.document.getElementById("result")).find((n) => n.className === "meta");
+  assert.doesNotMatch(meta.textContent, /solo lectura/);
+});
+
+test("el tiempo total sale una vez, en el título de la línea de tiempo, y el nombre de la herramienta no se repite a la vista", async () => {
+  const app = load({ fetchImpl: backend(() => timed({}, ["getLowStockProducts"], [{ tool: "getLowStockProducts", atMs: 3000, failed: false }], 8000)) });
+  await tick(); await tick();
+
+  await ask(app);
+
+  const nodes = all(app.document.getElementById("result"));
+  assert.match(nodes.find((n) => n.className === "tl-h").textContent, /Dónde se fue el tiempo · 8\.0 s/);
+  const mark = nodes.find((n) => /^tl read/.test(n.className));
+  const visible = all(mark).filter((n) => n.className === "tl-l" || n.className === "tl-t");
+  assert.equal(visible.length, 0, "la marca de herramienta no muestra texto");
+  assert.ok(all(mark).some((n) => n.className === "sr-only" && n.textContent === "getLowStockProducts()"), "pero un lector de pantalla sí la oye");
+});
+
+test("el consumo muestra una línea resumen y deja el detalle dentro de un desplegable", async () => {
+  const answer = { ...reply({}, []), tokens: { prompt: 2112, completion: 95, total: 2207 } };
+  const app = load({ fetchImpl: backend(() => answer) });
+  await tick(); await tick();
+
+  await ask(app);
+
+  const details = all(app.document.getElementById("result")).find((n) => n.className === "consumo");
+  assert.equal(details.tagName, "details");
+  const summary = details.children[0];
+  assert.equal(summary.tagName, "summary");
+  assert.match(summary.textContent, /2.?207 tokens · entrada 2.?112 · salida 95/);
+  assert.ok(all(details).some((n) => n.className === "tk-list"), "las barras están dentro del desplegable");
+});
+
+// ---------- comparación con lo esperado ----------
+const cmpText = (app) => (all(app.document.getElementById("result")).find((n) => n.className === "cmp") || { textContent: "" }).textContent;
+
+test("si las herramientas coinciden con lo esperado solo se dice que coincide, sin repetir sus nombres", async () => {
+  const app = load({ fetchImpl: backend(() => reply({ getLowStockProducts: [] }, ["getLowStockProducts"])) });
+  await tick(); await tick();
+
+  await ask(app, "¿Qué productos tienen stock crítico?");
+
+  assert.equal(cmpText(app), "✓ Coincide con lo esperado");
+});
+
+test("si difieren se detalla lo esperado y lo real y se nombra el tipo de error", async () => {
+  const app = load({ fetchImpl: backend(() => reply({ createRestockOrder: { id: 1, items: [], skipped: [] } }, ["createRestockOrder"])) });
+  await tick(); await tick();
+
+  await ask(app, "¿Qué productos tienen stock crítico?");
+
+  const text = cmpText(app);
+  assert.match(text, /esperado getLowStockProducts\(\)/);
+  assert.match(text, /real createRestockOrder\(\)/);
+  assert.match(text, /✗ WRONG_TOOL/);
+});
+
+test("una pregunta que no es de los ejemplos no muestra comparación", async () => {
+  const app = load({ fetchImpl: backend(() => reply({}, [])) });
+  await tick(); await tick();
+
+  await ask(app, "una pregunta libre");
+
+  assert.equal(cmpText(app), "");
 });

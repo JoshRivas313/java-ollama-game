@@ -152,7 +152,7 @@
       });
       const table = el("table", "", null, el("caption", "sr-only", "Inventario actual"),
                        el("thead", "", null, head), el("tbody", "", null, ...rows));
-      const key = el("p", "lvl-key", "▮ stock   ▨ pendiente en la última orden   │ mínimo");
+      const key = el("p", "lvl-key", "▮ stock   ▨ pedido en la última orden   │ mínimo");
       key.setAttribute("aria-hidden", "true");
       wrap.className = "";
       wrap.replaceChildren(table, key);
@@ -246,33 +246,33 @@
   function timelineFrom(r) {
     const total = Math.max(r.executionTimeMs || 0, 0);
     const calls = (r.toolCalls || []).slice().sort((a, b) => a.atMs - b.atMs);
-    if (!calls.length) return [{ kind: "model", label: "El modelo responde sin usar herramientas", ms: total }];
+    if (!calls.length) return [{ kind: "model", label: "responde", ms: total }];
     const segs = [];
     let at = 0;
     calls.forEach((c, i) => {
       const ms = Math.max(c.atMs - at, 0);
-      segs.push({ kind: "model", label: i === 0 ? "El modelo decide qué usar" : "El modelo lee el resultado", ms });
+      segs.push({ kind: "model", label: i === 0 ? "decide" : "lee", ms });
       segs.push({ kind: c.failed ? "fail" : (ALL_TOOLS.find((t) => t.name === c.tool) || {}).kind === "write" ? "write" : "read",
                   label: c.tool + "()" + (c.failed ? " falló" : ""), ms: 0 });
       at = Math.max(c.atMs, at);
     });
-    segs.push({ kind: "model", label: "El modelo redacta la respuesta", ms: Math.max(total - at, 0) });
+    segs.push({ kind: "model", label: "redacta", ms: Math.max(total - at, 0) });
     return segs;
   }
   function renderTimeline(r) {
     const segs = timelineFrom(r);
     const total = segs.reduce((n, s) => n + s.ms, 0) || 1;
-    let start = 0;
-    // Cascada: cada fila coloca su barra donde ocurre dentro del tiempo total, así se ve qué parte se llevó el modelo.
+    // Una sola barra: el tiempo del modelo en tramos proporcionales y cada herramienta como una marca fina. El nombre de la
+    // herramienta ya sale en "Decisión" y en "Datos": aquí solo lo oye un lector de pantalla.
     const items = segs.map((s) => {
-      const track = el("span", "tl-track", null, el("span", "tl-fill"));
-      const li = el("li", "tl " + s.kind, null, el("span", "tl-l", s.label), track, el("span", "tl-t", s.ms ? fmtSecs(s.ms) : ""));
-      li.style.setProperty("--o", String(start / total));
+      const model = s.kind === "model";
+      const li = el("li", "tl " + s.kind, null, el("span", "tl-fill"), el("span", model ? "tl-l" : "sr-only", s.label),
+        model ? el("span", "tl-t", fmtSecs(s.ms)) : "");
       li.style.setProperty("--w", String(s.ms / total));
-      start += s.ms;
       return li;
     });
-    const fig = el("section", "timeline", null, el("p", "tl-h", "Dónde se fue el tiempo"), el("ol", "tl-bar", null, ...items));
+    const fig = el("section", "timeline", null, el("p", "tl-h", "Dónde se fue el tiempo · " + fmtSecs(r.executionTimeMs)),
+      el("ol", "tl-bar", null, ...items));
     fig.setAttribute("aria-label", "Dónde se fue el tiempo de la consulta");
     return fig;
   }
@@ -280,23 +280,21 @@
   const fmtInt = (n) => new Intl.NumberFormat("es-PE").format(n);
   // Importes muy pequeños (fracciones de centavo): dos cifras significativas, sin notación científica.
   const fmtCost = (currency, n) => currency + " " + new Intl.NumberFormat("es-PE", { maximumSignificantDigits: 2, maximumFractionDigits: 8 }).format(n);
-  // Paso "Consumo": tokens medidos por el modelo (no estimados) de esta consulta y el acumulado de la sesión.
-  function tokenStep(i, r) {
+  // Paso "Consumo": tokens medidos por el modelo (no estimados). Una línea resumen siempre visible; el detalle, plegado.
+  function tokenStep(i, n, r) {
     const kids = [];
     const t = r.tokens;
     if (!t) {
       kids.push(el("p", "callout", "El modelo no informó los tokens de esta consulta."));
     } else {
       const total = Math.max(t.total, 1);
-      const row = (label, n, cls) => {
+      const row = (label, v, cls) => {
         const track = el("span", "tk-track", null, el("span", "tk-fill " + cls));
-        track.style.setProperty("--w", String(n / total));
-        return el("li", "tk", null, el("span", "tk-l", label), track, el("span", "tk-n", fmtInt(n)));
+        track.style.setProperty("--w", String(v / total));
+        return el("li", "tk", null, el("span", "tk-l", label), track, el("span", "tk-n", fmtInt(v)));
       };
       kids.push(el("ul", "tk-list", null, row("Entrada", t.prompt, "in"), row("Salida", t.completion, "out")),
-        el("p", "tk-total", fmtInt(t.total) + " tokens en total"),
-        el("p", "hint", "La entrada son las instrucciones, la pregunta y los datos que devolvieron las herramientas; se reenvían " +
-          "en cada vuelta, por eso pesa mucho más que la salida."));
+        el("p", "hint", "La entrada incluye las instrucciones y los datos de las herramientas, y se reenvía en cada vuelta."));
     }
     // Costo: solo si quien despliega configuró tarifas. Siempre se rotula como estimación, nunca como un cobro.
     const c = r.cost;
@@ -310,7 +308,8 @@
       ? "Desde que abriste la página: " + fmtInt(session.queries) + (session.queries === 1 ? " consulta · " : " consultas · ") +
         fmtInt(session.prompt + session.completion) + " tokens"
       : "Desde que abriste la página: sin consultas con tokens todavía."));
-    return step(i, "06", "Consumo", "", ...kids);
+    const summary = t ? fmtInt(t.total) + " tokens · entrada " + fmtInt(t.prompt) + " · salida " + fmtInt(t.completion) : "sin cifras del modelo";
+    return step(i, n, "Consumo", "", el("details", "consumo", null, el("summary", "", summary), ...kids));
   }
 
   function renderAnswer(question, r) {
@@ -332,9 +331,10 @@
     if (expected) {
       const v = verdict(expected, r.toolsUsed);
       const ok = v === "CORRECT";
-      decisionKids.push(el("p", "cmp", null,
-        el("span", "", "esperado " + names(expected) + "  ·  real " + names(r.toolsUsed) + "  →  "),
-        el("span", ok ? "good" : "bad", ok ? "✓ correcto" : "✗ " + v)));
+      // Si coincide basta con decirlo: las herramientas ya se ven marcadas arriba. Solo si difieren se detalla qué se esperaba.
+      decisionKids.push(ok
+        ? el("p", "cmp", null, el("span", "good", "✓ Coincide con lo esperado"))
+        : el("p", "cmp", null, el("span", "", "esperado " + names(expected) + "  ·  real " + names(r.toolsUsed) + "  →  "), el("span", "bad", "✗ " + v)));
     }
     if (!r.toolsUsed.length) {
       decisionKids.push(r.intent === "OUT_OF_SCOPE"
@@ -350,27 +350,30 @@
     if (r.errors && r.errors.length) dataKids.push(fold("Errores de tools (" + r.errors.length + ")", r.errors.join("\n")));
     if (Object.keys(data).length) dataKids.push(fold("JSON completo devuelto por las tools", JSON.stringify(data, null, 2)));
 
-    // 04 · EFECTO
+    // 04 · EFECTO: solo si hubo un intento de escritura; una consulta de lectura lo dice en la línea de la respuesta.
     const skipped = created && Array.isArray(created.skipped) ? created.skipped : [];
     const effect = created
       ? el("p", "effect write", "■ Se creó la orden #" + created.id + " con " + created.items.length + " producto(s). Aparece en el libro mayor (B)."
           + (skipped.length ? " Se omitió " + skipped.map((s) => s.productName).join(", ") + ": ya alcanza el objetivo." : ""))
-      : wrote
-        ? el("p", "effect", "■ La herramienta de escritura falló: no se creó ninguna orden.")
-        : el("p", "effect", "○ Solo lectura: la base de datos no cambió.");
+      : wrote ? el("p", "effect", "■ La herramienta de escritura falló: no se creó ninguna orden.") : null;
 
     // 05 · RESPUESTA
-    const meta = [r.intent ? "intención " + r.intent : null, "⏱ " + fmtSecs(r.executionTimeMs), r.model].filter(Boolean).join("  ·  ");
+    const meta = [r.intent ? "intención " + r.intent : null, r.model, effect ? null : "solo lectura"].filter(Boolean).join("  ·  ");
+
+    // La numeración sigue a los pasos que de verdad se muestran.
+    let k = 1;
+    const num = () => String(++k).padStart(2, "0");
+    const steps = [
+      step(0, num(), "Decisión", r.toolsUsed.length ? "decision" : "alert", ...decisionKids),
+      step(1, num(), "Datos", Object.keys(data).length ? "verified" : "alert", ...dataKids)];
+    if (effect) steps.push(step(2, num(), "Efecto", created ? "decision" : "", effect));
+    steps.push(step(3, num(), "Respuesta", "", el("p", "msg", r.message || "(sin texto)"), el("p", "meta", meta)));
+    steps.push(tokenStep(4, num(), r));
 
     return el("article", "answer", null,
       el("p", "q", "“" + question + "”"),
       renderTimeline(r),
-      el("ol", "trace", null,
-        step(0, "02", "Decisión", r.toolsUsed.length ? "decision" : "alert", ...decisionKids),
-        step(1, "03", "Datos", Object.keys(data).length ? "verified" : "alert", ...dataKids),
-        step(2, "04", "Efecto", created ? "decision" : "", effect),
-        step(3, "05", "Respuesta", "", el("p", "msg", r.message || "(sin texto)"), el("p", "meta", meta)),
-        tokenStep(4, r)));
+      el("ol", "trace", null, ...steps));
   }
   function describeError(e) {
     const raw = e.message || "";

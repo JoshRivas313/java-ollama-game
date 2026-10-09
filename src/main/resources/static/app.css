@@ -179,25 +179,21 @@
   .answer { border-top: 2px solid var(--text); padding-top: var(--s-4); }
   .answer.error { border-top-color: var(--error); }
   .q { margin: 0 0 var(--s-3); font: var(--fs-data) var(--font-mono); color: var(--text-muted); }
-  /* Línea de tiempo: el tiempo total partido en tramos del modelo y marcas de herramienta */
-  .timeline { margin: 0 0 var(--s-4); }
+  /* Línea de tiempo: una sola barra con el tiempo del modelo en tramos y cada herramienta como una marca fina */
+  .timeline { margin: 0 0 var(--s-5); }
   .tl-h { margin: 0 0 var(--s-2); font: 700 var(--fs-label) var(--font-mono); text-transform: uppercase; letter-spacing: .1em; color: var(--text-muted); }
-  .tl-bar { list-style: none; margin: 0; padding: 0; }
-  .tl { display: grid; grid-template-columns: minmax(7rem, 15rem) 1fr 4.5rem; align-items: center; gap: var(--s-3);
-        padding: var(--s-1) 0; border-top: 1px solid var(--rule); font: var(--fs-data) var(--font-mono); }
-  .tl-track { position: relative; height: 14px; background: var(--surface-sunk); }
-  .tl-fill { position: absolute; top: 0; bottom: 0; left: calc(var(--o, 0) * 100%); width: max(calc(var(--w, 0) * 100%), 4px);
-             max-width: calc(100% - var(--o, 0) * 100%); background: var(--text-muted); }
+  .tl-bar { list-style: none; margin: 0; padding: 0; display: flex; gap: 2px; align-items: flex-start; }
+  .tl { display: flex; flex-direction: column; gap: var(--s-1); min-width: 0; font: var(--fs-data) var(--font-mono);
+        flex: calc(var(--w, 0) * 100) 1 0; }
+  .tl.model { min-width: 4.75rem; }
+  .tl.read, .tl.write, .tl.fail { flex: 0 0 8px; }
+  .tl-fill { display: block; height: 14px; background: var(--text-muted); }
   .tl.read .tl-fill { background: var(--verified); }
   .tl.write .tl-fill { background: var(--decision); }
   .tl.fail .tl-fill { background: var(--error); }
-  .tl.read .tl-l, .tl.write .tl-l, .tl.fail .tl-l { font-weight: 700; }
-  .tl-t { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
-  .tl-l { min-width: 0; }
-  @media (max-width: 700px) {
-    .tl { grid-template-columns: 1fr auto; row-gap: var(--s-1); }
-    .tl-track { grid-column: 1 / -1; grid-row: 2; }
-  }
+  .tl-l { color: var(--text-muted); }
+  .tl-t { font-weight: 700; font-variant-numeric: tabular-nums; }
+
   /* Leer una boleta */
   .receipt textarea { width: 100%; margin-top: var(--s-3); font: var(--fs-data) var(--font-mono); }
   .rc { margin-top: var(--s-4); border-top: 2px solid var(--text); padding-top: var(--s-3); }
@@ -208,8 +204,9 @@
   .rc-warn { margin: var(--s-3) 0 0; padding-left: var(--s-5); font-size: var(--fs-data); }
   .rc-warn li { margin-bottom: var(--s-1); }
   .rc tr.no-match td { color: var(--alert); }
-  /* Consumo de tokens: entrada y salida de la consulta */
-  .tk-list { list-style: none; margin: 0; padding: 0; }
+  /* Consumo de tokens: una línea resumen y el detalle plegado */
+  details.consumo > summary { cursor: pointer; font: 700 var(--fs-data) var(--font-mono); min-height: 32px; display: flex; align-items: center; }
+  .tk-list { list-style: none; margin: var(--s-3) 0 0; padding: 0; }
   .tk { display: grid; grid-template-columns: 5.5rem 1fr 6ch; gap: var(--s-3); align-items: center; padding: var(--s-1) 0;
         font: var(--fs-data) var(--font-mono); }
   .tk-track { position: relative; height: 14px; background: var(--surface-sunk); }
@@ -219,7 +216,6 @@
   .tk-n { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
   .tk-cost { list-style: none; margin: var(--s-3) 0 0; padding: 0; font: var(--fs-data) var(--font-mono); }
   .tk-cost li { padding: var(--s-1) 0; border-top: 1px solid var(--rule); }
-  .tk-total { margin: var(--s-2) 0 0; font: 700 var(--fs-data) var(--font-mono); }
   .tk-session { margin: var(--s-3) 0 0; font: var(--fs-data) var(--font-mono); color: var(--text-muted); }
   /* Registro: pasos conectados por la línea de traza (cada nodo es un paso de la corrida) */
   .trace { list-style: none; margin: var(--s-4) 0 0; padding: 0; }
@@ -277,13 +273,7 @@
   .ledger th.num, .ledger td.num { text-align: right; padding-right: 0; padding-left: var(--s-2);
                                    font-family: var(--font-mono); font-size: var(--fs-data); font-variant-numeric: tabular-nums;
                                    white-space: nowrap; }   /* una cifra nunca se parte en dos líneas */
-  .ledger tr.low td:first-child { box-shadow: inset 3px 0 0 var(--alert); padding-left: var(--s-3); }
   .low-tag { margin-left: var(--s-2); font: 700 var(--fs-label) var(--font-mono); letter-spacing: .06em; color: var(--alert); white-space: nowrap; }
-  /* Fila que tocó una herramienta en la última consulta: filete + etiqueta (el color nunca es la única señal). */
-  .ledger tr.touched td:first-child { box-shadow: inset 3px 0 0 var(--text-muted); padding-left: var(--s-3); }
-  .ledger tr.touched.write td:first-child { box-shadow: inset 3px 0 0 var(--decision); }
-  .ledger tr.low.touched td:first-child { box-shadow: inset 3px 0 0 var(--alert), inset 6px 0 0 var(--decision); padding-left: var(--s-4); }
-  .ledger tr.touched { background: var(--surface-sunk); }
   .touch-tag { margin-left: var(--s-2); font: 700 var(--fs-label) var(--font-mono); letter-spacing: .06em; color: var(--text-muted); white-space: nowrap; }
   .touched.write .touch-tag { color: var(--decision); }
   /* Nivel de stock bajo el nombre del producto */
