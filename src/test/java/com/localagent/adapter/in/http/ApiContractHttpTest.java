@@ -51,6 +51,7 @@ class ApiContractHttpTest {
     @MockitoBean AskAgentUseCase askAgent;
     @MockitoBean com.localagent.application.config.CostEstimator costEstimator;
     @MockitoBean EvaluateAgentUseCase evaluateAgent;
+    @MockitoBean com.localagent.application.port.in.CreateImageUseCase createImage;
     @MockitoBean com.localagent.application.port.in.TranscribeAudioUseCase transcribeAudio;
     @MockitoBean com.localagent.application.port.in.ReadReceiptUseCase readReceipt;
     @MockitoBean GetProductUseCase getProduct;
@@ -474,5 +475,69 @@ class ApiContractHttpTest {
         assertError(postAudio(new byte[]{1}, "?model=" + "a".repeat(65)), 400, "VALIDATION_ERROR");
         assertError(postAudio(new byte[]{1}, "?model=gemma4%20e2b"), 400, "VALIDATION_ERROR");
         org.mockito.Mockito.verifyNoInteractions(transcribeAudio);
+    }
+
+    // ---------- POST /api/images/create ----------
+
+    @Test
+    void crearUnaImagenDevuelveElSvgElModeloLasPiezasDescartadasYElTiempo() throws Exception {
+        when(createImage.create(any(), any())).thenReturn(new com.localagent.application.dto.CreatedImage(
+                "<svg xmlns=\"http://www.w3.org/2000/svg\"><circle/></svg>", "gemma4:e2b", 2, 61000));
+
+        postJson("/api/images/create", "{\"prompt\":\"un sol\",\"model\":\"gemma4:e2b\"}").andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.svg").value(org.hamcrest.Matchers.startsWith("<svg")))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.model").value("gemma4:e2b"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.removed").value(2))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.executionTimeMs").value(61000));
+    }
+
+    @Test
+    void laDescripcionYElModeloLleganAlCasoDeUsoTalComoSeEnviaron() throws Exception {
+        when(createImage.create(any(), any())).thenReturn(new com.localagent.application.dto.CreatedImage("<svg/>", "m", 0, 1));
+        ArgumentCaptor<String> prompt = ArgumentCaptor.forClass(String.class);
+        ArgumentCaptor<com.localagent.application.dto.AgentOptions> options = ArgumentCaptor.forClass(com.localagent.application.dto.AgentOptions.class);
+
+        postJson("/api/images/create", "{\"prompt\":\"un paisaje\",\"model\":\"gemma4:e2b\"}").andExpect(status().isOk());
+
+        org.mockito.Mockito.verify(createImage).create(prompt.capture(), options.capture());
+        assertEquals("un paisaje", prompt.getValue());
+        assertEquals("gemma4:e2b", options.getValue().model());
+        org.junit.jupiter.api.Assertions.assertFalse(options.getValue().thinking(), "dibujar no necesita razonar");
+    }
+
+    @Test
+    void laPeticionDeImagenSeValidaAntesDeLlegarAlModelo() throws Exception {
+        assertError(postJson("/api/images/create", "{\"prompt\":\"   \"}"), 400, "VALIDATION_ERROR");
+        assertError(postJson("/api/images/create", "{}"), 400, "VALIDATION_ERROR");
+        assertError(postJson("/api/images/create", "{\"prompt\":\"" + "a".repeat(301) + "\"}"), 400, "VALIDATION_ERROR");
+        assertError(postJson("/api/images/create", "{\"prompt\":\"x\",\"model\":\"a b\"}"), 400, "VALIDATION_ERROR");
+        assertError(postJson("/api/images/create", "{\"prompt\":123}"), 400, "MALFORMED_REQUEST");
+        org.mockito.Mockito.verifyNoInteractions(createImage);
+    }
+
+    @Test
+    void laDescripcionMaximaSeAcepta() throws Exception {
+        when(createImage.create(any(), any())).thenReturn(new com.localagent.application.dto.CreatedImage("<svg/>", "m", 0, 1));
+
+        postJson("/api/images/create", "{\"prompt\":\"" + "a".repeat(300) + "\"}").andExpect(status().isOk());
+    }
+
+    @Test
+    void erroresDeLaCreacionDeImagenesUsanElContratoComun() throws Exception {
+        org.mockito.Mockito.doThrow(new com.localagent.domain.exception.InvalidImageException("El modelo no devolvió un dibujo SVG."))
+                .when(createImage).create(any(), any());
+        assertError(postJson("/api/images/create", "{\"prompt\":\"x\"}"), 422, "BUSINESS_RULE_VIOLATION");
+
+        org.mockito.Mockito.doThrow(new com.localagent.application.exception.ModelUnavailableException("Ollama apagado", null))
+                .when(createImage).create(any(), any());
+        assertError(postJson("/api/images/create", "{\"prompt\":\"x\"}"), 503, "MODEL_UNAVAILABLE");
+
+        org.mockito.Mockito.doThrow(new com.localagent.application.exception.ModelBusyException())
+                .when(createImage).create(any(), any());
+        assertError(postJson("/api/images/create", "{\"prompt\":\"x\"}"), 429, "MODEL_BUSY");
+
+        org.mockito.Mockito.doThrow(new com.localagent.application.exception.AgentExecutionException("Error al ejecutar el modelo 'm'", null))
+                .when(createImage).create(any(), any());
+        assertError(postJson("/api/images/create", "{\"prompt\":\"x\"}"), 500, "AGENT_EXECUTION_ERROR");
     }
 }

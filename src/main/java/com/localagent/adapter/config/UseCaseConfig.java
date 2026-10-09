@@ -21,6 +21,9 @@ import com.localagent.application.usecase.GetRestockOrdersUseCaseImpl;
 import com.localagent.application.usecase.GetSalesSummaryUseCaseImpl;
 import com.localagent.application.config.CostEstimator;
 import com.localagent.application.config.ModelGate;
+import com.localagent.application.port.in.CreateImageUseCase;
+import com.localagent.application.port.out.ImageDrawerPort;
+import com.localagent.application.usecase.CreateImageUseCaseImpl;
 import com.localagent.application.port.in.TranscribeAudioUseCase;
 import com.localagent.application.port.out.SpeechTranscriberPort;
 import com.localagent.application.usecase.TranscribeAudioUseCaseImpl;
@@ -85,6 +88,12 @@ public class UseCaseConfig {
     @Bean
     TranscribeAudioUseCase transcribeAudioUseCase(SpeechTranscriberPort transcriber, ModelPolicy modelPolicy, ModelGate gate) {
         return new TranscribeAudioUseCaseImpl(transcriber, modelPolicy, gate);
+    }
+
+    /** Sin transacción a propósito: no toca la base y no debe retener la única conexión mientras espera al modelo. */
+    @Bean
+    CreateImageUseCase createImageUseCase(ImageDrawerPort drawer, ModelPolicy modelPolicy, ModelGate gate) {
+        return new CreateImageUseCaseImpl(drawer, modelPolicy, gate);
     }
 
     @Bean
