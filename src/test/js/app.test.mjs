@@ -27,7 +27,7 @@ class El {
   setAttribute(n, v) { this.attrs[n] = v; }
   getAttribute(n) { return this.attrs[n]; }
   addEventListener(t, f) { (this.listeners[t] ||= []).push(f); }
-  focus() {} scrollIntoView() {} click() {}
+  focus() { this.__focused = true; } scrollIntoView(o) { this.__scrolled = o || true; } click() {}
 }
 
 /** Carga app.js en un contexto aislado. `fetchImpl` simula el backend; devuelve lo necesario para inspeccionar. */
@@ -913,4 +913,62 @@ test("mientras el agente responde, Hablar queda deshabilitado porque el modelo a
 
   release(); await pending; await tick();
   assert.equal(rec(app).disabled, false);
+});
+
+// ---------- hallazgos de la ronda 1 de usabilidad ----------
+test("al terminar de leer una boleta su resultado se lleva a la vista y recibe el foco, como la respuesta principal", async () => {
+  const app = load({ fetchImpl: receiptBackend(() => receipt()) });
+  await tick(); await tick();
+
+  await readReceiptWith(app, "texto");
+
+  const out = app.document.getElementById("receipt-result");
+  assert.ok(out.__scrolled, "se desplaza hasta el resultado");
+  assert.equal(out.__focused, true, "recibe el foco para que el teclado y los lectores de pantalla sigan ahí");
+  assert.equal(out.getAttribute("tabindex"), undefined, "el atributo lo pone el HTML, no el script");
+});
+
+test("también un error de la boleta se lleva a la vista", async () => {
+  const app = load({ fetchImpl: receiptBackend(() => ({ status: 503, body: { success: false, error: "MODEL_UNAVAILABLE", message: "Ollama apagado" } })) });
+  await tick(); await tick();
+
+  await readReceiptWith(app, "texto");
+
+  assert.ok(app.document.getElementById("receipt-result").__scrolled);
+});
+
+test("solo un panel (Ejemplos o Leer una boleta) queda abierto a la vez", async () => {
+  const app = load();
+  await tick();
+  const ejemplos = app.document.getElementById("examples"), boleta = app.document.getElementById("receipt");
+  const fire = (node) => (node.listeners.toggle || []).forEach((f) => f());
+
+  boleta.open = true; ejemplos.open = true;
+  fire(boleta);
+  assert.equal(ejemplos.open, false, "abrir la boleta cierra los ejemplos");
+
+  ejemplos.open = true; boleta.open = true;
+  fire(ejemplos);
+  assert.equal(boleta.open, false, "abrir los ejemplos cierra la boleta");
+
+  boleta.open = false; ejemplos.open = true;
+  fire(boleta);
+  assert.equal(ejemplos.open, true, "cerrar la boleta no toca los ejemplos");
+});
+
+test("el anuncio para lectores de pantalla recorta una respuesta larga y deja intacta una corta", async () => {
+  const larga = "x".repeat(400), corta = "Hay 3 unidades.";
+  const answers = [{ ...reply({}, ["getProductByName"]), message: larga }, { ...reply({}, ["getProductByName"]), message: corta }];
+  const app = load({ fetchImpl: backend(() => answers.shift()) });
+  await tick(); await tick();
+
+  await ask(app);
+  app.timeoutFns.forEach((f) => f());
+  const dicho = app.document.getElementById("live").textContent;
+  assert.ok(dicho.length < 220, "no lee 400 caracteres: " + dicho.length);
+  assert.ok(dicho.endsWith("…"));
+
+  await ask(app);
+  app.timeoutFns.forEach((f) => f());
+  assert.ok(app.document.getElementById("live").textContent.endsWith(corta));
 });

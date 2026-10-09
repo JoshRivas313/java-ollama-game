@@ -441,6 +441,8 @@
       out.replaceChildren(box);
     } finally {
       receiptController = null; $("receipt-read").disabled = false; out.setAttribute("aria-busy", "false");
+      out.scrollIntoView({ block: "nearest" });
+      out.focus({ preventScroll: true });
     }
   }
   $("receipt-read").onclick = readReceipt;
@@ -597,8 +599,9 @@
       });
       touched = touchedFrom(r.data || {});
       res.replaceChildren(renderAnswer(question, r));
+      const said = (r.message || "").length > 140 ? r.message.slice(0, 140).trimEnd() + "…" : (r.message || "");
       announce("Respuesta lista. " + (r.toolsUsed.length ? "Herramientas usadas: " + r.toolsUsed.join(", ") + "." : "No se usaron herramientas.")
-               + " " + (r.message || ""));
+               + " " + said);
     } catch (e) {
       res.replaceChildren(renderError(question, e));
       announce(e.name === "AbortError" ? "Consulta cancelada." : "Error: " + describeError(e).title);
@@ -622,6 +625,9 @@
   });
   // En pantallas estrechas los ejemplos empiezan plegados para que el resultado quede cerca.
   if (matchMedia("(max-width: 700px)").matches) $("examples").open = false;
+  // Un solo panel abierto a la vez: así el panel de boletas no empuja hacia abajo la respuesta a una pregunta.
+  $("receipt").addEventListener("toggle", () => { if ($("receipt").open) $("examples").open = false; });
+  $("examples").addEventListener("toggle", () => { if ($("examples").open) $("receipt").open = false; });
 
   refreshNet();
   if (servedByBackend) {
