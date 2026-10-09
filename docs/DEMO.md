@@ -65,6 +65,19 @@ pulsa Preguntar". Tarda unos 3–9 s en transcribir.
 - **Plan B:** si el micrófono falla, escribe la pregunta: es la misma demo.
 - Hablar queda desactivado mientras el modelo responde, porque atiende una cosa a la vez.
 
+## Crear una imagen (opcional; no la hagas en vivo)
+
+Un dibujo tarda de **1 a 2 minutos** en CPU: demasiado para esperar delante del público. Recomendación: **genéralo antes** y ten el
+SVG descargado (botón "Descargar SVG") para mostrarlo; si quieres hacerlo en vivo, hazlo mientras hablas de otra cosa y asume la
+espera.
+
+- Los dos ejemplos del panel ("Paisaje andino" y "Gráfico de barras") son los que ya se probaron y salen bien. El paisaje encaja con
+  el lugar de la charla.
+- Qué decir: es un modelo pequeño dibujando en código, no un generador de fotos; por eso son formas simples. Y todo, otra vez, sin
+  salir de la laptop.
+- Cancelar no libera al modelo al instante: hasta que termine el dibujo, las preguntas recibirán "el modelo está ocupado".
+- Evita pedir logos con texto: sale pisado.
+
 ## Leer una boleta (opcional, la segunda demostración)
 
 Abre el panel **"Leer una boleta"**. Hay dos ejemplos cargables, cada uno cuenta algo distinto:

@@ -108,6 +108,8 @@ consulta como un registro de vuelo: pregunta → decisión del modelo → datos 
   y la orden creada lleva el sello `NUEVA`.
 - **Línea de tiempo** de cada consulta: una cascada que reparte el tiempo entre el modelo (decide, lee, redacta) y las
   herramientas, que duran milisegundos. Sale de `toolCalls` en la respuesta de la API.
+- **Crear una imagen** (panel plegable): describes un dibujo y Gemma lo hace en SVG, con espera de 1 a 2 minutos que se puede
+  cancelar; se muestra dentro de un `img` y se puede descargar como SVG.
 - **Hablar**: grabas la pregunta, Gemma la transcribe y el texto queda en la caja para que lo revises antes de preguntar.
 - **Leer una boleta** (panel plegable): pegas el texto de una boleta y la tabla muestra lo leído, si cuadra con el total y
   qué producto del inventario es cada línea.
@@ -133,6 +135,7 @@ Documentación interactiva: http://localhost:8080/swagger-ui/index.html
 | `GET /api/agent/evaluate/cases` | casos de evaluación por defecto |
 | `POST /api/receipts/read` | lee el texto de una boleta con el modelo y lo verifica (ver abajo); solo lee, no registra ventas |
 | `POST /api/voice/transcribe` | transcribe un audio WAV con el modelo (ver abajo); solo transcribe, no ejecuta lo que se dice |
+| `POST /api/images/create` | Gemma dibuja en SVG lo que se describe (ver abajo); el servidor reconstruye el dibujo con piezas permitidas |
 | `GET /api/products?page=&size=` | inventario paginado (máximo 100 por página) |
 | `GET /api/products/low-stock` | productos con stock crítico |
 | `GET /api/products/{id}` | un producto |
@@ -178,6 +181,28 @@ reconocimiento de voz del navegador (en Chrome suele enviar el audio a servidore
 
 Medido con la voz sintética de Windows (sin internet): «Cuántas unidades quedan del teclado Logitech» y su versión en inglés se
 transcribieron exactos con `gemma4:e2b`, en 3–9 s. **No está medido con un micrófono real, ruido ni acentos.**
+
+### Crear una imagen
+
+`POST /api/images/create` con `{"prompt": "un paisaje de montañas andinas", "model": "gemma4:e2b"}` (el modelo es opcional; la
+descripción, de 1 a 300 caracteres). Devuelve `{"svg": "…", "model": "…", "removed": 0, "executionTimeMs": …}`.
+
+**Qué es y qué no:** Gemma dibuja en **SVG** (código de dibujo vectorial): formas simples y reconocibles, no fotos. Generar imágenes
+de verdad con Ollama no es viable aquí: su generación de imágenes nació experimental solo en macOS (enero de 2026), pide modelos de
+varios GB y este equipo tiene unos 6 GB libres y ninguna GPU que funcione.
+
+**Seguridad:** un SVG puede llevar scripts, manejadores de eventos, estilos y recursos externos, y lo que escribe un modelo no es de
+fiar. El servidor **no devuelve lo que escribió el modelo**: lo reconstruye solo con elementos y atributos de una lista blanca
+(formas, texto y degradados), sin DOCTYPE ni entidades, con valores sin `url()` externas ni `javascript:`, y con límites de
+profundidad, de elementos y de tamaño. `removed` dice cuántas piezas se descartaron. Muestra el SVG siempre dentro de una etiqueta
+`img` (como hace la página), nunca insertado como HTML.
+
+**Tiempo:** a unos 12 tokens por segundo en CPU, un dibujo tarda **de 35 s a 2 minutos** (44–54 s los medidos con el modelo libre)
+y el tope de 1.800 tokens acota el peor caso a unos dos minutos y medio. Cancelar en la página deja de esperar, pero el modelo
+sigue dibujando en el servidor y estará ocupado hasta que termine.
+
+**Calidad medida** con `gemma4:e2b` en 4 descripciones: el paisaje andino y el gráfico de barras salen bien, un teclado
+aceptable, y un logo con texto sale flojo (texto pisado sobre las formas). Es una muestra pequeña.
 
 ### Reposición hasta un objetivo
 
@@ -274,6 +299,7 @@ Calienta el modelo con una pregunta antes de una demostración.
   del minuto.
 - **Rutas mal formadas** (por ejemplo con `%` inválido) pueden recibir un 400 en HTML de Tomcat, anterior a la aplicación.
 - **`/api/products/low-stock` no está paginado.**
+- **Imágenes:** son dibujos vectoriales simples, no fotos, y tardan de 1 a 2 minutos. El texto dentro del dibujo suele salir mal.
 - **Voz:** solo se probó con voz sintética. La página necesita permiso de micrófono y que se abra desde `localhost`; en el navegador
   integrado de algunas herramientas el micrófono está bloqueado.
 - **Leer boletas:** un modelo pequeño puede leer mal un número o duplicar una línea; por eso el servidor verifica y avisa. Solo
