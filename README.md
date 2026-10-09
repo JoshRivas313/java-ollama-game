@@ -108,6 +108,7 @@ consulta como un registro de vuelo: pregunta → decisión del modelo → datos 
   y la orden creada lleva el sello `NUEVA`.
 - **Línea de tiempo** de cada consulta: una cascada que reparte el tiempo entre el modelo (decide, lee, redacta) y las
   herramientas, que duran milisegundos. Sale de `toolCalls` en la respuesta de la API.
+- **Hablar**: grabas la pregunta, Gemma la transcribe y el texto queda en la caja para que lo revises antes de preguntar.
 - **Leer una boleta** (panel plegable): pegas el texto de una boleta y la tabla muestra lo leído, si cuadra con el total y
   qué producto del inventario es cada línea.
 - **Consumo** de cada consulta: tokens de entrada y de salida medidos por el modelo (con las vueltas de herramientas
@@ -131,6 +132,7 @@ Documentación interactiva: http://localhost:8080/swagger-ui/index.html
 | `POST /api/agent/evaluate` | compara herramientas esperadas y reales y la latencia por modelo |
 | `GET /api/agent/evaluate/cases` | casos de evaluación por defecto |
 | `POST /api/receipts/read` | lee el texto de una boleta con el modelo y lo verifica (ver abajo); solo lee, no registra ventas |
+| `POST /api/voice/transcribe` | transcribe un audio WAV con el modelo (ver abajo); solo transcribe, no ejecuta lo que se dice |
 | `GET /api/products?page=&size=` | inventario paginado (máximo 100 por página) |
 | `GET /api/products/low-stock` | productos con stock crítico |
 | `GET /api/products/{id}` | un producto |
@@ -160,6 +162,23 @@ son siempre los mismos y estables: una boleta escrita tipo OCR (`tecl. logitech 
 una de una sola línea que el modelo duplica. Cambiar las reglas del prompt solo cambia cuál de las dos falla. Son boletas
 inventadas, así que no es una tasa de acierto para boletas reales.
 
+### Preguntar con la voz
+
+`POST /api/voice/transcribe` con un archivo **WAV** como cuerpo (`Content-Type: audio/wav`, hasta 2 MB: más de un minuto a 16 kHz
+mono) y, si quieres, `?model=gemma4:e2b`. Devuelve `{"text": "…", "model": "…", "executionTimeMs": …}`. Gemma transcribe en tu
+equipo; **solo transcribe**: no ejecuta lo que se dice en el audio. Un modelo pequeño puede oír mal una palabra, así que la página
+deja el texto en la caja de pregunta para que lo revises antes de enviarlo.
+
+El servidor valida el audio antes de tocar al modelo: vacío (422), sin cabecera WAV (422) y mayor de 2 MB o sin `Content-Length`
+(413 `PAYLOAD_TOO_LARGE`, antes de leer el cuerpo, para que un archivo enorme no llene la memoria).
+
+En la página, el botón **Hablar** graba con el micrófono del navegador y lo convierte a WAV de 16 kHz mono ahí mismo. No usa el
+reconocimiento de voz del navegador (en Chrome suele enviar el audio a servidores de Google). La grabación se corta sola a los
+30 s y el micrófono se libera al terminar. Necesita abrir la página desde `http://localhost:8080`.
+
+Medido con la voz sintética de Windows (sin internet): «Cuántas unidades quedan del teclado Logitech» y su versión en inglés se
+transcribieron exactos con `gemma4:e2b`, en 3–9 s. **No está medido con un micrófono real, ruido ni acentos.**
+
 ### Reposición hasta un objetivo
 
 El modelo no hace cuentas: indica por producto el **stock objetivo** y el servidor calcula `objetivo − stock actual`.
@@ -183,6 +202,7 @@ en errores de validación). Los mensajes nunca incluyen texto interno del servid
 | `MODEL_BUSY` | 429 | el modelo ya atiende otra consulta (`Retry-After`) |
 | `MODEL_UNAVAILABLE` | 503 | Ollama apagado o modelo sin descargar |
 | `AGENT_EXECUTION_ERROR` | 500 | fallo del agente al ejecutar |
+| `PAYLOAD_TOO_LARGE` | 413 | el audio supera 2 MB o la petición no declara su tamaño |
 | `NOT_FOUND`, `METHOD_NOT_ALLOWED`, `HTTP_ERROR`, `INTERNAL_ERROR` | 404 / 405 / varios / 500 | ruteo y fallos no previstos |
 
 ## Arquitectura
@@ -254,6 +274,8 @@ Calienta el modelo con una pregunta antes de una demostración.
   del minuto.
 - **Rutas mal formadas** (por ejemplo con `%` inválido) pueden recibir un 400 en HTML de Tomcat, anterior a la aplicación.
 - **`/api/products/low-stock` no está paginado.**
+- **Voz:** solo se probó con voz sintética. La página necesita permiso de micrófono y que se abra desde `localhost`; en el navegador
+  integrado de algunas herramientas el micrófono está bloqueado.
 - **Leer boletas:** un modelo pequeño puede leer mal un número o duplicar una línea; por eso el servidor verifica y avisa. Solo
   se comparan con las primeras 100 filas del inventario.
 - **Ollama se actualiza solo** y reinicia su servidor sin la variable de CPU.

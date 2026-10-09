@@ -52,6 +52,19 @@ existe, no inventa), «Repón el Teclado Logitech hasta 5000 unidades» (el serv
 **Evítalas en vivo:** «¿Cuál fue el producto más vendido hoy y cuánto stock le queda?» encadena la segunda herramienta
 solo 2 de cada 10 veces, y «¿Debería reponer el Webcam HD? Solo dame tu opinión» no consulta nada y se niega a opinar.
 
+## Preguntar con la voz (opcional)
+
+Pulsa **Hablar**, di la pregunta y pulsa **Detener**. El texto aparece en la caja de pregunta y un aviso dice "Revisa el texto y
+pulsa Preguntar". Tarda unos 3–9 s en transcribir.
+
+- **Ensáyalo antes con tu micrófono y en la sala:** solo se probó con voz sintética. El ruido, el eco y tu acento pueden hacer
+  que oiga mal; por eso la pregunta no se envía sola y puedes corregir el texto.
+- **El navegador pide permiso la primera vez.** Concédelo antes de la charla, no delante del público.
+- **Qué decir:** el audio se transcribe con Gemma en tu laptop; no se usa el reconocimiento de voz del navegador, que en Chrome
+  suele mandar el audio a Google.
+- **Plan B:** si el micrófono falla, escribe la pregunta: es la misma demo.
+- Hablar queda desactivado mientras el modelo responde, porque atiende una cosa a la vez.
+
 ## Leer una boleta (opcional, la segunda demostración)
 
 Abre el panel **"Leer una boleta"**. Hay dos ejemplos cargables, cada uno cuenta algo distinto:
