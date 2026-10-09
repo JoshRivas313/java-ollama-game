@@ -32,10 +32,13 @@
       <label>modelo <input type="text" id="model" list="models" placeholder="por defecto" autocomplete="off" spellcheck="false">
         <datalist id="models"><option value="gemma4:e2b"><option value="gemma4:e4b"></datalist>
       </label>
+      <button class="btn btn-quiet" id="rec" type="button" aria-pressed="false" title="Se graba en el navegador y Gemma lo transcribe en tu equipo: el audio no sale de él">Hablar</button>
       <span class="spacer"></span>
       <button class="btn" id="cancel" type="button" hidden>Cancelar</button>
       <button class="btn btn-primary" id="send" type="button">Preguntar <kbd aria-hidden="true">Ctrl ⏎</kbd></button>
     </div>
+
+    <p id="voice-note" class="hint" role="status" hidden></p>
 
     <details class="examples" id="examples" open>
       <summary>Ejemplos</summary>

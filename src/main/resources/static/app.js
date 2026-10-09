@@ -447,12 +447,130 @@
   $("receipt-ex1").onclick = () => { $("receipt-text").value = RECEIPT_EXAMPLES.cuadra; };
   $("receipt-ex2").onclick = () => { $("receipt-text").value = RECEIPT_EXAMPLES.delivery; };
 
+  /* ---------- voz: se graba en el navegador, Gemma transcribe en tu equipo y tú confirmas el texto ---------- */
+  const MAX_REC_SECONDS = 30;       // el servidor admite más de un minuto; para una pregunta sobra y acota el tiempo del modelo
+  const REC_RATE = 16000;           // 16 kHz mono es lo que necesita el reconocimiento y mantiene el audio pequeño
+  let recorder = null, recStream = null, recTick = null, recStop = null, recStart = 0, transcribing = false;
+
+  // Pasa cualquier AudioBuffer a mono y a 16 kHz promediando (así no se cuelan frecuencias que sobran) y lo codifica como WAV.
+  const monoOf = (buf) => {
+    const out = new Float32Array(buf.length);
+    for (let c = 0; c < buf.numberOfChannels; c++) {
+      const d = buf.getChannelData(c);
+      for (let i = 0; i < buf.length; i++) out[i] += d[i] / buf.numberOfChannels;
+    }
+    return out;
+  };
+  const resampleTo = (samples, from, to) => {
+    if (from === to) return samples;
+    const ratio = from / to, out = new Float32Array(Math.max(1, Math.round(samples.length / ratio)));
+    for (let i = 0; i < out.length; i++) {
+      const a = Math.floor(i * ratio), b = Math.max(a + 1, Math.min(samples.length, Math.floor((i + 1) * ratio)));
+      let sum = 0;
+      for (let j = a; j < b && j < samples.length; j++) sum += samples[j];
+      out[i] = sum / Math.max(1, Math.min(b, samples.length) - a);
+    }
+    return out;
+  };
+  function encodeWav(samples, rate) {
+    const bytes = new ArrayBuffer(44 + samples.length * 2), v = new DataView(bytes);
+    const text = (at, s) => { for (let i = 0; i < s.length; i++) v.setUint8(at + i, s.charCodeAt(i)); };
+    text(0, "RIFF"); v.setUint32(4, 36 + samples.length * 2, true); text(8, "WAVE"); text(12, "fmt ");
+    v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);          // PCM, mono
+    v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+    text(36, "data"); v.setUint32(40, samples.length * 2, true);
+    for (let i = 0; i < samples.length; i++) v.setInt16(44 + i * 2, Math.round(Math.max(-1, Math.min(1, samples[i])) * 32767), true);
+    return new Uint8Array(bytes);
+  }
+
+  const voiceSupported = () => servedByBackend && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)
+    && typeof MediaRecorder !== "undefined" && typeof AudioContext !== "undefined";
+  function voiceNote(text, kind) {
+    const n = $("voice-note");
+    n.hidden = !text; n.textContent = text || "";
+    n.className = "hint" + (kind ? " " + kind : "");
+  }
+  function setRec(state) {   // idle | recording | transcribing
+    const b = $("rec");
+    b.setAttribute("aria-pressed", String(state === "recording"));
+    b.disabled = state === "transcribing";
+    b.className = "btn btn-quiet" + (state === "recording" ? " on" : "");
+    b.textContent = state === "recording" ? "Detener · 0:00" : state === "transcribing" ? "Transcribiendo…" : "Hablar";
+  }
+  function releaseMic() {
+    clearInterval(recTick); clearTimeout(recStop);
+    if (recStream) recStream.getTracks().forEach((t) => t.stop());   // apaga el micrófono: el indicador del navegador se va
+    recStream = null;
+  }
+  async function startRecording() {
+    voiceNote("");
+    try {
+      recStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch (e) {
+      const denied = e && (e.name === "NotAllowedError" || e.name === "SecurityError");
+      voiceNote(denied ? "No hay permiso para usar el micrófono. Permítelo en el navegador e inténtalo de nuevo."
+        : "No se encontró ningún micrófono.", "warn");
+      return;
+    }
+    const chunks = [];
+    recorder = new MediaRecorder(recStream);
+    recorder.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+    recorder.onstop = () => transcribe(chunks);
+    recorder.start();
+    recStart = performance.now();
+    setRec("recording");
+    voiceNote("Grabando… se transcribe en tu equipo; el audio no sale de él.");
+    recTick = setInterval(() => {
+      const s = Math.floor((performance.now() - recStart) / 1000);
+      $("rec").textContent = "Detener · " + Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+    }, 500);
+    recStop = setTimeout(stopRecording, MAX_REC_SECONDS * 1000);
+  }
+  function stopRecording() {
+    if (recorder && recorder.state !== "inactive") recorder.stop();
+    releaseMic();
+  }
+  async function transcribe(chunks) {
+    transcribing = true; setRec("transcribing");
+    voiceNote("Transcribiendo con el modelo local…");
+    try {
+      const ctx = new AudioContext();
+      let wav;
+      try {
+        const decoded = await ctx.decodeAudioData(await new Blob(chunks).arrayBuffer());
+        wav = encodeWav(resampleTo(monoOf(decoded), decoded.sampleRate, REC_RATE), REC_RATE);
+      } finally { if (ctx.close) ctx.close(); }
+      const model = $("model").value.trim();
+      const r = await api("/api/voice/transcribe" + (model ? "?model=" + encodeURIComponent(model) : ""),
+        { method: "POST", headers: { "Content-Type": "audio/wav" }, body: wav });
+      if (!r.text) {
+        voiceNote("No se entendió nada. Acércate al micrófono e inténtalo de nuevo.", "warn");
+        announce("No se entendió nada en el audio.");
+      } else {
+        // No se envía sola: el modelo puede oír mal una palabra, así que el texto queda en la caja para revisarlo.
+        $("msg").value = r.text; $("msg").focus();
+        voiceNote("Oído: «" + r.text + "». Revisa el texto y pulsa Preguntar.");
+        announce("Texto transcrito: " + r.text + ". Revísalo y pulsa Preguntar.");
+      }
+    } catch (e) {
+      voiceNote(describeError(e).title + (describeError(e).hint ? ". " + describeError(e).hint : ""), "warn");
+    } finally {
+      transcribing = false; setRec("idle");
+    }
+  }
+  if (voiceSupported()) {
+    $("rec").onclick = () => { if (transcribing) return; return recStream ? stopRecording() : startRecording(); };
+  } else {
+    $("rec").disabled = true;
+    $("rec").title = servedByBackend ? "Este navegador no puede grabar audio" : "Abre la página desde http://localhost:8080 para usar el micrófono";
+  }
+
   async function ask() {
     const question = $("msg").value.trim();
     if (!question || controller) return;
     controller = new AbortController();
     touched = new Map(); freshIds = new Set();   // las marcas y sellos son de la consulta anterior
-    $("send").disabled = true; $("cancel").hidden = false;
+    $("send").disabled = true; $("cancel").hidden = false; $("rec").disabled = true;   // el modelo atiende una cosa a la vez
     const res = $("result");
     const clock = el("div", "clock", "00:00");
     const hint = el("p", "wait-txt", "El modelo local está decidiendo qué herramienta usar y consultando la base de datos.");
@@ -489,7 +607,7 @@
       res.scrollIntoView({ block: "nearest" });
       res.focus({ preventScroll: true });
       clearInterval(timer); controller = null;
-      $("send").disabled = false; $("cancel").hidden = true;
+      $("send").disabled = false; $("cancel").hidden = true; $("rec").disabled = !voiceSupported() || transcribing;
       loadProducts(); loadOrders(); refreshStatus();
     }
   }

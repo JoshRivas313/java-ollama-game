@@ -33,14 +33,14 @@ class El {
 /** Carga app.js en un contexto aislado. `fetchImpl` simula el backend; devuelve lo necesario para inspeccionar. */
 const memory = new Map();
 const storage = { getItem: (k) => (memory.has(k) ? memory.get(k) : null), setItem: (k, v) => memory.set(k, String(v)) };
-function load({ protocol = "http:", fetchImpl = async () => json({ status: "READY", model: "gemma4:e4b", detail: "ok" }), onLine = true } = {}) {
+function load({ voice = {}, protocol = "http:", fetchImpl = async () => json({ status: "READY", model: "gemma4:e4b", detail: "ok" }), onLine = true } = {}) {
   const byId = new Map();
   const documentListeners = {};
   const fetched = [];
   const timeouts = [];
   const timeoutFns = [];
   const windowListeners = {};
-  const navigator = { onLine };
+  const navigator = { onLine, mediaDevices: voice.mediaDevices };
   const document = {
     hidden: false, documentElement: new El("html"),
     getElementById(id) {
@@ -61,6 +61,8 @@ function load({ protocol = "http:", fetchImpl = async () => json({ status: "READ
     matchMedia: () => ({ matches: false }), performance: { now: () => 0 },
     fetch: async (url, opts) => { fetched.push(String(url)); return fetchImpl(url, opts); },
     setInterval: () => 0, clearInterval() {}, clearTimeout: () => {}, setTimeout: (fn, ms) => { timeouts.push(ms); timeoutFns.push(fn); return timeouts.length; },
+    MediaRecorder: voice.MediaRecorder, AudioContext: voice.AudioContext,
+    Blob, Float32Array, Uint8Array, DataView, ArrayBuffer, encodeURIComponent,
     Intl, Date, console, AbortController, Promise, Map, Set, JSON, Object, String, Number, Boolean, Math, Array, Error,
   });
   vm.runInContext(APP_JS, ctx);
@@ -707,4 +709,208 @@ test("una pregunta que no es de los ejemplos no muestra comparación", async () 
   await ask(app, "una pregunta libre");
 
   assert.equal(cmpText(app), "");
+});
+
+// ---------- voz ----------
+/** Micrófono, grabadora y decodificador simulados; `log` deja ver qué hizo la página con ellos. */
+function fakeVoice({ samples = new Float32Array(48000).fill(0.25), rate = 48000, denyWith = null } = {}) {
+  const log = { stopped: 0, recorders: [] };
+  const track = { stop() { log.stopped++; } };
+  class Recorder {
+    constructor() { log.recorders.push(this); this.mimeType = "audio/webm"; }
+    start() { this.started = true; }
+    stop() { this.ondataavailable({ data: new Blob([new Uint8Array([1, 2, 3])]) }); this.onstop(); }
+  }
+  class Ctx {
+    async decodeAudioData() { return { numberOfChannels: 1, length: samples.length, sampleRate: rate, getChannelData: () => samples }; }
+    close() {}
+  }
+  const mediaDevices = { getUserMedia: async () => { if (denyWith) { const e = new Error("x"); e.name = denyWith; throw e; } return { getTracks: () => [track] }; } };
+  return { voice: { mediaDevices, MediaRecorder: Recorder, AudioContext: Ctx }, log };
+}
+/** Backend que contesta a la transcripción y recuerda lo recibido. */
+function voiceBackend(answer, posted = []) {
+  return async (url, opts) => {
+    url = String(url);
+    if (url.includes("/voice/transcribe")) { posted.push({ url, headers: opts.headers, body: opts.body }); const a = answer(); return a.status ? json(a.body, a.status) : json(a); }
+    return backend(() => reply({}, []))(url, opts);
+  };
+}
+const rec = (app) => app.document.getElementById("rec");
+const note = (app) => app.document.getElementById("voice-note");
+async function speak(app) {
+  await rec(app).onclick();           // empieza a grabar
+  await rec(app).onclick();           // detiene: se transcribe
+  for (let i = 0; i < 4; i++) await tick();
+}
+
+test("grabar y detener envía un WAV de 16 kHz mono y deja el texto en la caja de pregunta SIN enviarlo", async () => {
+  const { voice, log } = fakeVoice();
+  const posted = [], urls = [];
+  const app = load({ voice, fetchImpl: async (u, o) => { urls.push(String(u)); return voiceBackend(() => ({ text: "cuántas unidades quedan del teclado", model: "gemma4:e2b", executionTimeMs: 4000 }), posted)(u, o); } });
+  await tick(); await tick();
+
+  await speak(app);
+
+  assert.equal(posted.length, 1);
+  assert.equal(posted[0].url, "/api/voice/transcribe");
+  assert.equal(posted[0].headers["Content-Type"], "audio/wav");
+  const wav = posted[0].body, v = new DataView(wav.buffer, wav.byteOffset, wav.byteLength);
+  const tag = (at) => String.fromCharCode(wav[at], wav[at + 1], wav[at + 2], wav[at + 3]);
+  assert.deepEqual([tag(0), tag(8), tag(12), tag(36)], ["RIFF", "WAVE", "fmt ", "data"]);
+  assert.equal(v.getUint32(24, true), 16000, "16 kHz");
+  assert.equal(v.getUint16(22, true), 1, "mono");
+  assert.equal(v.getUint16(34, true), 16, "16 bits");
+  assert.equal(v.getUint32(40, true), 32000, "un segundo a 48 kHz queda en 16.000 muestras de 2 bytes");
+  assert.equal(wav.length, 44 + 32000);
+  assert.equal(v.getInt16(44, true), 8192, "0,25 de amplitud es 8192 en 16 bits");
+
+  assert.equal(app.document.getElementById("msg").value, "cuántas unidades quedan del teclado");
+  assert.ok(!urls.some((u) => u.includes("/agent/query")), "la pregunta NO se envía sola: el usuario la revisa");
+  assert.match(note(app).textContent, /Revisa el texto y pulsa Preguntar/);
+  assert.equal(log.stopped, 1, "el micrófono se apaga al terminar");
+  assert.equal(rec(app).textContent, "Hablar");
+  assert.equal(rec(app).disabled, false);
+});
+
+test("mientras graba el botón cambia a Detener con aria-pressed, y el aviso dice que el audio no sale del equipo", async () => {
+  const { voice } = fakeVoice();
+  const app = load({ voice, fetchImpl: voiceBackend(() => ({ text: "x", model: "m", executionTimeMs: 1 })) });
+  await tick(); await tick();
+
+  await rec(app).onclick();
+
+  assert.match(rec(app).textContent, /Detener/);
+  assert.equal(rec(app).getAttribute("aria-pressed"), "true");
+  assert.match(rec(app).className, /\bon\b/);
+  assert.match(note(app).textContent, /el audio no sale de él/);
+  assert.equal(note(app).hidden, false);
+});
+
+test("sin permiso de micrófono lo explica y el botón sigue disponible", async () => {
+  const { voice, log } = fakeVoice({ denyWith: "NotAllowedError" });
+  const posted = [];
+  const app = load({ voice, fetchImpl: voiceBackend(() => ({ text: "x" }), posted) });
+  await tick(); await tick();
+
+  await rec(app).onclick();
+
+  assert.match(note(app).textContent, /No hay permiso para usar el micrófono/);
+  assert.doesNotMatch(rec(app).textContent, /Detener|Transcribiendo/, "el botón no se queda en un estado de grabación");
+  assert.equal(rec(app).disabled, false);
+  assert.equal(log.recorders.length, 0, "no llegó a grabar");
+  assert.equal(posted.length, 0);
+});
+
+test("sin micrófono conectado lo dice con otro mensaje distinto al del permiso", async () => {
+  const { voice } = fakeVoice({ denyWith: "NotFoundError" });
+  const app = load({ voice, fetchImpl: voiceBackend(() => ({ text: "x" })) });
+  await tick(); await tick();
+
+  await rec(app).onclick();
+
+  assert.match(note(app).textContent, /No se encontró ningún micrófono/);
+});
+
+test("si el modelo no entendió nada se dice y no se toca la pregunta que ya había escrita", async () => {
+  const { voice } = fakeVoice();
+  const app = load({ voice, fetchImpl: voiceBackend(() => ({ text: "", model: "m", executionTimeMs: 1 })) });
+  await tick(); await tick();
+  app.document.getElementById("msg").value = "lo que ya había escrito";
+
+  await speak(app);
+
+  assert.match(note(app).textContent, /No se entendió nada/);
+  assert.equal(app.document.getElementById("msg").value, "lo que ya había escrito");
+  assert.equal(rec(app).textContent, "Hablar");
+});
+
+test("un error del servidor se muestra con su causa y el botón vuelve a estar disponible", async () => {
+  const { voice } = fakeVoice();
+  const app = load({ voice, fetchImpl: voiceBackend(() => ({ status: 429, body: { success: false, error: "MODEL_BUSY", message: "El modelo local está ocupado con otra consulta." } })) });
+  await tick(); await tick();
+
+  await speak(app);
+
+  assert.match(note(app).textContent, /El modelo está ocupado/);
+  assert.equal(rec(app).disabled, false);
+  assert.equal(rec(app).textContent, "Hablar");
+  assert.equal(app.document.getElementById("msg").value, "", "no se escribió nada en la pregunta");
+});
+
+test("envía el modelo elegido en la página como parámetro", async () => {
+  const { voice } = fakeVoice();
+  const posted = [];
+  const app = load({ voice, fetchImpl: voiceBackend(() => ({ text: "hola", model: "gemma4:e2b", executionTimeMs: 1 }), posted) });
+  await tick(); await tick();
+  app.document.getElementById("model").value = "gemma4:e2b";
+
+  await speak(app);
+
+  assert.equal(posted[0].url, "/api/voice/transcribe?model=gemma4%3Ae2b");
+});
+
+test("la grabación se corta sola a los 30 segundos para no ocupar al modelo con un audio larguísimo", async () => {
+  const { voice, log } = fakeVoice();
+  const posted = [];
+  const app = load({ voice, fetchImpl: voiceBackend(() => ({ text: "hola", model: "m", executionTimeMs: 1 }), posted) });
+  await tick(); await tick();
+
+  await rec(app).onclick();
+  const at = app.timeouts.lastIndexOf(30000);
+  assert.ok(at >= 0, "programa el corte a los 30 s: " + app.timeouts);
+  app.timeoutFns[at]();
+  for (let i = 0; i < 4; i++) await tick();
+
+  assert.equal(posted.length, 1, "al cortarse se transcribe lo grabado");
+  assert.equal(log.stopped, 1);
+});
+
+test("un audio estéreo a 44,1 kHz se mezcla a mono y baja a 16 kHz", async () => {
+  const left = new Float32Array(44100).fill(0.5), right = new Float32Array(44100).fill(-0.5);
+  const { voice } = fakeVoice();
+  voice.AudioContext = class { async decodeAudioData() { return { numberOfChannels: 2, length: 44100, sampleRate: 44100, getChannelData: (c) => (c ? right : left) }; } close() {} };
+  const posted = [];
+  const app = load({ voice, fetchImpl: voiceBackend(() => ({ text: "hola", model: "m", executionTimeMs: 1 }), posted) });
+  await tick(); await tick();
+
+  await speak(app);
+
+  const wav = posted[0].body, v = new DataView(wav.buffer, wav.byteOffset, wav.byteLength);
+  assert.equal(v.getUint32(40, true), 16000 * 2, "un segundo a 16 kHz");
+  assert.equal(v.getInt16(44, true), 0, "izquierdo y derecho opuestos se anulan al mezclar a mono");
+});
+
+test("sin soporte del navegador el botón queda deshabilitado y lo explica, y la página no falla", async () => {
+  const app = load({ fetchImpl: voiceBackend(() => ({ text: "x" })) });
+  await tick(); await tick();
+
+  assert.equal(rec(app).disabled, true);
+  assert.match(rec(app).title, /no puede grabar audio/);
+});
+
+test("una página abierta como archivo no ofrece el micrófono y dice cómo abrirla bien", async () => {
+  const { voice } = fakeVoice();
+  const app = load({ voice, protocol: "file:" });
+  await tick();
+
+  assert.equal(rec(app).disabled, true);
+  assert.match(rec(app).title, /localhost:8080/);
+});
+
+test("mientras el agente responde, Hablar queda deshabilitado porque el modelo atiende una cosa a la vez", async () => {
+  const { voice } = fakeVoice();
+  let release;
+  const gate = new Promise((r) => { release = r; });
+  const base = backend(() => reply({}, []));
+  const app = load({ voice, fetchImpl: async (u, o) => { if (String(u).includes("/agent/query")) await gate; return base(u, o); } });
+  await tick(); await tick();
+
+  app.document.getElementById("msg").value = "pregunta";
+  const pending = app.document.getElementById("send").onclick();
+  await tick();
+  assert.equal(rec(app).disabled, true);
+
+  release(); await pending; await tick();
+  assert.equal(rec(app).disabled, false);
 });
