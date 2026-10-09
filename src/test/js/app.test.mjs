@@ -972,3 +972,185 @@ test("el anuncio para lectores de pantalla recorta una respuesta larga y deja in
   app.timeoutFns.forEach((f) => f());
   assert.ok(app.document.getElementById("live").textContent.endsWith(corta));
 });
+
+// ---------- crear una imagen ----------
+const SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><circle cx="200" cy="150" r="80" fill="#ff8800"/></svg>';
+const drawing = (over = {}) => ({ svg: SVG, model: "gemma4:e2b", removed: 0, executionTimeMs: 54000, ...over });
+
+/** Backend simulado que además recuerda las peticiones de dibujo que recibió. */
+function imageBackend(answer, sent = []) {
+  return async (url, opts) => {
+    url = String(url);
+    if (url.includes("/images/create")) { sent.push(JSON.parse(opts.body)); const a = answer(); return a.status ? json(a.body, a.status) : json(a); }
+    return backend(() => reply({}, []))(url, opts);
+  };
+}
+const dom = (app, id) => app.document.getElementById(id);
+const imgOf = (app) => all(dom(app, "image-result")).find((n) => n.tagName === "img");
+async function drawWith(app, text) {
+  dom(app, "image-text").value = text;
+  await dom(app, "image-draw").onclick();
+  await tick();
+}
+
+test("un dibujo se muestra dentro de un img con el SVG como data URI y NUNCA como HTML", async () => {
+  const app = load({ fetchImpl: imageBackend(() => drawing()) });
+  await tick(); await tick();
+
+  await drawWith(app, "un sol naranja");
+
+  const img = imgOf(app);
+  assert.ok(img.src.startsWith("data:image/svg+xml;charset=utf-8,"), img.src.slice(0, 60));
+  const cuerpo = img.src.slice("data:image/svg+xml;charset=utf-8,".length);
+  assert.equal(decodeURIComponent(cuerpo), SVG, "el SVG viaja intacto");
+  for (const crudo of ["<", ">", '"', "#", " "]) assert.ok(!cuerpo.includes(crudo), "va codificado: no queda '" + crudo + "' sin codificar");
+  assert.match(img.alt, /Dibujo creado a partir de: un sol naranja/);
+  assert.ok(!all(dom(app, "image-result")).some((n) => n.tagName === "svg" || n.tagName === "circle"), "el SVG no se inserta en el documento");
+  assert.match(dom(app, "image-result").textContent, /54 s.*gemma4:e2b.*puede salir imperfecto/);
+});
+
+test("el dibujo se puede descargar como SVG con el mismo contenido", async () => {
+  const app = load({ fetchImpl: imageBackend(() => drawing()) });
+  await tick(); await tick();
+
+  await drawWith(app, "un sol");
+
+  const dl = all(dom(app, "image-result")).find((n) => n.tagName === "a");
+  assert.equal(dl.download, "dibujo.svg");
+  assert.equal(dl.href, imgOf(app).src);
+  assert.match(dl.textContent, /Descargar SVG/);
+});
+
+test("avisa de las piezas que el servidor descartó por seguridad y no dice nada si no descartó ninguna", async () => {
+  const answers = [drawing({ removed: 3 }), drawing({ removed: 0 })];
+  const app = load({ fetchImpl: imageBackend(() => answers.shift()) });
+  await tick(); await tick();
+
+  await drawWith(app, "un sol");
+  assert.match(dom(app, "image-result").textContent, /se descartaron 3 elemento\(s\)/);
+
+  await drawWith(app, "un sol");
+  assert.doesNotMatch(dom(app, "image-result").textContent, /descartaron/);
+});
+
+test("envía la descripción sin espacios sobrantes y el modelo elegido en la página", async () => {
+  const sent = [];
+  const app = load({ fetchImpl: imageBackend(() => drawing(), sent) });
+  await tick(); await tick();
+  dom(app, "model").value = "gemma4:e2b";
+
+  await drawWith(app, "   un paisaje  ");
+
+  assert.deepEqual(sent, [{ prompt: "un paisaje", model: "gemma4:e2b" }]);
+});
+
+test("una descripción vacía no llama al backend y lo explica", async () => {
+  const sent = [];
+  const app = load({ fetchImpl: imageBackend(() => drawing(), sent) });
+  await tick(); await tick();
+
+  await drawWith(app, "   ");
+
+  assert.equal(sent.length, 0);
+  assert.match(dom(app, "image-result").textContent, /Describe primero qué quieres dibujar/);
+});
+
+test("si el modelo no devolvió un dibujo utilizable se dice con un título claro y la causa", async () => {
+  const app = load({ fetchImpl: imageBackend(() => ({ status: 422, body: { success: false, error: "BUSINESS_RULE_VIOLATION", message: "El modelo no devolvió un dibujo SVG. Prueba con otra descripción." } })) });
+  await tick(); await tick();
+
+  await drawWith(app, "un sol");
+
+  const alert = all(dom(app, "image-result")).find((n) => n.getAttribute("role") === "alert");
+  assert.match(alert.textContent, /No se pudo crear el dibujo\. El modelo no devolvió un dibujo SVG/);
+  assert.doesNotMatch(alert.textContent, /El negocio no acepta/, "no usa el título genérico de reglas de negocio");
+});
+
+test("otros errores del servidor usan el mensaje común (modelo no disponible, ocupado)", async () => {
+  const app = load({ fetchImpl: imageBackend(() => ({ status: 503, body: { success: false, error: "MODEL_UNAVAILABLE", message: "Ollama no responde" } })) });
+  await tick(); await tick();
+
+  await drawWith(app, "un sol");
+
+  assert.match(dom(app, "image-result").textContent, /El modelo local no está disponible.*Ollama no responde/);
+  assert.equal(dom(app, "image-draw").disabled, false, "se puede reintentar");
+});
+
+test("mientras dibuja muestra reloj, la espera honesta y Cancelar, y bloquea lo demás que usa el modelo", async () => {
+  let release;
+  const gate = new Promise((r) => { release = r; });
+  const base = imageBackend(() => drawing());
+  const app = load({ fetchImpl: async (u, o) => { if (String(u).includes("/images/create")) await gate; return base(u, o); } });
+  await tick(); await tick();
+
+  dom(app, "image-text").value = "un sol";
+  const pending = dom(app, "image-draw").onclick();
+  await tick();
+
+  assert.match(dom(app, "image-result").textContent, /00:00/);
+  assert.match(dom(app, "image-result").textContent, /entre 1 y 2 minutos/);
+  assert.equal(dom(app, "image-cancel").hidden, false);
+  assert.equal(dom(app, "image-result").getAttribute("aria-busy"), "true");
+  for (const id of ["image-draw", "send", "receipt-read", "rec"]) assert.equal(dom(app, id).disabled, true, id + " queda bloqueado");
+
+  release(); await pending; await tick();
+  assert.equal(dom(app, "image-cancel").hidden, true);
+  assert.equal(dom(app, "image-draw").disabled, false);
+  assert.equal(dom(app, "send").disabled, false);
+  assert.equal(dom(app, "receipt-read").disabled, false);
+});
+
+test("cancelar aborta la petición y avisa de que el modelo seguirá ocupado hasta terminar", async () => {
+  const base = imageBackend(() => drawing());
+  const app = load({ fetchImpl: (u, o) => String(u).includes("/images/create")
+    ? new Promise((_, reject) => o.signal.addEventListener("abort", () => { const e = new Error("abort"); e.name = "AbortError"; reject(e); }))
+    : base(u, o) });
+  await tick(); await tick();
+
+  dom(app, "image-text").value = "un sol";
+  const pending = dom(app, "image-draw").onclick();
+  await tick();
+  dom(app, "image-cancel").onclick();
+  await pending; await tick();
+
+  assert.match(dom(app, "image-result").textContent, /Cancelado.*seguirá ocupado/);
+  assert.equal(dom(app, "image-draw").disabled, false);
+  assert.equal(dom(app, "image-cancel").hidden, true);
+});
+
+test("al terminar el resultado se lleva a la vista y recibe el foco, también con un error", async () => {
+  const app = load({ fetchImpl: imageBackend(() => drawing()) });
+  await tick(); await tick();
+  await drawWith(app, "un sol");
+  assert.ok(dom(app, "image-result").__scrolled);
+  assert.equal(dom(app, "image-result").__focused, true);
+
+  const mal = load({ fetchImpl: imageBackend(() => ({ status: 503, body: { success: false, error: "MODEL_UNAVAILABLE", message: "x" } })) });
+  await tick(); await tick();
+  await drawWith(mal, "un sol");
+  assert.ok(dom(mal, "image-result").__scrolled);
+});
+
+test("los dos ejemplos cargan una descripción que ya se probó con el modelo", async () => {
+  const app = load({ fetchImpl: imageBackend(() => drawing()) });
+  await tick(); await tick();
+
+  dom(app, "image-ex1").onclick();
+  assert.match(dom(app, "image-text").value, /paisaje de montañas andinas/);
+  dom(app, "image-ex2").onclick();
+  assert.match(dom(app, "image-text").value, /gráfico de barras/);
+});
+
+test("solo un panel de los tres (Ejemplos, Leer una boleta, Crear una imagen) queda abierto a la vez", async () => {
+  const app = load();
+  await tick();
+  const ids = ["examples", "receipt", "image"];
+  const fire = (id) => (dom(app, id).listeners.toggle || []).forEach((f) => f());
+
+  for (const abierto of ids) {
+    ids.forEach((id) => { dom(app, id).open = true; });
+    fire(abierto);
+    for (const otro of ids.filter((i) => i !== abierto)) assert.equal(dom(app, otro).open, false, "abrir " + abierto + " cierra " + otro);
+    assert.equal(dom(app, abierto).open, true);
+  }
+});

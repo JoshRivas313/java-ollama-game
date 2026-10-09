@@ -567,6 +567,76 @@
     $("rec").title = servedByBackend ? "Este navegador no puede grabar audio" : "Abre la página desde http://localhost:8080 para usar el micrófono";
   }
 
+  /* ---------- crear una imagen: Gemma dibuja en SVG y el servidor lo reconstruye con piezas permitidas ---------- */
+  const IMAGE_EXAMPLES = {
+    paisaje: "Un paisaje de montañas andinas con un sol al atardecer",
+    grafico: "Un gráfico de barras con tres barras de distinta altura y colores"
+  };
+  let imageController = null, imageTick = null;
+  // El SVG nunca se inserta como HTML: viaja como data URI dentro de un <img>, donde el navegador además no ejecuta scripts.
+  const svgUri = (svg) => "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+  function renderImage(r, prompt) {
+    const uri = svgUri(r.svg);
+    const img = el("img", "dibujo-img");
+    img.src = uri;
+    img.alt = "Dibujo creado a partir de: " + prompt;
+    const dl = el("a", "btn btn-quiet", "Descargar SVG");
+    dl.href = uri; dl.download = "dibujo.svg";
+    const kids = [img, el("figcaption", "", null, el("p", "meta", "⏱ " + fmtSecs(r.executionTimeMs) + "  ·  " + r.model + "  ·  dibujo vectorial hecho por la IA, puede salir imperfecto"))];
+    if (r.removed > 0) kids[1].append(el("p", "hint", "Por seguridad se descartaron " + r.removed + " elemento(s) del dibujo que no están permitidos."));
+    kids[1].append(el("div", "row", null, dl));
+    return el("figure", "dibujo", null, ...kids);
+  }
+  async function drawImage() {
+    const prompt = $("image-text").value.trim();
+    const out = $("image-result");
+    if (!prompt) { out.replaceChildren(el("p", "callout", "Describe primero qué quieres dibujar.")); return; }
+    if (imageController) return;
+    imageController = new AbortController();
+    const idle = () => {
+      imageController = null; clearInterval(imageTick);
+      $("image-draw").disabled = false; $("image-cancel").hidden = true; out.setAttribute("aria-busy", "false");
+      $("send").disabled = !!controller; $("receipt-read").disabled = !!receiptController;
+      $("rec").disabled = !voiceSupported() || transcribing || !!controller;
+    };
+    // El modelo atiende una cosa a la vez: mientras dibuja, lo demás que lo usa queda bloqueado.
+    ["image-draw", "send", "receipt-read", "rec"].forEach((id) => { $(id).disabled = true; });
+    $("image-cancel").hidden = false; out.setAttribute("aria-busy", "true");
+    const clock = el("div", "clock", "00:00");
+    out.replaceChildren(el("div", "waiting", null, clock, el("div", "wait-bar"),
+      el("p", "wait-txt", "Gemma está dibujando. Suele tardar entre 1 y 2 minutos en CPU; puedes cancelar.")));
+    announce("Dibujando. Puede tardar entre 1 y 2 minutos.");
+    const t0 = performance.now();
+    imageTick = setInterval(() => { clock.textContent = fmtClock(Math.round((performance.now() - t0) / 1000)); }, 500);
+    try {
+      const body = { prompt };
+      const model = $("model").value.trim();
+      if (model) body.model = model;
+      const r = await api("/api/images/create", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: imageController.signal });
+      out.replaceChildren(renderImage(r, prompt));
+      announce("Dibujo listo.");
+    } catch (e) {
+      if (e.name === "AbortError") {
+        out.replaceChildren(el("p", "callout", "Cancelado. El modelo termina el dibujo aunque canceles, así que seguirá ocupado hasta unos 2 minutos."));
+        announce("Dibujo cancelado.");
+      } else {
+        // El 422 de aquí es "el modelo no devolvió un dibujo utilizable": con el título genérico de negocio no se entendería.
+        const d = e.code === "BUSINESS_RULE_VIOLATION" ? { title: "No se pudo crear el dibujo", hint: e.message } : describeError(e);
+        const box = el("div", "callout", null, el("strong", "", d.title + ". "), d.hint);
+        box.setAttribute("role", "alert");
+        out.replaceChildren(box);
+      }
+    } finally {
+      idle();
+      out.scrollIntoView({ block: "nearest" });
+      out.focus({ preventScroll: true });
+    }
+  }
+  $("image-draw").onclick = drawImage;
+  $("image-cancel").onclick = () => imageController && imageController.abort();
+  $("image-ex1").onclick = () => { $("image-text").value = IMAGE_EXAMPLES.paisaje; };
+  $("image-ex2").onclick = () => { $("image-text").value = IMAGE_EXAMPLES.grafico; };
+
   async function ask() {
     const question = $("msg").value.trim();
     if (!question || controller) return;
@@ -626,8 +696,9 @@
   // En pantallas estrechas los ejemplos empiezan plegados para que el resultado quede cerca.
   if (matchMedia("(max-width: 700px)").matches) $("examples").open = false;
   // Un solo panel abierto a la vez: así el panel de boletas no empuja hacia abajo la respuesta a una pregunta.
-  $("receipt").addEventListener("toggle", () => { if ($("receipt").open) $("examples").open = false; });
-  $("examples").addEventListener("toggle", () => { if ($("examples").open) $("receipt").open = false; });
+  ["examples", "receipt", "image"].forEach((id) => $(id).addEventListener("toggle", () => {
+    if ($(id).open) ["examples", "receipt", "image"].filter((o) => o !== id).forEach((o) => { $(o).open = false; });
+  }));
 
   refreshNet();
   if (servedByBackend) {

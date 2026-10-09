@@ -165,7 +165,7 @@
 
   /* 7 · Resultado */
   #result { margin-top: var(--s-6); }
-  #result:focus, #receipt-result:focus { outline: none; }
+  #result:focus, #receipt-result:focus, #image-result:focus { outline: none; }
   .waiting { border-top: 2px solid var(--text); padding-top: var(--s-4); }
   .clock { font: 700 2.25rem/1 var(--font-mono); font-variant-numeric: tabular-nums; }
   .clock::after { content: "▍"; color: var(--decision); margin-left: var(--s-2); animation: blink 1.1s steps(2) infinite; }
@@ -199,8 +199,13 @@
   #rec.on::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: var(--s-2); background: var(--error);
                     animation: blink 1.1s steps(2) infinite; }
   #voice-note.warn { color: var(--alert); }
+  /* Crear una imagen: el dibujo va sobre papel blanco para que sus colores no dependan del tema */
+  .dibujo { margin: var(--s-4) 0 0; border-top: 2px solid var(--text); padding-top: var(--s-3); }
+  .dibujo-img { display: block; width: 100%; height: auto; max-height: 420px; object-fit: contain; background: #fff;
+                border: 1px solid var(--rule-strong); }
+  .dibujo figcaption { margin-top: var(--s-2); }
   /* Leer una boleta */
-  .receipt textarea { width: 100%; margin-top: var(--s-3); font: var(--fs-data) var(--font-mono); }
+  .receipt textarea, .image textarea { width: 100%; margin-top: var(--s-3); font: var(--fs-data) var(--font-mono); }
   .rc { margin-top: var(--s-4); border-top: 2px solid var(--text); padding-top: var(--s-3); }
   .rc-status { margin: 0; font: 700 var(--fs-body) var(--font-mono); }
   .rc-status.ok { color: var(--verified); }
@@ -311,7 +316,7 @@
 
   /* Texto largo sin espacios (URLs, identificadores, respuestas del modelo): se parte en lugar de ensanchar la página. */
   .layout > * { min-width: 0; }
-  .rc-warn li, .rc-sums, .tl-l, .msg, .q, .hint, .callout, .effect, .data-h, .meta, .cmp, td, .order li, .note, .wait-txt { overflow-wrap: anywhere; }
+  .rc-warn li, .rc-sums, .dibujo figcaption, .tl-l, .msg, .q, .hint, .callout, .effect, .data-h, .meta, .cmp, td, .order li, .note, .wait-txt { overflow-wrap: anywhere; }
   .ledger table, table.mini { max-width: 100%; }
   table.mini { display: block; overflow-x: auto; }   /* una tabla ancha se desplaza dentro de su caja, no la página */
 
