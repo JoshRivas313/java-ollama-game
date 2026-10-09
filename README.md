@@ -108,6 +108,8 @@ consulta como un registro de vuelo: pregunta → decisión del modelo → datos 
   y la orden creada lleva el sello `NUEVA`.
 - **Línea de tiempo** de cada consulta: una cascada que reparte el tiempo entre el modelo (decide, lee, redacta) y las
   herramientas, que duran milisegundos. Sale de `toolCalls` en la respuesta de la API.
+- **Leer una boleta** (panel plegable): pegas el texto de una boleta y la tabla muestra lo leído, si cuadra con el total y
+  qué producto del inventario es cada línea.
 - **Consumo** de cada consulta: tokens de entrada y de salida medidos por el modelo (con las vueltas de herramientas
   incluidas), el acumulado desde que abriste la página y, si configuraste tarifas, el costo estimado.
 - **Barras de stock** bajo cada producto: stock actual, mínimo y, punteado, lo pendiente en la última orden (las órdenes
@@ -128,6 +130,7 @@ Documentación interactiva: http://localhost:8080/swagger-ui/index.html
 | `GET /api/agent/status` | si el modelo está disponible |
 | `POST /api/agent/evaluate` | compara herramientas esperadas y reales y la latencia por modelo |
 | `GET /api/agent/evaluate/cases` | casos de evaluación por defecto |
+| `POST /api/receipts/read` | lee el texto de una boleta con el modelo y lo verifica (ver abajo); solo lee, no registra ventas |
 | `GET /api/products?page=&size=` | inventario paginado (máximo 100 por página) |
 | `GET /api/products/low-stock` | productos con stock crítico |
 | `GET /api/products/{id}` | un producto |
@@ -141,6 +144,21 @@ curl -X POST localhost:8080/api/agent/query -H "Content-Type: application/json" 
 
 > En Git Bash de Windows los acentos en un JSON escrito en la línea de comandos pueden dar 400: envía el JSON desde un
 > archivo UTF-8 con `--data-binary @archivo.json`.
+
+### Leer una boleta
+
+`POST /api/receipts/read` con `{"text": "…", "model": "gemma4:e2b"}` (el modelo es opcional; el texto, hasta 4.000
+caracteres). El modelo extrae productos, cantidades y precios; **el servidor no se fía de lo que lee**: recalcula los
+importes, compara la suma de las líneas con el total que dice la boleta, y busca cada línea en el inventario. `warnings` dice
+qué no cuadra (suma distinta del total, línea repetida, producto desconocido, dato que el modelo no informó).
+
+Un total que no cuadra no siempre es un error de lectura: la boleta puede traer IGV, descuento o delivery que no son
+líneas de producto, y el aviso lo dice. Solo lee: no registra ventas ni cambia el stock.
+
+Medido con `gemma4:e2b` en 6 boletas de formatos distintos (18 lecturas): 15 de 18 exactas y 7–17 s por lectura. Los fallos
+son siempre los mismos y estables: una boleta escrita tipo OCR (`tecl. logitech 3u`, que a veces se lee con cantidad 1) y
+una de una sola línea que el modelo duplica. Cambiar las reglas del prompt solo cambia cuál de las dos falla. Son boletas
+inventadas, así que no es una tasa de acierto para boletas reales.
 
 ### Reposición hasta un objetivo
 
@@ -236,6 +254,8 @@ Calienta el modelo con una pregunta antes de una demostración.
   del minuto.
 - **Rutas mal formadas** (por ejemplo con `%` inválido) pueden recibir un 400 en HTML de Tomcat, anterior a la aplicación.
 - **`/api/products/low-stock` no está paginado.**
+- **Leer boletas:** un modelo pequeño puede leer mal un número o duplicar una línea; por eso el servidor verifica y avisa. Solo
+  se comparan con las primeras 100 filas del inventario.
 - **Ollama se actualiza solo** y reinicia su servidor sin la variable de CPU.
 
 ## Licencia

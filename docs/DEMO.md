@@ -52,6 +52,21 @@ existe, no inventa), «Repón el Teclado Logitech hasta 5000 unidades» (el serv
 **Evítalas en vivo:** «¿Cuál fue el producto más vendido hoy y cuánto stock le queda?» encadena la segunda herramienta
 solo 2 de cada 10 veces, y «¿Debería reponer el Webcam HD? Solo dame tu opinión» no consulta nada y se niega a opinar.
 
+## Leer una boleta (opcional, la segunda demostración)
+
+Abre el panel **"Leer una boleta"**. Hay dos ejemplos cargables, cada uno cuenta algo distinto:
+
+| Ejemplo | Qué pasa | Qué decir |
+|---|---|---|
+| "Ejemplo que cuadra" | Lee 3 líneas, las asocia al inventario y marca **✓ Cuadra** (1.170) | El modelo convierte texto desordenado en datos |
+| "Ejemplo con delivery" | Lee 2 productos y marca **⚠ No cuadra**: las líneas suman 1.200 y la boleta dice 1.215 | El modelo no se corrige solo: el código lo vigila y nombra la diferencia (el delivery) |
+
+Tarda unos 8–12 s con el modelo caliente. Es **solo lectura**: no registra ventas ni toca el stock.
+
+El mensaje fuerte para la charla es el segundo: una boleta es justo el tipo de documento que no quieres subir a un servicio
+externo, y aquí un modelo pequeño la lee sin salir de la laptop y el servidor comprueba lo que dice. Si alguien pregunta por la
+fiabilidad: en las pruebas, 15 de 18 lecturas exactas con boletas inventadas, y los errores salen como avisos, no en silencio.
+
 ## El momento del Wi-Fi
 
 1. Apaga el Wi-Fi **antes** de lanzar una pregunta, con la página ya cargada. El indicador de red pasa a un cable cortado
