@@ -50,6 +50,7 @@ final class ReceiptVerifier {
             lines.add(new ReceiptResult.Line(description, quantity, unitPrice, lineTotal, match));
         }
         computed = round2(computed);
+        warnDuplicates(lines, warnings);
 
         Double declared = extraction.declaredTotal();
         // En centavos enteros: restar decimales binarios (99.99 - 100.0 = 0.010000000000005) dejaría fuera el margen justo.
@@ -63,6 +64,21 @@ final class ReceiptVerifier {
                     .formatted(num(computed), num(declared), num(round2(declared - computed))));
         }
         return new Verified(List.copyOf(lines), computed, balanced, List.copyOf(warnings));
+    }
+
+    /**
+     * Un modelo pequeño a veces repite una línea. Dos líneas idénticas pueden ser reales (el mismo producto comprado dos
+     * veces), así que solo se avisa; la suma frente al total dice si sobra una.
+     */
+    private static void warnDuplicates(List<ReceiptResult.Line> lines, List<String> warnings) {
+        java.util.Map<String, List<ReceiptResult.Line>> groups = new java.util.LinkedHashMap<>();
+        for (ReceiptResult.Line l : lines) {
+            groups.computeIfAbsent(String.join(" ", tokens(l.description())) + "|" + l.quantity() + "|" + l.unitPrice(),
+                    k -> new ArrayList<>()).add(l);
+        }
+        groups.values().stream().filter(g -> g.size() > 1).forEach(g -> warnings.add(
+                "«%s» aparece más de una vez con la misma cantidad y precio: ¿es una línea repetida por error?"
+                        .formatted(g.get(0).description())));
     }
 
     /**

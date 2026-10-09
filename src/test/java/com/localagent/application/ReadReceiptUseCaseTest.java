@@ -135,6 +135,25 @@ class ReadReceiptUseCaseTest {
         assertTrue(ambiguo.warnings().stream().anyMatch(w -> w.contains("más de un producto")), ambiguo.warnings().toString());
     }
 
+    // Caso real: el modelo devolvió dos veces "Mouse Logitech 10 x 60" en una boleta de una sola línea (suma 1200, total 600).
+    @Test
+    void unaLineaRepetidaSeAvisaConSuNombreYLaSumaLaDelata() {
+        ReceiptResult r = read(new ReceiptExtraction(List.of(line("Mouse Logitech", 10.0, 60.0), line("mouse  logitech", 10.0, 60.0)),
+                600.0, "m"));
+
+        assertFalse(r.balanced());
+        assertEquals(1, r.warnings().stream().filter(w -> w.contains("más de una vez")).count(), "un aviso por línea repetida, no uno por copia");
+        assertTrue(r.warnings().stream().anyMatch(w -> w.contains("suman 1200") && w.contains("dice 600")), r.warnings().toString());
+    }
+
+    @Test
+    void dosLineasDelMismoProductoConPrecioOCantidadDistintosNoSeTomanPorRepetidas() {
+        ReceiptResult r = read(new ReceiptExtraction(List.of(line("Webcam HD", 1.0, 120.0), line("Webcam HD", 2.0, 120.0)), 360.0, "m"));
+
+        assertTrue(r.balanced());
+        assertTrue(r.warnings().isEmpty(), r.warnings().toString());
+    }
+
     @Test
     void laCoincidenciaIgnoraAcentosMayusculasYPuntuacion() {
         ReceiptResult r = read(new ReceiptExtraction(List.of(line("  CAMARA,  ip. ", 1.0, 10.0), line("WEBCAM - hd", 1.0, 10.0)), 20.0, "m"));
