@@ -164,6 +164,19 @@ public class GlobalExceptionHandler {
                 "Ocurrió un error interno. Revisa el registro de la aplicación.");
     }
 
+    /**
+     * La misma traducción para quien responde fuera de una petición normal (un flujo SSE ya empezó a responder 200 y no puede
+     * cambiar el estado): devuelve el estado y el cuerpo que habría tenido el error.
+     */
+    ResponseEntity<ErrorResponse> translate(Exception e) {
+        if (e instanceof ModelBusyException busy) return modelBusy(busy);
+        if (e instanceof ModelNotAllowedException na) return modelNotAllowed(na);
+        if (e instanceof ModelUnavailableException mu) return modelUnavailable(mu);
+        if (e instanceof AgentExecutionException ae) return agentFailure(ae);
+        if (e instanceof DomainException de) return businessRule(de);
+        return unexpected(e);
+    }
+
     private static ResponseEntity<ErrorResponse> build(HttpStatus status, ErrorCode code, String message) {
         return ResponseEntity.status(status).body(ErrorResponse.of(code, message));
     }

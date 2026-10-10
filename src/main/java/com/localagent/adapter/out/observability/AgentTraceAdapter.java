@@ -1,6 +1,8 @@
 package com.localagent.adapter.out.observability;
 
 import com.localagent.application.dto.AgentTrace;
+import com.localagent.application.dto.Progress;
+import com.localagent.application.dto.ProgressListener;
 import com.localagent.application.port.out.AgentTracePort;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -27,9 +29,16 @@ public class AgentTraceAdapter implements AgentTracePort {
         boolean attemptedWrite;
         final long startNanos = System.nanoTime();
         final List<AgentTrace.ToolCall> calls = new ArrayList<>();
+        final ProgressListener listener;
+
+        State(ProgressListener listener) {
+            this.listener = listener;
+        }
 
         void record(String tool, boolean failed) {
-            calls.add(new AgentTrace.ToolCall(tool, (System.nanoTime() - startNanos) / 1_000_000, failed));
+            long atMs = (System.nanoTime() - startNanos) / 1_000_000;
+            calls.add(new AgentTrace.ToolCall(tool, atMs, failed));
+            listener.on(new Progress("TOOL", tool, failed, atMs));
         }
     }
 
@@ -37,7 +46,12 @@ public class AgentTraceAdapter implements AgentTracePort {
 
     @Override
     public void begin() {
-        current.set(new State());
+        begin(ProgressListener.NONE);
+    }
+
+    @Override
+    public void begin(ProgressListener listener) {
+        current.set(new State(listener));
     }
 
     @Override

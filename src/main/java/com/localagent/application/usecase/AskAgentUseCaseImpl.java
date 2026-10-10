@@ -7,6 +7,8 @@ import com.localagent.application.dto.AgentOptions;
 import com.localagent.application.dto.AgentResult;
 import com.localagent.application.dto.AgentTrace;
 import com.localagent.application.dto.ModelReply;
+import com.localagent.application.dto.Progress;
+import com.localagent.application.dto.ProgressListener;
 import com.localagent.application.dto.ModelStatus;
 import com.localagent.application.port.in.AskAgentUseCase;
 import com.localagent.application.port.out.AgentTracePort;
@@ -29,16 +31,17 @@ public class AskAgentUseCaseImpl implements AskAgentUseCase {
     }
 
     @Override
-    public AgentResult ask(String message, AgentOptions options) {
+    public AgentResult ask(String message, AgentOptions options, ProgressListener listener) {
         AgentOptions opts = options == null ? AgentOptions.defaults() : options;
         modelPolicy.ensureAllowed(opts.model());   // antes de tocar al modelo
         // Un solo turno para toda la consulta (modelo y clasificación): el modelo local atiende una a la vez.
-        return gate.run(() -> answer(message, opts));
+        return gate.run(() -> answer(message, opts, listener));
     }
 
-    private AgentResult answer(String message, AgentOptions opts) {
+    private AgentResult answer(String message, AgentOptions opts, ProgressListener listener) {
         long start = System.nanoTime();
-        trace.begin();
+        listener.on(new Progress("MODEL", null, false, 0));   // ya tiene el turno: el modelo empieza
+        trace.begin(listener);
         ModelReply reply;
         AgentTrace recorded;
         try {

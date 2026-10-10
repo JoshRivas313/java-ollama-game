@@ -20,7 +20,7 @@ class EvaluateAgentUseCaseTest {
     /** Agente falso que siempre usa las tools indicadas. */
     private static AskAgentUseCase fake(List<String> tools) {
         return new AskAgentUseCase() {
-            public AgentResult ask(String message, AgentOptions options) {
+            public AgentResult ask(String message, AgentOptions options, com.localagent.application.dto.ProgressListener listener) {
                 return new AgentResult("ok", AgentIntent.QUERY, options.model(), null, tools, 10, Map.of(), List.of());
             }
             public ModelStatus status() { return null; }

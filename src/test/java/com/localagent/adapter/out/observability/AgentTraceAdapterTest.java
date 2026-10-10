@@ -95,4 +95,26 @@ class AgentTraceAdapterTest {
         trace.toolExecuted(tool, "r", write);
         out.set(trace.end());
     }
+
+    @Test
+    void avisaAlOyenteCadaVezQueTerminaUnaHerramientaEnOrdenYConSuTiempo() {
+        java.util.List<com.localagent.application.dto.Progress> seen = new java.util.ArrayList<>();
+        trace.begin(seen::add);
+        trace.toolExecuted("getLowStockProducts", "x", false);
+        trace.toolFailed("createRestockOrder", "no cuadra", true);
+        trace.end();
+
+        assertEquals(java.util.List.of("getLowStockProducts", "createRestockOrder"), seen.stream().map(com.localagent.application.dto.Progress::detail).toList());
+        assertEquals(java.util.List.of(false, true), seen.stream().map(com.localagent.application.dto.Progress::failed).toList());
+        assertTrue(seen.stream().allMatch(p -> p.phase().equals("TOOL")));
+        assertTrue(seen.get(0).atMs() <= seen.get(1).atMs());
+    }
+
+    @Test
+    void sinOyenteElRegistroFuncionaIgual() {
+        trace.begin();
+        trace.toolExecuted("getLowStockProducts", "x", false);
+
+        assertEquals(java.util.List.of("getLowStockProducts"), trace.end().toolsUsed());
+    }
 }

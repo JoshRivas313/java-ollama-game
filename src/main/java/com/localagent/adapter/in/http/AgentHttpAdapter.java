@@ -5,6 +5,7 @@ import com.localagent.adapter.in.http.dto.response.EvaluationCaseResponse;
 import com.localagent.adapter.in.http.dto.request.AgentQueryRequest;
 import com.localagent.adapter.in.http.dto.request.EvaluateRequest;
 import com.localagent.adapter.in.http.dto.response.AgentResponse;
+import com.localagent.adapter.in.http.dto.response.ErrorResponse;
 import com.localagent.adapter.in.http.dto.response.UsageViews;
 import com.localagent.adapter.in.http.dto.response.AgentStatusResponse;
 import com.localagent.application.config.CostEstimator;
@@ -19,15 +20,20 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
+import java.io.IOException;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 @RestController
 @RequestMapping("/api/agent")
@@ -35,15 +41,22 @@ import java.util.Map;
 public class AgentHttpAdapter {
 
     private static final String RESTOCK_TOOL = "createRestockOrder";
+    /** El modelo local puede tardar minutos; coincide con el margen de lectura hacia Ollama. */
+    private static final long STREAM_TIMEOUT_MS = 600_000;
 
     private final AskAgentUseCase askAgent;
     private final EvaluateAgentUseCase evaluateAgent;
     private final CostEstimator costs;
+    private final GlobalExceptionHandler errors;
+    // Un hilo por consulta en curso; el turno del modelo (ModelGate) ya limita cuántas trabajan a la vez.
+    private final ExecutorService streams = Executors.newVirtualThreadPerTaskExecutor();
 
-    public AgentHttpAdapter(AskAgentUseCase askAgent, EvaluateAgentUseCase evaluateAgent, CostEstimator costs) {
+    public AgentHttpAdapter(AskAgentUseCase askAgent, EvaluateAgentUseCase evaluateAgent, CostEstimator costs,
+                            GlobalExceptionHandler errors) {
         this.askAgent = askAgent;
         this.evaluateAgent = evaluateAgent;
         this.costs = costs;
+        this.errors = errors;
     }
 
     @Operation(summary = "Preguntar al agente",
@@ -53,6 +66,44 @@ public class AgentHttpAdapter {
     @PostMapping("/query")
     public ResponseEntity<AgentResponse<Map<String, Object>>> query(@Valid @RequestBody AgentQueryRequest request) {
         return ResponseEntity.ok(toResponse(ask(request)));
+    }
+
+    @Operation(summary = "Preguntar al agente viendo el avance en directo (SSE)",
+            description = "Mismo resultado que /query, pero la respuesta es un flujo de eventos: `progress` cuando el modelo empieza "
+                    + "y cada vez que termina una herramienta (`phase` MODEL o TOOL, `detail`, `failed`, `atMs`), y al final `result` con "
+                    + "el mismo cuerpo que /query o `error` con el cuerpo de error de siempre y su `status`. Así el cliente ve que "
+                    + "algo ocurre a los pocos segundos en lugar de esperar a la respuesta completa. La validación de la petición "
+                    + "sigue respondiendo un 400 normal antes de abrir el flujo.")
+    @PostMapping(value = "/query/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public SseEmitter queryStream(@Valid @RequestBody AgentQueryRequest request) {
+        SseEmitter emitter = new SseEmitter(STREAM_TIMEOUT_MS);
+        streams.execute(() -> {
+            try {
+                AgentResult r = askAgent.ask(request.message(),
+                        new AgentOptions(request.model(), Boolean.TRUE.equals(request.thinking())),
+                        progress -> send(emitter, "progress", progress));
+                send(emitter, "result", toResponse(r));
+            } catch (Exception e) {
+                ResponseEntity<ErrorResponse> failure = errors.translate(e);
+                send(emitter, "error", new StreamError(failure.getStatusCode().value(), failure.getBody()));
+            } finally {
+                emitter.complete();
+            }
+        });
+        return emitter;
+    }
+
+    /** Un cliente que se fue no debe romper la consulta: el modelo termina igual, solo se deja de avisar. */
+    private static void send(SseEmitter emitter, String name, Object data) {
+        try {
+            emitter.send(SseEmitter.event().name(name).data(data, MediaType.APPLICATION_JSON));
+        } catch (IOException | IllegalStateException gone) {
+            // conexión cerrada
+        }
+    }
+
+    /** Cuerpo del evento `error`: el estado HTTP que habría tenido y el cuerpo de error habitual. */
+    public record StreamError(int status, ErrorResponse body) {
     }
 
     @Operation(summary = "Pedir una acción de reposición",
