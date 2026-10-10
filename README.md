@@ -201,7 +201,14 @@ profundidad, de elementos y de tamaño. `removed` dice cuántas piezas se descar
 y el tope de 1.800 tokens acota el peor caso a unos dos minutos y medio. Cancelar en la página deja de esperar, pero el modelo
 sigue dibujando en el servidor y estará ocupado hasta que termine.
 
-**Calidad medida** con `gemma4:e2b` en 4 descripciones: el paisaje andino y el gráfico de barras salen bien, un teclado
+**Tema y estilo:** las instrucciones piden un dibujo plano con la **paleta de la aplicación** (crema, tinta, bermellón, verde azulado
+y ámbar), con una excepción para paisajes y cielos (sin ella, el paisaje salía casi negro). Los tres ejemplos del panel son del tema
+de la charla y de la tienda: los Andes de Ayacucho con una laptop, un estante de inventario con una caja casi vacía y una laptop con
+candado y Wi-Fi tachado (IA sin internet). Medido con las mismas tres descripciones antes y después: 54-65 s y 731-770 tokens con la
+paleta frente a 58-87 s y 744-831 sin ella, así que no cuesta latencia. Es una corrida por caso: el modelo varía de una vez a otra, y
+la laptop sin Wi-Fi sale abstracta (la paleta se ve; el candado, poco).
+
+**Calidad medida** con `gemma4:e2b` en 4 descripciones (antes de añadir la paleta): el paisaje andino y el gráfico de barras salen bien, un teclado
 aceptable, y un logo con texto sale flojo (texto pisado sobre las formas). Es una muestra pequeña.
 
 ### Reposición hasta un objetivo

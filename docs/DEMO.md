@@ -71,8 +71,9 @@ Un dibujo tarda de **1 a 2 minutos** en CPU: demasiado para esperar delante del 
 SVG descargado (botón "Descargar SVG") para mostrarlo; si quieres hacerlo en vivo, hazlo mientras hablas de otra cosa y asume la
 espera.
 
-- Los dos ejemplos del panel ("Paisaje andino" y "Gráfico de barras") son los que ya se probaron y salen bien. El paisaje encaja con
-  el lugar de la charla.
+- Los tres ejemplos del panel son del tema: **Los Andes de Ayacucho** (el lugar de la charla), **Inventario con stock bajo** (la
+  tienda) e **IA sin internet** (la idea central). Salen con la paleta de la aplicación. El del inventario es el más claro; el de
+  "sin internet" sale abstracto, así que cuéntalo como idea y no como dibujo literal.
 - Qué decir: es un modelo pequeño dibujando en código, no un generador de fotos; por eso son formas simples. Y todo, otra vez, sin
   salir de la laptop.
 - Cancelar no libera al modelo al instante: hasta que termine el dibujo, las preguntas recibirán "el modelo está ocupado".
