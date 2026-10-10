@@ -1,44 +1,45 @@
 package com.localagent.adapter.out.ai;
 
+import com.localagent.application.dto.AgentIntent;
+import com.localagent.application.dto.AgentOptions;
+import com.localagent.application.dto.ModelReply;
+import com.localagent.application.dto.ModelStatus;
+import com.localagent.application.port.out.AiModelPort;
 import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
-import org.springframework.ai.chat.client.ChatClient;
-import org.springframework.ai.ollama.api.OllamaChatOptions;
-import org.springframework.ai.ollama.api.ThinkOption;
+
+import java.util.ArrayList;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
-import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
-/** El precalentamiento es una llamada mínima al modelo configurado y nunca rompe el arranque. */
+/** El precalentamiento usa la misma ruta que una pregunta (para dejar en caché instrucciones y herramientas) y nunca rompe el arranque. */
 class ModelWarmupTest {
 
-    private final ChatClient client = mock(ChatClient.class, RETURNS_DEEP_STUBS);
-    private final ModelWarmup warmup = new ModelWarmup(client, "gemma4:e2b");
+    private final List<String> asked = new ArrayList<>();
 
-    @Test
-    void pideUnSoloTokenSinRazonarAlModeloConfigurado() {
-        ArgumentCaptor<OllamaChatOptions> options = ArgumentCaptor.forClass(OllamaChatOptions.class);
-        when(client.prompt().user(anyString()).options(options.capture()).call().content()).thenReturn("o");
-
-        warmup.warmUp();
-
-        assertEquals("gemma4:e2b", options.getValue().getModel());
-        assertEquals(1, options.getValue().getNumPredict());
-        assertEquals(ThinkOption.ThinkBoolean.DISABLED, options.getValue().getThinkOption());
+    private AiModelPort model(boolean fails) {
+        return new AiModelPort() {
+            public ModelReply ask(String message, AgentOptions options) {
+                asked.add(message);
+                if (fails) throw new RuntimeException("Connection refused");
+                return new ModelReply("Hola", null, "m");
+            }
+            public AgentIntent classify(String q, String a, AgentOptions o) { return null; }
+            public ModelStatus status() { return null; }
+        };
     }
 
     @Test
-    void siOllamaNoResponde_SoloSeRegistraYNoSeLanzaNada() {
-        var call = client.prompt().user(anyString()).options(org.mockito.ArgumentMatchers.any(OllamaChatOptions.class)).call();
-        doThrow(new RuntimeException("Connection refused")).when(call).content();
+    void saludaPorLaMismaRutaQueUnaPreguntaYNadaMas() {
+        new ModelWarmup(model(false), "gemma4:e2b").warmUp();
 
-        assertDoesNotThrow(warmup::warmUp);
-        verify(call).content();
+        assertEquals(List.of("Hola"), asked, "una sola llamada, sin clasificar la intención");
+    }
+
+    @Test
+    void siOllamaNoRespondeSoloSeRegistraYNoSeLanzaNada() {
+        assertDoesNotThrow(() -> new ModelWarmup(model(true), "gemma4:e2b").warmUp());
+        assertEquals(1, asked.size());
     }
 }
