@@ -69,6 +69,27 @@ hace N s. El modelo termina de dibujarlo y puede tardar hasta 2 minutos".
 - Los campos de texto de 14 px provocan zoom en iOS al enfocar → 16 px en pantallas estrechas.
 - Encabezado de 144 px (cuatro filas) → 88 px, con el botón de tema junto a los indicadores.
 
+## Ronda 3: tres tareas, un resultado (pestañas)
+
+**Qué pasó.** Al sumar boletas e imágenes, la página tenía tres acordeones apilados («Ejemplos», «Leer una boleta», «Crear una imagen»)
+bajo el título «Pregunta» y tres lugares distintos para el resultado; la boleta y el dibujo no mostraban tokens ni pasos, y se veían
+distintos a una consulta. Era la sensación de «se deformó»: el lenguaje de la página (el registro de pasos) solo lo hablaba una de
+las tres tareas.
+
+**Cambios** (sin recursos nuevos, con la misma paleta y tipografía):
+
+- Pestañas **Preguntar / Leer boleta / Crear imagen** sobre un filete, con flechas, Inicio y Fin (patrón WAI-ARIA); solo la pestaña activa
+  entra en el orden de tabulación. El campo «modelo» es común y queda bajo las pestañas.
+- **Un solo resultado** con el formato de los pasos: boleta → Lectura / Verificación / Resultado / Consumo; dibujo → Dibujo /
+  Reconstrucción / Resultado / Consumo. La barra de tiempo reparte lo que midió el servidor (el modelo y, en verde, lo que hizo el
+  servidor, en milisegundos) y el consumo suma a los totales de la sesión.
+- El resultado ya no repite datos: si no cuadra, la suma solo sale en el aviso del servidor.
+- Mientras una tarea usa el modelo, las otras quedan bloqueadas (hay un solo resultado y un solo modelo).
+
+**Medido** (navegador integrado, con respuestas simuladas): sin desbordes a 1280, 375 ni 320 px; ningún objetivo menor de 24 px; pestañas de
+44 px de alto en una sola fila hasta 320 px; contraste de la pestaña inactiva 7,2:1 y de la activa 14,9:1 (tema oscuro). En el
+teléfono la respuesta de las tres tareas sigue yendo primero dentro del resultado.
+
 ## Lo que no se probó
 
 - **Dispositivos reales.** Todo el teléfono es emulación en el navegador integrado: no hay táctil real, ni la barra de direcciones que

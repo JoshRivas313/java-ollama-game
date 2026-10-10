@@ -81,7 +81,7 @@ espera.
 
 ## Leer una boleta (opcional, la segunda demostración)
 
-Abre el panel **"Leer una boleta"**. Hay dos ejemplos cargables, cada uno cuenta algo distinto:
+Abre la pestaña **"Leer boleta"**. Hay dos ejemplos cargables, cada uno cuenta algo distinto:
 
 | Ejemplo | Qué pasa | Qué decir |
 |---|---|---|

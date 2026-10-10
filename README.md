@@ -108,10 +108,13 @@ consulta como un registro de vuelo: pregunta → decisión del modelo → datos 
   y la orden creada lleva el sello `NUEVA`.
 - **Línea de tiempo** de cada consulta: una cascada que reparte el tiempo entre el modelo (decide, lee, redacta) y las
   herramientas, que duran milisegundos. Sale de `toolCalls` en la respuesta de la API.
-- **Crear una imagen** (panel plegable): describes un dibujo y Gemma lo hace en SVG, con espera de 1 a 2 minutos que se puede
+- **Tres tareas, un solo resultado.** Pestañas **Preguntar / Leer boleta / Crear imagen** (con las flechas del teclado) y un
+  único lugar para el resultado, con el mismo formato en las tres: lo que pediste, la barra de tiempo (modelo y servidor), los pasos
+  del registro y el consumo de tokens con el total de la sesión. Mientras una tarea usa el modelo, las otras quedan bloqueadas.
+- **Crear imagen**: describes un dibujo y Gemma lo hace en SVG, con espera de 1 a 2 minutos que se puede
   cancelar; se muestra dentro de un `img` y se puede descargar como SVG.
 - **Hablar**: grabas la pregunta, Gemma la transcribe y el texto queda en la caja para que lo revises antes de preguntar.
-- **Leer una boleta** (panel plegable): pegas el texto de una boleta y la tabla muestra lo leído, si cuadra con el total y
+- **Leer boleta**: pegas el texto de una boleta y la tabla muestra lo leído, si cuadra con el total y
   qué producto del inventario es cada línea.
 - **Consumo** de cada consulta: tokens de entrada y de salida medidos por el modelo (con las vueltas de herramientas
   incluidas), el acumulado desde que abriste la página y, si configuraste tarifas, el costo estimado.
@@ -157,6 +160,10 @@ caracteres). El modelo extrae productos, cantidades y precios; **el servidor no 
 importes, compara la suma de las líneas con el total que dice la boleta, y busca cada línea en el inventario. `warnings` dice
 qué no cuadra (suma distinta del total, línea repetida, producto desconocido, dato que el modelo no informó).
 
+La respuesta también trae el consumo y los pasos del servidor, con la misma forma que una consulta: `tokens` (`prompt`, `completion`,
+`total`, medidos por el modelo; `null` si no los informó), `cost` (solo con tarifas configuradas; siempre estimado) y `stages`, por
+ejemplo `[{"name":"Modelo","ms":9300},{"name":"Verificar","ms":12}]`, medidos con reloj y que suman `executionTimeMs`.
+
 Un total que no cuadra no siempre es un error de lectura: la boleta puede traer IGV, descuento o delivery que no son
 líneas de producto, y el aviso lo dice. Solo lee: no registra ventas ni cambia el stock.
 
@@ -185,7 +192,8 @@ transcribieron exactos con `gemma4:e2b`, en 3–9 s. **No está medido con un mi
 ### Crear una imagen
 
 `POST /api/images/create` con `{"prompt": "un paisaje de montañas andinas", "model": "gemma4:e2b"}` (el modelo es opcional; la
-descripción, de 1 a 300 caracteres). Devuelve `{"svg": "…", "model": "…", "removed": 0, "executionTimeMs": …}`.
+descripción, de 1 a 300 caracteres). Devuelve `{"svg": "…", "model": "…", "removed": 0, "executionTimeMs": …, "tokens": {…}, "cost": null, "stages": […]}`; `stages` son
+`Modelo` y `Reconstruir SVG` con lo que tardó cada uno.
 
 **Qué es y qué no:** Gemma dibuja en **SVG** (código de dibujo vectorial): formas simples y reconocibles, no fotos. Generar imágenes
 de verdad con Ollama no es viable aquí: su generación de imágenes nació experimental solo en macOS (enero de 2026), pide modelos de
