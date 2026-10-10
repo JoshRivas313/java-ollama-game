@@ -320,6 +320,21 @@
   .ledger table, table.mini { max-width: 100%; }
   table.mini { display: block; overflow-x: auto; }   /* una tabla ancha se desplaza dentro de su caja, no la página */
 
+  /* Teléfono (ronda de usabilidad móvil). La respuesta llegaba por debajo de la pantalla (en la posición 1438 de 812), detrás de la
+     decisión y los datos; ahora va primero y el registro técnico queda debajo para quien quiera ver cómo se llegó a ella. */
+  @media (max-width: 700px) {
+    .trace { display: flex; flex-direction: column; }
+    .trace > li.respuesta { order: -1; }
+    .trace .step-n { display: none; }   /* con la respuesta primero, "04, 02, 03" confundiría */
+    /* 16 px: por debajo, Safari en iOS hace zoom al enfocar un campo y descoloca la página */
+    .controls input[type=text], .receipt textarea, .image textarea { font-size: 1rem; }
+  }
+  /* Encabezado en pantallas estrechas: el botón de tema cabe junto a los indicadores en lugar de ocupar una fila propia (144 px → menos). */
+  @media (max-width: 420px) {
+    .strip-in, .status { gap: var(--s-1) var(--s-3); }
+    .status .btn-quiet { padding: 0 var(--s-2); }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .clock::after, .order.fresh, .trace > li, .stat.cut .mk::before, .stat.cut .mk::after, #rec.on::before { animation: none; }
     .wait-bar::after { animation: none; width: 100%; opacity: .35; }   /* sin movimiento: barra fija, el reloj ya indica que corre */

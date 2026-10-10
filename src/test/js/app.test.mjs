@@ -1205,3 +1205,34 @@ test("pasado el tiempo máximo del dibujo vuelve el aviso normal, y sin haber ca
   const hint = all(dom(sinCancelar, "result")).find((n) => n.className === "hint");
   assert.match(hint.textContent, /Reintenta en unos segundos/);
 });
+
+// ---------- ronda móvil: la respuesta va primero en un teléfono ----------
+test("el paso Respuesta lleva la clase que permite ponerlo primero en un teléfono, con y sin el paso Efecto", async () => {
+  const lectura = load({ fetchImpl: backend(() => reply({ getProductByName: [{ name: "Teclado Logitech" }] }, ["getProductByName"])) });
+  await tick(); await tick();
+  await ask(lectura);
+  const pasosLectura = all(dom(lectura, "result")).filter((n) => n.tagName === "li" && n.className === "respuesta");
+  assert.equal(pasosLectura.length, 1, "exactamente un paso es la respuesta");
+  assert.match(pasosLectura[0].textContent, /Respuesta/);
+
+  const data = { createRestockOrder: { id: 3, items: [{ productName: "Webcam HD", requestedQuantity: 16 }], skipped: [] } };
+  const escritura = load({ fetchImpl: backend(() => timed(data, ["createRestockOrder"], [{ tool: "createRestockOrder", atMs: 900, failed: false }], 1500)) });
+  await tick(); await tick();
+  await ask(escritura);
+  const pasosEscritura = all(dom(escritura, "result")).filter((n) => n.tagName === "li" && n.className === "respuesta");
+  assert.equal(pasosEscritura.length, 1);
+  assert.match(pasosEscritura[0].textContent, /Respuesta/);
+});
+
+test("solo la respuesta lleva esa clase: Decisión, Datos, Efecto y Consumo no", async () => {
+  const data = { createRestockOrder: { id: 3, items: [{ productName: "Webcam HD", requestedQuantity: 16 }], skipped: [] } };
+  const app = load({ fetchImpl: backend(() => timed(data, ["createRestockOrder"], [{ tool: "createRestockOrder", atMs: 900, failed: false }], 1500)) });
+  await tick(); await tick();
+
+  await ask(app);
+
+  const pasos = all(dom(app, "result")).filter((n) => n.tagName === "li" && n.children.some((c) => c.tagName === "div" && c.className === "tr-h"));
+  const conClase = pasos.filter((n) => n.className === "respuesta").map((n) => n.textContent.slice(0, 12));
+  assert.equal(conClase.length, 1, "pasos: " + pasos.map((n) => n.textContent.slice(0, 10)).join(" | "));
+  assert.match(conClase[0], /Respuesta/);
+});

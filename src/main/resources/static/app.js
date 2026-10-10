@@ -367,7 +367,10 @@
       step(0, num(), "Decisión", r.toolsUsed.length ? "decision" : "alert", ...decisionKids),
       step(1, num(), "Datos", Object.keys(data).length ? "verified" : "alert", ...dataKids)];
     if (effect) steps.push(step(2, num(), "Efecto", created ? "decision" : "", effect));
-    steps.push(step(3, num(), "Respuesta", "", el("p", "msg", r.message || "(sin texto)"), el("p", "meta", meta)));
+    // La clase deja que, en un teléfono, lo que se preguntó vaya primero y el registro técnico quede debajo.
+    const respuesta = step(3, num(), "Respuesta", "", el("p", "msg", r.message || "(sin texto)"), el("p", "meta", meta));
+    respuesta.className = "respuesta";
+    steps.push(respuesta);
     steps.push(tokenStep(4, num(), r));
 
     return el("article", "answer", null,
