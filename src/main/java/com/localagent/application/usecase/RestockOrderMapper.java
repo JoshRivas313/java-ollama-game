@@ -4,10 +4,13 @@ import com.localagent.application.dto.RestockOrderResult;
 import com.localagent.application.port.out.ProductPersistencePort;
 import com.localagent.domain.model.Product;
 import com.localagent.domain.model.RestockOrder;
+import com.localagent.domain.model.RestockOrderItem;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -21,9 +24,18 @@ final class RestockOrderMapper {
     private RestockOrderMapper() {
     }
 
+    /** Productos por id: lo usan la creación de órdenes y este mapeo. */
+    static Map<Long, Product> indexById(Collection<Product> products) {
+        return products.stream().collect(Collectors.toMap(Product::getId, Function.identity()));
+    }
+
     /** Para quien ya cargó los productos (la creación de una orden): no vuelve a consultarlos. */
     static RestockOrderResult toResult(RestockOrder order, Map<Long, Product> byId) {
-        return toResults(List.of(order), byId).get(0);
+        List<RestockOrderResult.Item> items = new ArrayList<>(order.getItems().size());
+        for (RestockOrderItem item : order.getItems()) {
+            items.add(toItem(order, item, byId));   // un bucle: aquí hay que registrar un aviso, y eso no va dentro de un map
+        }
+        return new RestockOrderResult(order.getId(), order.getStatus().name(), order.getCreatedAt(), items);
     }
 
     /**
@@ -31,25 +43,23 @@ final class RestockOrderMapper {
      * de M ítems, N x M consultas).
      */
     static List<RestockOrderResult> toResults(List<RestockOrder> orders, ProductPersistencePort products) {
-        Set<Long> ids = orders.stream().flatMap(o -> o.getItems().stream()).map(i -> i.productId())
+        Set<Long> ids = orders.stream().flatMap(o -> o.getItems().stream()).map(RestockOrderItem::productId)
                 .collect(Collectors.toSet());
-        Map<Long, Product> byId = ids.isEmpty() ? Map.of()
-                : products.findAllById(ids).stream().collect(Collectors.toMap(Product::getId, Function.identity()));
+        Map<Long, Product> byId = ids.isEmpty() ? Map.of() : indexById(products.findAllById(ids));
         return toResults(orders, byId);
     }
 
     static List<RestockOrderResult> toResults(List<RestockOrder> orders, Map<Long, Product> byId) {
-        return orders.stream().map(order -> {
-            List<RestockOrderResult.Item> items = order.getItems().stream().map(i -> {
-                Product p = byId.get(i.productId());
-                if (p == null) {
-                    // Con las claves foráneas activas no debería ocurrir; en una base anterior a ellas sí puede.
-                    log.warn("La orden {} referencia el producto {}, que no existe", order.getId(), i.productId());
-                }
-                return new RestockOrderResult.Item(i.productId(), p == null ? "desconocido" : p.getName(),
-                        p == null ? 0 : p.getStock(), i.quantity());
-            }).toList();
-            return new RestockOrderResult(order.getId(), order.getStatus().name(), order.getCreatedAt(), items);
-        }).toList();
+        return orders.stream().map(order -> toResult(order, byId)).toList();
+    }
+
+    private static RestockOrderResult.Item toItem(RestockOrder order, RestockOrderItem item, Map<Long, Product> byId) {
+        Product p = byId.get(item.productId());
+        if (p == null) {
+            // Con las claves foráneas activas no debería ocurrir; en una base anterior a ellas sí puede.
+            log.warn("La orden {} referencia el producto {}, que no existe", order.getId(), item.productId());
+        }
+        return new RestockOrderResult.Item(item.productId(), p == null ? "desconocido" : p.getName(),
+                p == null ? 0 : p.getStock(), item.quantity());
     }
 }

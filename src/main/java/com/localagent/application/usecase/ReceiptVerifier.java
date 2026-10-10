@@ -76,9 +76,12 @@ final class ReceiptVerifier {
             groups.computeIfAbsent(String.join(" ", tokens(l.description())) + "|" + l.quantity() + "|" + l.unitPrice(),
                     k -> new ArrayList<>()).add(l);
         }
-        groups.values().stream().filter(g -> g.size() > 1).forEach(g -> warnings.add(
-                "«%s» aparece más de una vez con la misma cantidad y precio: ¿es una línea repetida por error?"
-                        .formatted(g.get(0).description())));
+        for (List<ReceiptResult.Line> group : groups.values()) {
+            if (group.size() > 1) {
+                warnings.add("«%s» aparece más de una vez con la misma cantidad y precio: ¿es una línea repetida por error?"
+                        .formatted(group.get(0).description()));
+            }
+        }
     }
 
     /**

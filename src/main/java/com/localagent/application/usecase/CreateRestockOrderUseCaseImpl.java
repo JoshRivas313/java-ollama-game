@@ -21,7 +21,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 
 public class CreateRestockOrderUseCaseImpl implements CreateRestockOrderUseCase {
@@ -80,14 +79,16 @@ public class CreateRestockOrderUseCaseImpl implements CreateRestockOrderUseCase 
 
     /** Valida cada ítem contra los límites y guarda la orden. Falla antes de guardar nada. */
     private RestockOrderResult place(List<RestockItemCommand> commands, Map<Long, Product> byId) {
-        List<RestockOrderItem> domainItems = commands.stream().map(i -> {
+        // Un bucle: validar y lanzar una excepción no es una transformación, y dentro de un map se leería como si lo fuera.
+        List<RestockOrderItem> domainItems = new ArrayList<>(commands.size());
+        for (RestockItemCommand i : commands) {
             if (i.quantity() > policy.maxQuantityPerItem()) {
                 throw new InvalidQuantityException(
                         "No se pueden pedir %d unidades de '%s': el máximo por producto en una orden es %d"
                                 .formatted(i.quantity(), byId.get(i.productId()).getName(), policy.maxQuantityPerItem()));
             }
-            return new RestockOrderItem(i.productId(), i.quantity());
-        }).toList();
+            domainItems.add(new RestockOrderItem(i.productId(), i.quantity()));
+        }
 
         RestockOrder saved = orders.save(RestockOrder.create(domainItems, LocalDateTime.now(clock)));
         return RestockOrderMapper.toResult(saved, byId);
@@ -103,8 +104,7 @@ public class CreateRestockOrderUseCaseImpl implements CreateRestockOrderUseCase 
     /** Una sola consulta para todos los productos de la orden; falla con el primero que no exista. */
     private Map<Long, Product> loadProducts(List<Long> ids) {
         Map<Long, Product> byId = ids.isEmpty() ? Map.of()
-                : products.findAllById(new LinkedHashSet<>(ids)).stream()
-                .collect(Collectors.toMap(Product::getId, Function.identity()));
+                : RestockOrderMapper.indexById(products.findAllById(new LinkedHashSet<>(ids)));
         for (Long id : ids) {
             if (!byId.containsKey(id)) {
                 throw ProductNotFoundException.withId(id);
