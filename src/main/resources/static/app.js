@@ -577,9 +577,12 @@
   }
 
   /* ---------- crear una imagen: Gemma dibuja en SVG y el servidor lo reconstruye con piezas permitidas ---------- */
+  // Descripciones sobre el tema de la charla y de la tienda (el lugar, el inventario y la idea de una IA sin internet); se probaron con
+  // el modelo real y dan dibujos reconocibles en la paleta de la aplicación.
   const IMAGE_EXAMPLES = {
-    paisaje: "Un paisaje de montañas andinas con un sol al atardecer",
-    grafico: "Un gráfico de barras con tres barras de distinta altura y colores"
+    ayacucho: "Los Andes de Ayacucho al atardecer con una laptop pequeña en primer plano",
+    inventario: "Un estante con cajas de productos y una caja con una barra de stock casi vacía",
+    sinInternet: "Una laptop abierta con un candado y el símbolo de Wi-Fi tachado, para mostrar una IA que funciona sin internet"
   };
   let imageController = null, imageTick = null;
   let cancelledDrawingAt = null;   // cuándo se canceló un dibujo: el modelo sigue ocupado con él un rato
@@ -645,8 +648,9 @@
   }
   $("image-draw").onclick = drawImage;
   $("image-cancel").onclick = () => imageController && imageController.abort();
-  $("image-ex1").onclick = () => { $("image-text").value = IMAGE_EXAMPLES.paisaje; };
-  $("image-ex2").onclick = () => { $("image-text").value = IMAGE_EXAMPLES.grafico; };
+  $("image-ex1").onclick = () => { $("image-text").value = IMAGE_EXAMPLES.ayacucho; };
+  $("image-ex2").onclick = () => { $("image-text").value = IMAGE_EXAMPLES.inventario; };
+  $("image-ex3").onclick = () => { $("image-text").value = IMAGE_EXAMPLES.sinInternet; };
 
   async function ask() {
     const question = $("msg").value.trim();

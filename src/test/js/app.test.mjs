@@ -1132,14 +1132,17 @@ test("al terminar el resultado se lleva a la vista y recibe el foco, también co
   assert.ok(dom(mal, "image-result").__scrolled);
 });
 
-test("los dos ejemplos cargan una descripción que ya se probó con el modelo", async () => {
+test("los tres ejemplos cargan una descripción sobre el tema de la charla y de la tienda", async () => {
   const app = load({ fetchImpl: imageBackend(() => drawing()) });
   await tick(); await tick();
 
   dom(app, "image-ex1").onclick();
-  assert.match(dom(app, "image-text").value, /paisaje de montañas andinas/);
+  assert.match(dom(app, "image-text").value, /Andes de Ayacucho.*laptop/);
   dom(app, "image-ex2").onclick();
-  assert.match(dom(app, "image-text").value, /gráfico de barras/);
+  assert.match(dom(app, "image-text").value, /estante con cajas de productos.*stock/);
+  dom(app, "image-ex3").onclick();
+  assert.match(dom(app, "image-text").value, /laptop.*Wi-Fi tachado.*sin internet/);
+  for (const id of ["image-ex1", "image-ex2", "image-ex3"]) assert.ok(dom(app, id), id);
 });
 
 test("solo un panel de los tres (Ejemplos, Leer una boleta, Crear una imagen) queda abierto a la vez", async () => {

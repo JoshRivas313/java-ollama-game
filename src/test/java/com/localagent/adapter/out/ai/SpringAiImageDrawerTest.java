@@ -62,6 +62,20 @@ class SpringAiImageDrawerTest {
         assertTrue(system.getValue().contains("viewBox=\"0 0 400 300\"") && system.getValue().contains("No uses imágenes externas"), system.getValue());
     }
 
+    // Las imágenes deben verse de la aplicación: la paleta va en las instrucciones, no solo en los ejemplos. Los hexadecimales son los de app.css.
+    @Test
+    void lasInstruccionesLlevanLaPaletaDeLaAplicacionYUnaExcepcionParaLosPaisajes() {
+        clientReturns("<svg/>");
+
+        drawer.draw("un estante", new AgentOptions(null, false));
+
+        for (String color : java.util.List.of("#f3efe4", "#17150f", "#b4310d", "#0e6560", "#86550a")) {
+            assertTrue(system.getValue().contains(color), "la paleta incluye " + color);
+        }
+        assertTrue(system.getValue().contains("paisaje") && system.getValue().contains("colores naturales"),
+                "sin la excepción, los paisajes salían oscuros: " + system.getValue());
+    }
+
     @Test
     void acotaElTiempoPeorConUnLimiteDeTokensYNoRazonaParaNoMultiplicarLaLatencia() {
         clientReturns("<svg/>");
