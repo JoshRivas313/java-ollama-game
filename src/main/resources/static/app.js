@@ -44,6 +44,8 @@
   };
   const fmtMoney = (n) => new Intl.NumberFormat("es-PE", { style: "currency", currency: "PEN" }).format(n);
   const fmtSecs = (ms) => (ms / 1000).toFixed(ms < 10000 ? 1 : 0) + " s";
+  // Los pasos del servidor (verificar, reconstruir) duran milisegundos: en segundos saldrían como "0.0 s".
+  const fmtMs = (ms) => ms < 1000 ? Math.round(ms) + " ms" : fmtSecs(ms);
   const fmtClock = (s) => String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0");
   // Mensajes cortos y puntuales para lectores de pantalla (el reloj visible no se anuncia).
   const announce = (text) => { const l = $("live"); l.textContent = ""; setTimeout(() => { l.textContent = text; }, 50); };
@@ -244,6 +246,10 @@
   // Parte el tiempo total en tramos del modelo y marcas de herramienta. Las herramientas duran milisegundos, así que
   // todo el tiempo entre marcas es del modelo (decidiendo, leyendo resultados o redactando).
   function timelineFrom(r) {
+    // La boleta y el dibujo informan sus pasos ya medidos por el servidor: el modelo y lo que el servidor hizo con lo que devolvió.
+    if (r.stages && r.stages.length) {
+      return r.stages.map((s) => ({ kind: s.name === "Modelo" ? "model" : "server", label: s.name, ms: s.ms }));
+    }
     const total = Math.max(r.executionTimeMs || 0, 0);
     const calls = (r.toolCalls || []).slice().sort((a, b) => a.atMs - b.atMs);
     if (!calls.length) return [{ kind: "model", label: "responde", ms: total }];
@@ -266,8 +272,9 @@
     // herramienta ya sale en "Decisión" y en "Datos": aquí solo lo oye un lector de pantalla.
     const items = segs.map((s) => {
       const model = s.kind === "model";
-      const li = el("li", "tl " + s.kind, null, el("span", "tl-fill"), el("span", model ? "tl-l" : "sr-only", s.label),
-        model ? el("span", "tl-t", fmtSecs(s.ms)) : "");
+      const timed = model || s.kind === "server";   // las marcas de herramienta no tienen duración propia
+      const li = el("li", "tl " + s.kind, null, el("span", "tl-fill"), el("span", timed ? "tl-l" : "sr-only", s.label),
+        timed ? el("span", "tl-t", model ? fmtSecs(s.ms) : fmtMs(s.ms)) : "");
       li.style.setProperty("--w", String(s.ms / total));
       return li;
     });
@@ -294,7 +301,9 @@
         return el("li", "tk", null, el("span", "tk-l", label), track, el("span", "tk-n", fmtInt(v)));
       };
       kids.push(el("ul", "tk-list", null, row("Entrada", t.prompt, "in"), row("Salida", t.completion, "out")),
-        el("p", "hint", "La entrada incluye las instrucciones y los datos de las herramientas, y se reenvía en cada vuelta."));
+        el("p", "hint", r.toolsUsed
+          ? "La entrada incluye las instrucciones y los datos de las herramientas, y se reenvía en cada vuelta."
+          : "Una sola llamada al modelo: la entrada es la instrucción más lo que pegaste o describiste."));
     }
     // Costo: solo si quien despliega configuró tarifas. Siempre se rotula como estimación, nunca como un cobro.
     const c = r.cost;
@@ -312,8 +321,17 @@
     return step(i, n, "Consumo", "", el("details", "consumo", null, el("summary", "", summary), ...kids));
   }
 
-  function renderAnswer(question, r) {
+  // Suma al consumo de la sesión lo que midió el modelo en esta tarea (consulta, boleta o dibujo).
+  function countTokens(r) {
     if (r.tokens) { session.queries += 1; session.prompt += r.tokens.prompt; session.completion += r.tokens.completion; }
+  }
+  // Las tres tareas muestran su resultado igual: lo que se pidió, dónde se fue el tiempo y los pasos del registro.
+  function resultArticle(title, r, steps) {
+    return el("article", "answer", null, el("p", "q", title), renderTimeline(r), el("ol", "trace", null, ...steps));
+  }
+
+  function renderAnswer(question, r) {
+    countTokens(r);
     const used = new Set(r.toolsUsed);
     const data = r.data || {};
     const created = data.createRestockOrder;
@@ -413,35 +431,51 @@
     delivery: "TIENDA EL SOL  Tel 987654321  RUC 10456789012\nBoleta B001-00912   09/10/2026\nMonitor Dell 24      1    700.00\nAuriculares Sony     2    250.00\nDelivery                   15.00\nTOTAL                    1215.00"
   };
   let receiptController = null;
-  function renderReceipt(r) {
+  // El modelo atiende una cosa a la vez y hay un solo resultado: mientras una tarea corre, las demás no se pueden lanzar.
+  function lockModel(locked) {
+    ["send", "receipt-read", "image-draw"].forEach((id) => { $(id).disabled = locked; });
+    $("rec").disabled = locked || !voiceSupported() || transcribing;
+  }
+  function renderReceipt(text, r) {
+    countTokens(r);
     const head = el("tr", "", null, ...[["Línea leída", ""], ["Cant.", "num"], ["P. unit.", "num"], ["Importe", "num"], ["En el inventario", ""]].map(([h, c]) => {
       const th = el("th", c, h); th.scope = "col"; return th; }));
     const rows = r.lines.map((l) => el("tr", l.match ? "" : "no-match", null, el("td", "", l.description),
       el("td", "num", String(l.quantity)), el("td", "num", l.unitPrice.toFixed(2)), el("td", "num", l.lineTotal.toFixed(2)),
       el("td", "", l.match ? "✓ " + l.match.productName : "— sin coincidencia")));
     const table = el("table", "mini", null, el("caption", "sr-only", "Líneas leídas de la boleta"), el("thead", "", null, head), el("tbody", "", null, ...rows));
+    const read = el("p", "effect", r.lines.length + (r.lines.length === 1 ? " línea" : " líneas") + " leída(s) por el modelo" +
+      (r.declaredTotal == null ? "; no encontró el total." : "; la boleta dice " + r.declaredTotal.toFixed(2) + " de total."));
     const sums = el("p", "rc-sums", "Las líneas suman " + r.computedTotal.toFixed(2) + " · la boleta dice " +
       (r.declaredTotal == null ? "(no se encontró total)" : r.declaredTotal.toFixed(2)));
+    // Si hay total y no cuadra, el aviso del servidor ya dice las dos sumas y la diferencia: no se repiten.
+    const check = [!r.balanced && r.declaredTotal != null ? "" : sums, r.lines.length ? table : ""];
+    if (r.warnings.length) check.push(el("ul", "rc-warn", null, ...r.warnings.map((w) => el("li", "", w))));
     const status = el("p", "rc-status " + (r.balanced ? "ok" : "warn"), r.balanced ? "✓ Cuadra" : "⚠ No cuadra: revísalo");
-    const kids = [status, sums, r.lines.length ? table : ""];
-    if (r.warnings.length) kids.push(el("ul", "rc-warn", null, ...r.warnings.map((w) => el("li", "", w))));
-    kids.push(el("p", "meta", "⏱ " + fmtSecs(r.executionTimeMs) + "  ·  " + r.model + "  ·  solo lectura: no se registró ninguna venta"));
-    return el("div", "rc", null, ...kids);
+    const resultado = step(2, "04", "Resultado", "", status, el("p", "meta", r.model + "  ·  solo lectura: no se registró ninguna venta"));
+    resultado.className = "respuesta";
+    const first = (text.split("\n").find((l) => l.trim()) || "").trim();
+    return resultArticle("Leer boleta · “" + (first.length > 60 ? first.slice(0, 60).trimEnd() + "…" : first) + "”", r, [
+      step(0, "02", "Lectura", "decision", read,
+        el("p", "hint", "Un modelo pequeño puede equivocarse en un número: por eso el servidor lo comprueba en el paso siguiente.")),
+      step(1, "03", "Verificación", r.balanced ? "verified" : "alert", ...check),
+      resultado,
+      tokenStep(3, "05", r)]);
   }
   async function readReceipt() {
     const text = $("receipt-text").value.trim();
-    const out = $("receipt-result");
+    const out = $("result");
     if (!text) { out.replaceChildren(el("p", "callout", "Pega el texto de una boleta primero.")); return; }
     if (receiptController) return;
     receiptController = new AbortController();
-    $("receipt-read").disabled = true; out.setAttribute("aria-busy", "true");
+    lockModel(true); out.setAttribute("aria-busy", "true");
     out.replaceChildren(el("div", "waiting", null, el("div", "wait-bar"), el("p", "wait-txt", "El modelo local está leyendo la boleta; suele tardar entre 7 y 20 s.")));
     try {
       const body = { text };
       const model = $("model").value.trim();
       if (model) body.model = model;
       const r = await api("/api/receipts/read", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: receiptController.signal });
-      out.replaceChildren(renderReceipt(r));
+      out.replaceChildren(renderReceipt(text, r));
       announce(r.balanced ? "Boleta leída: las líneas cuadran con el total." : "Boleta leída: no cuadra, revisa los avisos.");
     } catch (e) {
       const d = describeError(e);
@@ -449,7 +483,7 @@
       box.setAttribute("role", "alert");
       out.replaceChildren(box);
     } finally {
-      receiptController = null; $("receipt-read").disabled = false; out.setAttribute("aria-busy", "false");
+      receiptController = null; lockModel(false); out.setAttribute("aria-busy", "false");
       out.scrollIntoView({ block: "nearest" });
       out.focus({ preventScroll: true });
     }
@@ -589,31 +623,38 @@
   // El SVG nunca se inserta como HTML: viaja como data URI dentro de un <img>, donde el navegador además no ejecuta scripts.
   const svgUri = (svg) => "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
   function renderImage(r, prompt) {
+    countTokens(r);
     const uri = svgUri(r.svg);
     const img = el("img", "dibujo-img");
     img.src = uri;
     img.alt = "Dibujo creado a partir de: " + prompt;
     const dl = el("a", "btn btn-quiet", "Descargar SVG");
     dl.href = uri; dl.download = "dibujo.svg";
-    const kids = [img, el("figcaption", "", null, el("p", "meta", "⏱ " + fmtSecs(r.executionTimeMs) + "  ·  " + r.model + "  ·  dibujo vectorial hecho por la IA, puede salir imperfecto"))];
-    if (r.removed > 0) kids[1].append(el("p", "hint", "Por seguridad se descartaron " + r.removed + " elemento(s) del dibujo que no están permitidos."));
-    kids[1].append(el("div", "row", null, dl));
-    return el("figure", "dibujo", null, ...kids);
+    const figure = el("figure", "dibujo", null, img, el("figcaption", "", null,
+      el("p", "meta", r.model + "  ·  dibujo vectorial hecho por la IA, puede salir imperfecto"), el("div", "row", null, dl)));
+    const resultado = step(2, "04", "Resultado", "", figure);
+    resultado.className = "respuesta";
+    const rebuilt = r.removed > 0
+      ? el("p", "callout", "Por seguridad se descartaron " + r.removed + " elemento(s) del dibujo que no están permitidos.")
+      : el("p", "callout ok", "El servidor lo reconstruyó solo con piezas permitidas (sin scripts, enlaces ni estilos). No se quitó nada.");
+    return resultArticle("Crear imagen · “" + prompt + "”", r, [
+      step(0, "02", "Dibujo", "decision", el("p", "effect", "Gemma escribió el dibujo como código SVG: formas, no píxeles."),
+        el("p", "hint", "Lo que escribe el modelo no es de fiar: nunca se muestra tal cual.")),
+      step(1, "03", "Reconstrucción", r.removed > 0 ? "alert" : "verified", rebuilt),
+      resultado,
+      tokenStep(3, "05", r)]);
   }
   async function drawImage() {
     const prompt = $("image-text").value.trim();
-    const out = $("image-result");
+    const out = $("result");
     if (!prompt) { out.replaceChildren(el("p", "callout", "Describe primero qué quieres dibujar.")); return; }
     if (imageController) return;
     imageController = new AbortController();
     const idle = () => {
       imageController = null; clearInterval(imageTick);
-      $("image-draw").disabled = false; $("image-cancel").hidden = true; out.setAttribute("aria-busy", "false");
-      $("send").disabled = !!controller; $("receipt-read").disabled = !!receiptController;
-      $("rec").disabled = !voiceSupported() || transcribing || !!controller;
+      lockModel(false); $("image-cancel").hidden = true; out.setAttribute("aria-busy", "false");
     };
-    // El modelo atiende una cosa a la vez: mientras dibuja, lo demás que lo usa queda bloqueado.
-    ["image-draw", "send", "receipt-read", "rec"].forEach((id) => { $(id).disabled = true; });
+    lockModel(true);
     $("image-cancel").hidden = false; out.setAttribute("aria-busy", "true");
     const clock = el("div", "clock", "00:00");
     out.replaceChildren(el("div", "waiting", null, clock, el("div", "wait-bar"),
@@ -657,7 +698,7 @@
     if (!question || controller) return;
     controller = new AbortController();
     touched = new Map(); freshIds = new Set();   // las marcas y sellos son de la consulta anterior
-    $("send").disabled = true; $("cancel").hidden = false; $("rec").disabled = true;   // el modelo atiende una cosa a la vez
+    lockModel(true); $("cancel").hidden = false;
     const res = $("result");
     const clock = el("div", "clock", "00:00");
     const hint = el("p", "wait-txt", "El modelo local está decidiendo qué herramienta usar y consultando la base de datos.");
@@ -695,7 +736,7 @@
       res.scrollIntoView({ block: "nearest" });
       res.focus({ preventScroll: true });
       clearInterval(timer); controller = null;
-      $("send").disabled = false; $("cancel").hidden = true; $("rec").disabled = !voiceSupported() || transcribing;
+      lockModel(false); $("cancel").hidden = true;
       loadProducts(); loadOrders(); refreshStatus();
     }
   }
@@ -710,10 +751,26 @@
   });
   // En pantallas estrechas los ejemplos empiezan plegados para que el resultado quede cerca.
   if (matchMedia("(max-width: 700px)").matches) $("examples").open = false;
-  // Un solo panel abierto a la vez: así el panel de boletas no empuja hacia abajo la respuesta a una pregunta.
-  ["examples", "receipt", "image"].forEach((id) => $(id).addEventListener("toggle", () => {
-    if ($(id).open) ["examples", "receipt", "image"].filter((o) => o !== id).forEach((o) => { $(o).open = false; });
-  }));
+  // Pestañas: una tarea a la vez, y el resultado siempre en el mismo lugar. Flechas, Inicio y Fin cambian de pestaña (patrón WAI-ARIA).
+  const TABS = ["ask", "receipt", "image"];
+  function selectTab(name, focus) {
+    TABS.forEach((t) => {
+      const on = t === name;
+      $("tab-" + t).setAttribute("aria-selected", String(on));
+      $("tab-" + t).tabIndex = on ? 0 : -1;
+      $("panel-" + t).hidden = !on;
+    });
+    if (focus) $("tab-" + name).focus();
+  }
+  TABS.forEach((t, i) => {
+    $("tab-" + t).onclick = () => selectTab(t, false);
+    $("tab-" + t).addEventListener("keydown", (e) => {
+      const to = { ArrowRight: (i + 1) % TABS.length, ArrowLeft: (i + TABS.length - 1) % TABS.length, Home: 0, End: TABS.length - 1 }[e.key];
+      if (to === undefined) return;
+      e.preventDefault();
+      selectTab(TABS[to], true);
+    });
+  });
 
   refreshNet();
   if (servedByBackend) {

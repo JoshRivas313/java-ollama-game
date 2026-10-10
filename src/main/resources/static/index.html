@@ -24,31 +24,41 @@
 
 <main id="main" class="layout">
   <section aria-labelledby="h-ask">
-    <div class="step"><span class="step-n" aria-hidden="true">01</span><h2 id="h-ask">Pregunta</h2></div>
-    <label for="msg" class="sr-only">Tu pregunta o tarea para el agente</label>
-    <textarea id="msg" rows="3" placeholder="¿Qué quieres saber o hacer?"></textarea>
-    <div class="controls">
-      <label><input type="checkbox" id="thinking"> thinking mode</label>
-      <label>modelo <input type="text" id="model" list="models" placeholder="por defecto" autocomplete="off" spellcheck="false">
+    <div class="step"><span class="step-n" aria-hidden="true">01</span><h2 id="h-ask">Tarea</h2></div>
+
+    <div class="taskbar">
+      <div class="tabs" role="tablist" aria-label="Qué quieres hacer">
+        <button class="tab" role="tab" id="tab-ask" type="button" aria-controls="panel-ask" aria-selected="true">Preguntar</button>
+        <button class="tab" role="tab" id="tab-receipt" type="button" aria-controls="panel-receipt" aria-selected="false" tabindex="-1">Leer boleta</button>
+        <button class="tab" role="tab" id="tab-image" type="button" aria-controls="panel-image" aria-selected="false" tabindex="-1">Crear imagen</button>
+      </div>
+      <label class="model-pick">modelo <input type="text" id="model" list="models" placeholder="por defecto" autocomplete="off" spellcheck="false">
         <datalist id="models"><option value="gemma4:e2b"><option value="gemma4:e4b"></datalist>
       </label>
-      <button class="btn btn-quiet" id="rec" type="button" aria-pressed="false" title="Se graba en el navegador y Gemma lo transcribe en tu equipo: el audio no sale de él">Hablar</button>
-      <span class="spacer"></span>
-      <button class="btn" id="cancel" type="button" hidden>Cancelar</button>
-      <button class="btn btn-primary" id="send" type="button">Preguntar <kbd aria-hidden="true">Ctrl ⏎</kbd></button>
     </div>
 
-    <p id="voice-note" class="hint" role="status" hidden></p>
+    <div class="panel" role="tabpanel" id="panel-ask" aria-labelledby="tab-ask">
+      <label for="msg" class="sr-only">Tu pregunta o tarea para el agente</label>
+      <textarea id="msg" rows="3" placeholder="¿Qué quieres saber o hacer?"></textarea>
+      <div class="controls">
+        <label><input type="checkbox" id="thinking"> thinking mode</label>
+        <button class="btn btn-quiet" id="rec" type="button" aria-pressed="false" title="Se graba en el navegador y Gemma lo transcribe en tu equipo: el audio no sale de él">Hablar</button>
+        <span class="spacer"></span>
+        <button class="btn" id="cancel" type="button" hidden>Cancelar</button>
+        <button class="btn btn-primary" id="send" type="button">Preguntar <kbd aria-hidden="true">Ctrl ⏎</kbd></button>
+      </div>
 
-    <details class="examples" id="examples" open>
-      <summary>Ejemplos</summary>
-      <ul class="ex-list" id="chips"></ul>
-      <p class="ex-note">Trampas: buscan provocar una herramienta de más.</p>
-      <ul class="ex-list trap" id="chips-trap"></ul>
-    </details>
+      <p id="voice-note" class="hint" role="status" hidden></p>
 
-    <details class="examples receipt" id="receipt">
-      <summary>Leer una boleta</summary>
+      <details class="examples" id="examples" open>
+        <summary>Ejemplos</summary>
+        <ul class="ex-list" id="chips"></ul>
+        <p class="ex-note">Trampas: buscan provocar una herramienta de más.</p>
+        <ul class="ex-list trap" id="chips-trap"></ul>
+      </details>
+    </div>
+
+    <div class="panel receipt" role="tabpanel" id="panel-receipt" aria-labelledby="tab-receipt" hidden>
       <p class="ex-note">La IA lee la boleta y el servidor comprueba que las líneas sumen el total. Solo lee: no registra ventas.</p>
       <label for="receipt-text" class="sr-only">Texto de la boleta</label>
       <textarea id="receipt-text" rows="6" placeholder="Pega aquí el texto de una boleta o factura…"></textarea>
@@ -58,11 +68,9 @@
         <span class="spacer"></span>
         <button class="btn btn-primary" id="receipt-read" type="button">Leer boleta</button>
       </div>
-      <div id="receipt-result" tabindex="-1" aria-live="polite" aria-busy="false"></div>
-    </details>
+    </div>
 
-    <details class="examples image" id="image">
-      <summary>Crear una imagen</summary>
+    <div class="panel image" role="tabpanel" id="panel-image" aria-labelledby="tab-image" hidden>
       <p class="ex-note">Gemma dibuja en SVG con la paleta de la aplicación: formas simples, no fotos. Tarda de 1 a 2 minutos en CPU y todo ocurre en tu equipo.</p>
       <label for="image-text" class="sr-only">Qué quieres dibujar</label>
       <textarea id="image-text" rows="2" maxlength="300" placeholder="Describe qué dibujar…"></textarea>
@@ -74,8 +82,7 @@
         <button class="btn" id="image-cancel" type="button" hidden>Cancelar</button>
         <button class="btn btn-primary" id="image-draw" type="button">Dibujar</button>
       </div>
-      <div id="image-result" tabindex="-1" aria-live="polite" aria-busy="false"></div>
-    </details>
+    </div>
 
     <div id="result" tabindex="-1" aria-busy="false"></div>
     <div id="live" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>

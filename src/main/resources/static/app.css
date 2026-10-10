@@ -148,6 +148,20 @@
   .btn-quiet { border-color: var(--rule-strong); padding: 0 var(--s-3); }
   .btn kbd { font: inherit; opacity: .8; margin-left: var(--s-2); }
 
+  /* Tareas: pestañas planas sobre un filete (el mismo lenguaje que los pasos), no tres bloques apilados */
+  .taskbar { margin-bottom: var(--s-5); }
+  .tabs { display: flex; flex-wrap: wrap; gap: 0 var(--s-5); border-bottom: 2px solid var(--text); }
+  .tab { min-height: 44px; padding: 0; background: none; border: 0; border-bottom: 4px solid transparent; margin-bottom: -2px;
+         cursor: pointer; color: var(--text-muted); font: 700 var(--fs-label)/1 var(--font-mono); letter-spacing: .1em; text-transform: uppercase; }
+  .tab:hover { color: var(--text); }
+  .tab[aria-selected="true"] { color: var(--text); border-bottom-color: var(--decision); }
+  .model-pick { display: inline-flex; margin-top: var(--s-2); align-items: center; gap: var(--s-2); min-height: 44px; font: var(--fs-data) var(--font-mono); color: var(--text-muted); }
+  .model-pick input { width: 15ch; padding: var(--s-2) 0; background: transparent; color: var(--text); border: 0;
+                      border-bottom: 1px solid var(--rule-strong); border-radius: var(--r-0); font: var(--fs-data) var(--font-mono); }
+  .model-pick input:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+  .panel[hidden] { display: none; }
+  .panel > .examples:first-child, .panel > .ex-note:first-child { margin-top: 0; }
+
   /* Ejemplos: lista de texto subrayado, no pastillas */
   .examples { margin-top: var(--s-6); border: 0; padding: 0; }
   .examples > summary { cursor: pointer; font: 700 var(--fs-label) var(--font-mono); letter-spacing: .1em;
@@ -165,7 +179,7 @@
 
   /* 7 · Resultado */
   #result { margin-top: var(--s-6); }
-  #result:focus, #receipt-result:focus, #image-result:focus { outline: none; }
+  #result:focus { outline: none; }
   .waiting { border-top: 2px solid var(--text); padding-top: var(--s-4); }
   .clock { font: 700 2.25rem/1 var(--font-mono); font-variant-numeric: tabular-nums; }
   .clock::after { content: "▍"; color: var(--decision); margin-left: var(--s-2); animation: blink 1.1s steps(2) infinite; }
@@ -187,6 +201,8 @@
         flex: calc(var(--w, 0) * 100) 1 0; }
   .tl.model { min-width: 4.75rem; }
   .tl.read, .tl.write, .tl.fail { flex: 0 0 8px; }
+  .tl.server { flex: 0 0 auto; min-width: 5.5rem; }   /* lo que hizo el servidor dura milisegundos: sin ancho proporcional, con su cifra */
+  .tl.server .tl-fill { background: var(--verified); }
   .tl-fill { display: block; height: 14px; background: var(--text-muted); }
   .tl.read .tl-fill { background: var(--verified); }
   .tl.write .tl-fill { background: var(--decision); }
@@ -200,14 +216,13 @@
                     animation: blink 1.1s steps(2) infinite; }
   #voice-note.warn { color: var(--alert); }
   /* Crear una imagen: el dibujo va sobre papel blanco para que sus colores no dependan del tema */
-  .dibujo { margin: var(--s-4) 0 0; border-top: 2px solid var(--text); padding-top: var(--s-3); }
+  .dibujo { margin: 0; }
   .dibujo-img { display: block; width: 100%; height: auto; max-height: 420px; object-fit: contain; background: #fff;
                 border: 1px solid var(--rule-strong); }
   .dibujo figcaption { margin-top: var(--s-2); }
   /* Leer una boleta */
   .receipt textarea, .image textarea { width: 100%; margin-top: var(--s-3); font: var(--fs-data) var(--font-mono); }
-  .rc { margin-top: var(--s-4); border-top: 2px solid var(--text); padding-top: var(--s-3); }
-  .rc-status { margin: 0; font: 700 var(--fs-body) var(--font-mono); }
+    .rc-status { margin: 0; font: 700 var(--fs-body) var(--font-mono); }
   .rc-status.ok { color: var(--verified); }
   .rc-status.warn { color: var(--alert); }
   .rc-sums { margin: var(--s-1) 0 var(--s-3); font: var(--fs-data) var(--font-mono); color: var(--text-muted); }
@@ -327,12 +342,15 @@
     .trace > li.respuesta { order: -1; }
     .trace .step-n { display: none; }   /* con la respuesta primero, "04, 02, 03" confundiría */
     /* 16 px: por debajo, Safari en iOS hace zoom al enfocar un campo y descoloca la página */
-    .controls input[type=text], .receipt textarea, .image textarea { font-size: 1rem; }
+    .controls input[type=text], .model-pick input, .receipt textarea, .image textarea { font-size: 1rem; }
+    .tabs { gap: 0 var(--s-4); }
   }
   /* Encabezado en pantallas estrechas: el botón de tema cabe junto a los indicadores en lugar de ocupar una fila propia (144 px → menos). */
   @media (max-width: 420px) {
     .strip-in, .status { gap: var(--s-1) var(--s-3); }
     .status .btn-quiet { padding: 0 var(--s-2); }
+    .tabs { gap: 0 var(--s-3); }   /* las tres pestañas caben en una fila a 320 px */
+    .tab { letter-spacing: .04em; }
   }
 
   @media (prefers-reduced-motion: reduce) {

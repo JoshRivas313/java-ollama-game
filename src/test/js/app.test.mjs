@@ -496,7 +496,9 @@ const receipt = (over = {}) => ({
   lines: [
     { description: "Teclado Logitech", quantity: 2, unitPrice: 180, lineTotal: 360, match: { productId: 1, productName: "Teclado Logitech" } },
     { description: "Cargador raro", quantity: 1, unitPrice: 50, lineTotal: 50, match: null }],
-  declaredTotal: 410, computedTotal: 410, balanced: true, warnings: [], model: "gemma4:e2b", executionTimeMs: 9500, ...over });
+  declaredTotal: 410, computedTotal: 410, balanced: true, warnings: [], model: "gemma4:e2b", executionTimeMs: 9500,
+  tokens: { prompt: 812, completion: 140, total: 952 }, cost: null,
+  stages: [{ name: "Modelo", ms: 9300 }, { name: "Verificar", ms: 12 }], ...over });
 
 /** Backend simulado que además recuerda las peticiones de boleta que recibió. */
 function receiptBackend(answer, sent = []) {
@@ -511,7 +513,7 @@ async function readReceiptWith(app, text) {
   await app.document.getElementById("receipt-read").onclick();
   await tick();
 }
-const rcText = (app) => app.document.getElementById("receipt-result").textContent;
+const rcText = (app) => app.document.getElementById("result").textContent;
 
 test("una boleta que cuadra muestra el visto bueno, las líneas y el producto del inventario de cada una", async () => {
   const app = load({ fetchImpl: receiptBackend(() => receipt()) });
@@ -526,7 +528,7 @@ test("una boleta que cuadra muestra el visto bueno, las líneas y el producto de
   assert.match(text, /✓ Teclado Logitech/);
   assert.match(text, /— sin coincidencia/, "una línea que no está en el inventario se dice");
   assert.match(text, /solo lectura: no se registró ninguna venta/);
-  assert.equal(all(app.document.getElementById("receipt-result")).filter((n) => n.className === "rc-warn").length, 0);
+  assert.equal(all(app.document.getElementById("result")).filter((n) => n.className === "rc-warn").length, 0);
 });
 
 test("una boleta que no cuadra muestra el aviso, la diferencia y marca la línea sin coincidencia", async () => {
@@ -539,10 +541,10 @@ test("una boleta que no cuadra muestra el aviso, la diferencia y marca la línea
 
   const text = rcText(app);
   assert.match(text, /No cuadra: revísalo/);
-  assert.match(text, /Las líneas suman 870.00 · la boleta dice 1230.00/);
-  assert.match(text, /diferencia 360/);
-  assert.ok(all(app.document.getElementById("receipt-result")).some((n) => n.className === "no-match"), "la fila sin coincidencia se resalta");
-  assert.match(all(app.document.getElementById("receipt-result")).find((n) => /rc-status/.test(n.className)).className, /warn/);
+  assert.match(text, /Las líneas suman 870 pero la boleta dice 1230 \(diferencia 360\)/);
+  assert.equal((text.match(/Las líneas suman/g) || []).length, 1, "la suma no se repite en dos líneas");
+  assert.ok(all(app.document.getElementById("result")).some((n) => n.className === "no-match"), "la fila sin coincidencia se resalta");
+  assert.match(all(app.document.getElementById("result")).find((n) => /rc-status/.test(n.className)).className, /warn/);
 });
 
 test("si el modelo no encontró el total, la pantalla lo dice en lugar de mostrar un número inventado", async () => {
@@ -582,11 +584,11 @@ test("un error del servidor se muestra como alerta con la causa, y el botón vue
 
   await readReceiptWith(app, "texto");
 
-  const alert = all(app.document.getElementById("receipt-result")).find((n) => n.getAttribute("role") === "alert");
+  const alert = all(app.document.getElementById("result")).find((n) => n.getAttribute("role") === "alert");
   assert.ok(alert, "hay un aviso con role=alert");
   assert.match(alert.textContent, /El modelo local no está disponible.*Ollama no responde/);
   assert.equal(app.document.getElementById("receipt-read").disabled, false);
-  assert.equal(app.document.getElementById("receipt-result").getAttribute("aria-busy"), "false");
+  assert.equal(app.document.getElementById("result").getAttribute("aria-busy"), "false");
 });
 
 test("mientras lee, el botón queda deshabilitado y se ve la espera", async () => {
@@ -600,7 +602,7 @@ test("mientras lee, el botón queda deshabilitado y se ve la espera", async () =
   const pending = app.document.getElementById("receipt-read").onclick();
   await tick();
   assert.equal(app.document.getElementById("receipt-read").disabled, true);
-  assert.equal(app.document.getElementById("receipt-result").getAttribute("aria-busy"), "true");
+  assert.equal(app.document.getElementById("result").getAttribute("aria-busy"), "true");
   assert.match(rcText(app), /leyendo la boleta/);
 
   release(); await pending; await tick();
@@ -923,7 +925,7 @@ test("al terminar de leer una boleta su resultado se lleva a la vista y recibe e
 
   await readReceiptWith(app, "texto");
 
-  const out = app.document.getElementById("receipt-result");
+  const out = app.document.getElementById("result");
   assert.ok(out.__scrolled, "se desplaza hasta el resultado");
   assert.equal(out.__focused, true, "recibe el foco para que el teclado y los lectores de pantalla sigan ahí");
   assert.equal(out.getAttribute("tabindex"), undefined, "el atributo lo pone el HTML, no el script");
@@ -935,26 +937,7 @@ test("también un error de la boleta se lleva a la vista", async () => {
 
   await readReceiptWith(app, "texto");
 
-  assert.ok(app.document.getElementById("receipt-result").__scrolled);
-});
-
-test("solo un panel (Ejemplos o Leer una boleta) queda abierto a la vez", async () => {
-  const app = load();
-  await tick();
-  const ejemplos = app.document.getElementById("examples"), boleta = app.document.getElementById("receipt");
-  const fire = (node) => (node.listeners.toggle || []).forEach((f) => f());
-
-  boleta.open = true; ejemplos.open = true;
-  fire(boleta);
-  assert.equal(ejemplos.open, false, "abrir la boleta cierra los ejemplos");
-
-  ejemplos.open = true; boleta.open = true;
-  fire(ejemplos);
-  assert.equal(boleta.open, false, "abrir los ejemplos cierra la boleta");
-
-  boleta.open = false; ejemplos.open = true;
-  fire(boleta);
-  assert.equal(ejemplos.open, true, "cerrar la boleta no toca los ejemplos");
+  assert.ok(app.document.getElementById("result").__scrolled);
 });
 
 test("el anuncio para lectores de pantalla recorta una respuesta larga y deja intacta una corta", async () => {
@@ -976,7 +959,9 @@ test("el anuncio para lectores de pantalla recorta una respuesta larga y deja in
 
 // ---------- crear una imagen ----------
 const SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><circle cx="200" cy="150" r="80" fill="#ff8800"/></svg>';
-const drawing = (over = {}) => ({ svg: SVG, model: "gemma4:e2b", removed: 0, executionTimeMs: 54000, ...over });
+const drawing = (over = {}) => ({ svg: SVG, model: "gemma4:e2b", removed: 0, executionTimeMs: 54000,
+  tokens: { prompt: 150, completion: 700, total: 850 }, cost: null,
+  stages: [{ name: "Modelo", ms: 53900 }, { name: "Reconstruir SVG", ms: 4 }], ...over });
 
 /** Backend simulado que además recuerda las peticiones de dibujo que recibió. */
 function imageBackend(answer, sent = []) {
@@ -987,7 +972,7 @@ function imageBackend(answer, sent = []) {
   };
 }
 const dom = (app, id) => app.document.getElementById(id);
-const imgOf = (app) => all(dom(app, "image-result")).find((n) => n.tagName === "img");
+const imgOf = (app) => all(dom(app, "result")).find((n) => n.tagName === "img");
 async function drawWith(app, text) {
   dom(app, "image-text").value = text;
   await dom(app, "image-draw").onclick();
@@ -1006,8 +991,8 @@ test("un dibujo se muestra dentro de un img con el SVG como data URI y NUNCA com
   assert.equal(decodeURIComponent(cuerpo), SVG, "el SVG viaja intacto");
   for (const crudo of ["<", ">", '"', "#", " "]) assert.ok(!cuerpo.includes(crudo), "va codificado: no queda '" + crudo + "' sin codificar");
   assert.match(img.alt, /Dibujo creado a partir de: un sol naranja/);
-  assert.ok(!all(dom(app, "image-result")).some((n) => n.tagName === "svg" || n.tagName === "circle"), "el SVG no se inserta en el documento");
-  assert.match(dom(app, "image-result").textContent, /54 s.*gemma4:e2b.*puede salir imperfecto/);
+  assert.ok(!all(dom(app, "result")).some((n) => n.tagName === "svg" || n.tagName === "circle"), "el SVG no se inserta en el documento");
+  assert.match(dom(app, "result").textContent, /54 s.*gemma4:e2b.*puede salir imperfecto/);
 });
 
 test("el dibujo se puede descargar como SVG con el mismo contenido", async () => {
@@ -1016,7 +1001,7 @@ test("el dibujo se puede descargar como SVG con el mismo contenido", async () =>
 
   await drawWith(app, "un sol");
 
-  const dl = all(dom(app, "image-result")).find((n) => n.tagName === "a");
+  const dl = all(dom(app, "result")).find((n) => n.tagName === "a");
   assert.equal(dl.download, "dibujo.svg");
   assert.equal(dl.href, imgOf(app).src);
   assert.match(dl.textContent, /Descargar SVG/);
@@ -1028,10 +1013,10 @@ test("avisa de las piezas que el servidor descartó por seguridad y no dice nada
   await tick(); await tick();
 
   await drawWith(app, "un sol");
-  assert.match(dom(app, "image-result").textContent, /se descartaron 3 elemento\(s\)/);
+  assert.match(dom(app, "result").textContent, /se descartaron 3 elemento\(s\)/);
 
   await drawWith(app, "un sol");
-  assert.doesNotMatch(dom(app, "image-result").textContent, /descartaron/);
+  assert.doesNotMatch(dom(app, "result").textContent, /descartaron/);
 });
 
 test("envía la descripción sin espacios sobrantes y el modelo elegido en la página", async () => {
@@ -1053,7 +1038,7 @@ test("una descripción vacía no llama al backend y lo explica", async () => {
   await drawWith(app, "   ");
 
   assert.equal(sent.length, 0);
-  assert.match(dom(app, "image-result").textContent, /Describe primero qué quieres dibujar/);
+  assert.match(dom(app, "result").textContent, /Describe primero qué quieres dibujar/);
 });
 
 test("si el modelo no devolvió un dibujo utilizable se dice con un título claro y la causa", async () => {
@@ -1062,7 +1047,7 @@ test("si el modelo no devolvió un dibujo utilizable se dice con un título clar
 
   await drawWith(app, "un sol");
 
-  const alert = all(dom(app, "image-result")).find((n) => n.getAttribute("role") === "alert");
+  const alert = all(dom(app, "result")).find((n) => n.getAttribute("role") === "alert");
   assert.match(alert.textContent, /No se pudo crear el dibujo\. El modelo no devolvió un dibujo SVG/);
   assert.doesNotMatch(alert.textContent, /El negocio no acepta/, "no usa el título genérico de reglas de negocio");
 });
@@ -1073,7 +1058,7 @@ test("otros errores del servidor usan el mensaje común (modelo no disponible, o
 
   await drawWith(app, "un sol");
 
-  assert.match(dom(app, "image-result").textContent, /El modelo local no está disponible.*Ollama no responde/);
+  assert.match(dom(app, "result").textContent, /El modelo local no está disponible.*Ollama no responde/);
   assert.equal(dom(app, "image-draw").disabled, false, "se puede reintentar");
 });
 
@@ -1088,10 +1073,10 @@ test("mientras dibuja muestra reloj, la espera honesta y Cancelar, y bloquea lo 
   const pending = dom(app, "image-draw").onclick();
   await tick();
 
-  assert.match(dom(app, "image-result").textContent, /00:00/);
-  assert.match(dom(app, "image-result").textContent, /entre 1 y 2 minutos/);
+  assert.match(dom(app, "result").textContent, /00:00/);
+  assert.match(dom(app, "result").textContent, /entre 1 y 2 minutos/);
   assert.equal(dom(app, "image-cancel").hidden, false);
-  assert.equal(dom(app, "image-result").getAttribute("aria-busy"), "true");
+  assert.equal(dom(app, "result").getAttribute("aria-busy"), "true");
   for (const id of ["image-draw", "send", "receipt-read", "rec"]) assert.equal(dom(app, id).disabled, true, id + " queda bloqueado");
 
   release(); await pending; await tick();
@@ -1114,7 +1099,7 @@ test("cancelar aborta la petición y avisa de que el modelo seguirá ocupado has
   dom(app, "image-cancel").onclick();
   await pending; await tick();
 
-  assert.match(dom(app, "image-result").textContent, /Cancelado.*seguirá ocupado/);
+  assert.match(dom(app, "result").textContent, /Cancelado.*seguirá ocupado/);
   assert.equal(dom(app, "image-draw").disabled, false);
   assert.equal(dom(app, "image-cancel").hidden, true);
 });
@@ -1123,13 +1108,13 @@ test("al terminar el resultado se lleva a la vista y recibe el foco, también co
   const app = load({ fetchImpl: imageBackend(() => drawing()) });
   await tick(); await tick();
   await drawWith(app, "un sol");
-  assert.ok(dom(app, "image-result").__scrolled);
-  assert.equal(dom(app, "image-result").__focused, true);
+  assert.ok(dom(app, "result").__scrolled);
+  assert.equal(dom(app, "result").__focused, true);
 
   const mal = load({ fetchImpl: imageBackend(() => ({ status: 503, body: { success: false, error: "MODEL_UNAVAILABLE", message: "x" } })) });
   await tick(); await tick();
   await drawWith(mal, "un sol");
-  assert.ok(dom(mal, "image-result").__scrolled);
+  assert.ok(dom(mal, "result").__scrolled);
 });
 
 test("los tres ejemplos cargan una descripción sobre el tema de la charla y de la tienda", async () => {
@@ -1145,18 +1130,127 @@ test("los tres ejemplos cargan una descripción sobre el tema de la charla y de 
   for (const id of ["image-ex1", "image-ex2", "image-ex3"]) assert.ok(dom(app, id), id);
 });
 
-test("solo un panel de los tres (Ejemplos, Leer una boleta, Crear una imagen) queda abierto a la vez", async () => {
+// ---------- una sola pantalla de resultado para las tres tareas: pestañas + pasos con tokens ----------
+const TABS = ["ask", "receipt", "image"];
+const shown = (app) => TABS.filter((t) => !dom(app, "panel-" + t).hidden);
+const selected = (app) => TABS.filter((t) => dom(app, "tab-" + t).getAttribute("aria-selected") === "true");
+const stepTitles = (app) => all(dom(app, "result")).filter((n) => n.tagName === "h3").map((n) => n.textContent);
+const key = (app, tab, k) => { let prevented = false; dom(app, "tab-" + tab).listeners.keydown.forEach((f) => f({ key: k, preventDefault() { prevented = true; } })); return prevented; };
+
+test("las pestañas muestran una sola tarea a la vez y marcan cuál está elegida", async () => {
   const app = load();
   await tick();
-  const ids = ["examples", "receipt", "image"];
-  const fire = (id) => (dom(app, id).listeners.toggle || []).forEach((f) => f());
 
-  for (const abierto of ids) {
-    ids.forEach((id) => { dom(app, id).open = true; });
-    fire(abierto);
-    for (const otro of ids.filter((i) => i !== abierto)) assert.equal(dom(app, otro).open, false, "abrir " + abierto + " cierra " + otro);
-    assert.equal(dom(app, abierto).open, true);
+  for (const t of TABS) {
+    dom(app, "tab-" + t).onclick();
+    assert.deepEqual(shown(app), [t], "solo el panel de " + t);
+    assert.deepEqual(selected(app), [t]);
+    for (const o of TABS) assert.equal(dom(app, "tab-" + o).tabIndex, o === t ? 0 : -1, "solo la pestaña activa entra en el orden de tabulación");
   }
+});
+
+test("las flechas, Inicio y Fin cambian de pestaña y llevan el foco; otra tecla no hace nada", async () => {
+  const app = load();
+  await tick();
+
+  assert.equal(key(app, "ask", "ArrowRight"), true);
+  assert.deepEqual(shown(app), ["receipt"]);
+  assert.equal(dom(app, "tab-receipt").__focused, true);
+  key(app, "receipt", "ArrowRight");
+  assert.deepEqual(shown(app), ["image"]);
+  key(app, "image", "ArrowRight");
+  assert.deepEqual(shown(app), ["ask"], "da la vuelta al final");
+  key(app, "ask", "ArrowLeft");
+  assert.deepEqual(shown(app), ["image"], "y al principio");
+  key(app, "image", "Home");
+  assert.deepEqual(shown(app), ["ask"]);
+  key(app, "ask", "End");
+  assert.deepEqual(shown(app), ["image"]);
+  assert.equal(key(app, "image", "a"), false, "las demás teclas siguen funcionando con normalidad");
+  assert.deepEqual(shown(app), ["image"]);
+});
+
+test("la boleta se muestra con los mismos pasos que una pregunta: lectura, verificación, resultado y consumo", async () => {
+  const app = load({ fetchImpl: receiptBackend(() => receipt()) });
+  await tick(); await tick();
+
+  await readReceiptWith(app, "2 Teclado Logitech 180.00");
+
+  assert.deepEqual(stepTitles(app), ["Lectura", "Verificación", "Resultado", "Consumo"]);
+  const text = dom(app, "result").textContent;
+  assert.match(text, /Dónde se fue el tiempo · 9\.5 s/);
+  assert.match(text, /Modelo9\.3 s/, "el tramo del modelo");
+  assert.match(text, /Verificar12 ms/, "y el del servidor, en milisegundos");
+  assert.match(text, /952 tokens · entrada 812 · salida 140/);
+  assert.match(text, /Leer boleta · “2 Teclado Logitech 180.00”/);
+});
+
+test("el dibujo se muestra con los mismos pasos: dibujo, reconstrucción, resultado y consumo", async () => {
+  const app = load({ fetchImpl: imageBackend(() => drawing()) });
+  await tick(); await tick();
+
+  await drawWith(app, "un sol naranja");
+
+  assert.deepEqual(stepTitles(app), ["Dibujo", "Reconstrucción", "Resultado", "Consumo"]);
+  const text = dom(app, "result").textContent;
+  assert.match(text, /Reconstruir SVG4 ms/);
+  assert.match(text, /850 tokens · entrada 150 · salida 700/);
+  assert.match(text, /Crear imagen · “un sol naranja”/);
+  assert.match(text, /No se quitó nada/);
+});
+
+test("en el resultado de boleta y dibujo la respuesta lleva la clase que la sube primero en el teléfono", async () => {
+  const app = load({ fetchImpl: receiptBackend(() => receipt()) });
+  await tick(); await tick();
+  await readReceiptWith(app, "x");
+  assert.equal(all(dom(app, "result")).filter((n) => n.className === "respuesta").length, 1);
+
+  const app2 = load({ fetchImpl: imageBackend(() => drawing()) });
+  await tick(); await tick();
+  await drawWith(app2, "un sol");
+  assert.equal(all(dom(app2, "result")).filter((n) => n.className === "respuesta").length, 1);
+});
+
+test("sin tokens del modelo la boleta y el dibujo lo dicen en lugar de mostrar ceros", async () => {
+  const app = load({ fetchImpl: receiptBackend(() => receipt({ tokens: null, stages: undefined })) });
+  await tick(); await tick();
+
+  await readReceiptWith(app, "x");
+
+  assert.match(dom(app, "result").textContent, /sin cifras del modelo/);
+  assert.doesNotMatch(dom(app, "result").textContent, /0 tokens/);
+});
+
+test("los tokens de la boleta y del dibujo se suman al consumo de la sesión junto con los de las preguntas", async () => {
+  const fetchImpl = async (url, opts) => {
+    url = String(url);
+    if (url.includes("/receipts/read")) return json(receipt());
+    if (url.includes("/images/create")) return json(drawing());
+    return backend(() => ({ ...reply({}, []), tokens: { prompt: 100, completion: 20, total: 120 } }))(url, opts);
+  };
+  const app = load({ fetchImpl });
+  await tick(); await tick();
+
+  await ask(app, "una pregunta");
+  await readReceiptWith(app, "x");
+  await drawWith(app, "un sol");
+
+  assert.match(dom(app, "result").textContent, /3 consultas · 1\D?922 tokens/, "120 + 952 + 850");
+});
+
+test("mientras la boleta se lee, preguntar y dibujar quedan bloqueados, y se liberan al terminar", async () => {
+  let release;
+  const app = load({ fetchImpl: async (url, opts) => String(url).includes("/receipts/read")
+    ? new Promise((r) => { release = () => r(json(receipt())); }) : backend(() => reply({}, []))(url, opts) });
+  await tick(); await tick();
+
+  dom(app, "receipt-text").value = "x";
+  const pending = dom(app, "receipt-read").onclick();
+  await tick();
+  for (const id of ["send", "receipt-read", "image-draw"]) assert.equal(dom(app, id).disabled, true, id + " bloqueado");
+
+  release(); await pending; await tick();
+  for (const id of ["send", "receipt-read", "image-draw"]) assert.equal(dom(app, id).disabled, false, id + " libre");
 });
 
 // ---------- ronda 2: el aviso de "ocupado" tras cancelar un dibujo ----------
