@@ -52,6 +52,7 @@ class ApiContractHttpTest {
     @MockitoBean com.localagent.application.config.CostEstimator costEstimator;
     @MockitoBean EvaluateAgentUseCase evaluateAgent;
     @MockitoBean com.localagent.application.port.in.CreateImageUseCase createImage;
+    @MockitoBean com.localagent.application.port.in.ImageJobUseCase imageJobs;
     @MockitoBean com.localagent.application.port.in.TranscribeAudioUseCase transcribeAudio;
     @MockitoBean com.localagent.application.port.in.ReadReceiptUseCase readReceipt;
     @MockitoBean GetProductUseCase getProduct;
@@ -552,5 +553,68 @@ class ApiContractHttpTest {
         org.mockito.Mockito.doThrow(new com.localagent.application.exception.AgentExecutionException("Error al ejecutar el modelo 'm'", null))
                 .when(createImage).create(any(), any());
         assertError(postJson("/api/images/create", "{\"prompt\":\"x\"}"), 500, "AGENT_EXECUTION_ERROR");
+    }
+
+    // ---------- dibujos en segundo plano ----------
+
+    @Test
+    void empezarUnDibujoResponde202ConElIdSinEsperarAlModelo() throws Exception {
+        when(imageJobs.start(any(), any())).thenReturn("abc-123");
+
+        postJson("/api/images/jobs", "{\"prompt\":\"un sol\",\"model\":\"gemma4:e2b\"}").andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.id").value("abc-123"))
+                .andExpect(jsonPath("$.status").value("RUNNING"))
+                .andExpect(jsonPath("$.image").doesNotExist());
+    }
+
+    @Test
+    void unDibujoTerminadoTraeLaImagenConSusTokensYPasos() throws Exception {
+        when(imageJobs.find("abc")).thenReturn(java.util.Optional.of(new com.localagent.application.dto.ImageJob("abc",
+                com.localagent.application.dto.ImageJob.Status.DONE, 54004, new com.localagent.application.dto.CreatedImage(
+                "<svg xmlns=\"http://www.w3.org/2000/svg\"/>", "gemma4:e2b", 0, 54004, new com.localagent.application.dto.TokenUsage(150, 700),
+                java.util.List.of(new com.localagent.application.dto.Stage("Modelo", 54000))), null)));
+
+        mvc.perform(get("/api/images/jobs/abc")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("DONE"))
+                .andExpect(jsonPath("$.elapsedMs").value(54004))
+                .andExpect(jsonPath("$.image.svg").value(org.hamcrest.Matchers.startsWith("<svg")))
+                .andExpect(jsonPath("$.image.tokens.total").value(850))
+                .andExpect(jsonPath("$.image.stages[0].name").value("Modelo"))
+                .andExpect(jsonPath("$.error").doesNotExist());
+    }
+
+    @Test
+    void unDibujoFallidoTraeElMismoErrorDeSiempreConSuEstado() throws Exception {
+        when(imageJobs.find("abc")).thenReturn(java.util.Optional.of(new com.localagent.application.dto.ImageJob("abc",
+                com.localagent.application.dto.ImageJob.Status.FAILED, 10, null, new com.localagent.application.exception.ModelBusyException())));
+
+        mvc.perform(get("/api/images/jobs/abc")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("FAILED"))
+                .andExpect(jsonPath("$.error.status").value(429))
+                .andExpect(jsonPath("$.error.body.error").value("MODEL_BUSY"))
+                .andExpect(jsonPath("$.image").doesNotExist());
+    }
+
+    @Test
+    void unDibujoQueNoExisteEsUn404ConElFormatoComun() throws Exception {
+        when(imageJobs.find("nada")).thenReturn(java.util.Optional.empty());
+
+        assertError(mvc.perform(get("/api/images/jobs/nada")), 404, "NOT_FOUND");
+    }
+
+    @Test
+    void cancelarUnDibujoEnCursoEsUn204YUnoQueNoExisteOYaTerminoEsUn404() throws Exception {
+        when(imageJobs.cancel("en-curso")).thenReturn(true);
+        when(imageJobs.cancel("viejo")).thenReturn(false);
+
+        mvc.perform(delete("/api/images/jobs/en-curso")).andExpect(status().isNoContent());
+        assertError(mvc.perform(delete("/api/images/jobs/viejo")), 404, "NOT_FOUND");
+    }
+
+    @Test
+    void laDescripcionDeUnDibujoEnSegundoPlanSeValidaAntesDeEmpezar() throws Exception {
+        assertError(postJson("/api/images/jobs", "{\"prompt\":\"   \"}"), 400, "VALIDATION_ERROR");
+        assertError(postJson("/api/images/jobs", "{\"prompt\":\"" + "a".repeat(301) + "\"}"), 400, "VALIDATION_ERROR");
+        org.mockito.Mockito.verifyNoInteractions(imageJobs);
     }
 }

@@ -5,6 +5,7 @@ import com.localagent.adapter.in.http.dto.response.EvaluationCaseResponse;
 import com.localagent.adapter.in.http.dto.request.AgentQueryRequest;
 import com.localagent.adapter.in.http.dto.request.EvaluateRequest;
 import com.localagent.adapter.in.http.dto.response.AgentResponse;
+import com.localagent.adapter.in.http.dto.response.ApiFailure;
 import com.localagent.adapter.in.http.dto.response.ErrorResponse;
 import com.localagent.adapter.in.http.dto.response.UsageViews;
 import com.localagent.adapter.in.http.dto.response.AgentStatusResponse;
@@ -85,7 +86,7 @@ public class AgentHttpAdapter {
                 send(emitter, "result", toResponse(r));
             } catch (Exception e) {
                 ResponseEntity<ErrorResponse> failure = errors.translate(e);
-                send(emitter, "error", new StreamError(failure.getStatusCode().value(), failure.getBody()));
+                send(emitter, "error", new ApiFailure(failure.getStatusCode().value(), failure.getBody()));
             } finally {
                 emitter.complete();
             }
@@ -100,10 +101,6 @@ public class AgentHttpAdapter {
         } catch (IOException | IllegalStateException gone) {
             // conexión cerrada
         }
-    }
-
-    /** Cuerpo del evento `error`: el estado HTTP que habría tenido y el cuerpo de error habitual. */
-    public record StreamError(int status, ErrorResponse body) {
     }
 
     @Operation(summary = "Pedir una acción de reposición",

@@ -22,6 +22,8 @@ import com.localagent.application.usecase.GetSalesSummaryUseCaseImpl;
 import com.localagent.application.config.CostEstimator;
 import com.localagent.application.config.ModelGate;
 import com.localagent.application.port.in.CreateImageUseCase;
+import com.localagent.application.port.in.ImageJobUseCase;
+import com.localagent.application.usecase.ImageJobService;
 import com.localagent.application.port.out.ImageDrawerPort;
 import com.localagent.application.usecase.CreateImageUseCaseImpl;
 import com.localagent.application.port.in.TranscribeAudioUseCase;
@@ -94,6 +96,15 @@ public class UseCaseConfig {
     @Bean
     CreateImageUseCase createImageUseCase(ImageDrawerPort drawer, ModelPolicy modelPolicy, ModelGate gate) {
         return new CreateImageUseCaseImpl(drawer, modelPolicy, gate);
+    }
+
+    /**
+     * Los dibujos en segundo plano: un hilo virtual por trabajo (esperan al modelo, no calculan) y como mucho 20 recordados.
+     * El turno único del modelo sigue siendo el de {@link ModelGate}.
+     */
+    @Bean
+    ImageJobUseCase imageJobUseCase(CreateImageUseCase createImage) {
+        return new ImageJobService(createImage, java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor(), 20);
     }
 
     @Bean
