@@ -31,6 +31,14 @@ spring:
       accept-float-as-int: false
     mapper:
       allow-coercion-of-scalars: false
+  web:
+    resources:
+      cache:
+        cachecontrol:
+          # La página (HTML, JS y CSS) se publica junta: sin esto el navegador reutilizaba un app.js o app.css viejo con un HTML
+          # nuevo y la pantalla salía sin estilos y sin funcionar. "no-cache" no deshabilita la caché: obliga a revalidar
+          # (si no cambió, responde 304 sin reenviar el archivo).
+          no-cache: true
   http:
     client:
       # El modelo local puede tardar en cargar y razonar; damos margen amplio.
