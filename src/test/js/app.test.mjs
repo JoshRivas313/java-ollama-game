@@ -63,7 +63,7 @@ function load({ voice = {}, protocol = "http:", fetchImpl = async () => json({ s
     fetch: async (url, opts) => { fetched.push(String(url)); return fetchImpl(url, opts); },
     setInterval: () => 0, clearInterval() {}, clearTimeout: () => {}, setTimeout: (fn, ms) => { timeouts.push(ms); timeoutFns.push(fn); return timeouts.length; },
     MediaRecorder: voice.MediaRecorder, AudioContext: voice.AudioContext,
-    Blob, Float32Array, Uint8Array, DataView, ArrayBuffer, encodeURIComponent,
+    Blob, TextDecoder, Float32Array, Uint8Array, DataView, ArrayBuffer, encodeURIComponent,
     Intl, Date, console, AbortController, Promise, Map, Set, JSON, Object, String, Number, Boolean, Math, Array, Error,
   });
   vm.runInContext(APP_JS, ctx);
@@ -288,7 +288,7 @@ test("mientras el modelo trabaja se ve el reloj, una barra indeterminada oculta 
   const nodes = all(app.byId.get("result"));
   assert.ok(nodes.some((n) => n.className === "clock" && n.textContent === "00:00"));
   assert.equal(nodes.find((n) => n.className === "wait-bar").getAttribute("aria-hidden"), "true");
-  assert.match(nodes.find((n) => n.className === "wait-txt").textContent, /decidiendo qué herramienta/);
+  assert.match(nodes.find((n) => n.className === "wait-txt").textContent, /Enviando la pregunta al modelo local/);
   assert.equal(app.byId.get("result").getAttribute("aria-busy"), "true");
   assert.equal(app.byId.get("send").disabled, true);
 
@@ -967,7 +967,14 @@ const drawing = (over = {}) => ({ svg: SVG, model: "gemma4:e2b", removed: 0, exe
 function imageBackend(answer, sent = []) {
   return async (url, opts) => {
     url = String(url);
-    if (url.includes("/images/create")) { sent.push(JSON.parse(opts.body)); const a = answer(); return a.status ? json(a.body, a.status) : json(a); }
+    // El dibujo corre en segundo plano: se pide, y se pregunta cómo va. Un error HTTP simulado equivale a un trabajo FAILED con ese error.
+    if (url.endsWith("/images/jobs") && opts && opts.method === "POST") { sent.push(JSON.parse(opts.body)); return json({ id: "j1", status: "RUNNING", elapsedMs: 0 }, 202); }
+    if (url.includes("/images/jobs/") && (!opts || !opts.method)) {
+      const a = answer();
+      return a.status ? json({ id: "j1", status: "FAILED", elapsedMs: 5, error: { status: a.status, body: a.body } })
+                      : json({ id: "j1", status: "DONE", elapsedMs: a.executionTimeMs, image: a });
+    }
+    if (url.includes("/images/jobs/") && opts.method === "DELETE") return { ok: true, status: 204, json: async () => null };
     return backend(() => reply({}, []))(url, opts);
   };
 }
@@ -1066,7 +1073,7 @@ test("mientras dibuja muestra reloj, la espera honesta y Cancelar, y bloquea lo 
   let release;
   const gate = new Promise((r) => { release = r; });
   const base = imageBackend(() => drawing());
-  const app = load({ fetchImpl: async (u, o) => { if (String(u).includes("/images/create")) await gate; return base(u, o); } });
+  const app = load({ fetchImpl: async (u, o) => { if (String(u).includes("/images/jobs")) await gate; return base(u, o); } });
   await tick(); await tick();
 
   dom(app, "image-text").value = "un sol";
@@ -1088,7 +1095,7 @@ test("mientras dibuja muestra reloj, la espera honesta y Cancelar, y bloquea lo 
 
 test("cancelar aborta la petición y avisa de que el modelo seguirá ocupado hasta terminar", async () => {
   const base = imageBackend(() => drawing());
-  const app = load({ fetchImpl: (u, o) => String(u).includes("/images/create")
+  const app = load({ fetchImpl: (u, o) => String(u).includes("/images/jobs")
     ? new Promise((_, reject) => o.signal.addEventListener("abort", () => { const e = new Error("abort"); e.name = "AbortError"; reject(e); }))
     : base(u, o) });
   await tick(); await tick();
@@ -1225,7 +1232,7 @@ test("los tokens de la boleta y del dibujo se suman al consumo de la sesión jun
   const fetchImpl = async (url, opts) => {
     url = String(url);
     if (url.includes("/receipts/read")) return json(receipt());
-    if (url.includes("/images/create")) return json(drawing());
+    if (url.includes("/images/jobs")) return imageBackend(() => drawing())(url, opts);
     return backend(() => ({ ...reply({}, []), tokens: { prompt: 100, completion: 20, total: 120 } }))(url, opts);
   };
   const app = load({ fetchImpl });
@@ -1270,7 +1277,7 @@ const busyAfterDrawing = () => {
   const base = backend(() => reply({}, []));
   return async (u, o) => {
     u = String(u);
-    if (u.includes("/images/create")) return new Promise((_, reject) => o.signal.addEventListener("abort", () => { const e = new Error("abort"); e.name = "AbortError"; reject(e); }));
+    if (u.includes("/images/jobs")) return new Promise((_, reject) => o.signal.addEventListener("abort", () => { const e = new Error("abort"); e.name = "AbortError"; reject(e); }));
     if (u.includes("/agent/query")) return json({ success: false, error: "MODEL_BUSY", message: "El modelo local está ocupado con otra consulta. Reintenta en unos segundos." }, 429);
     return base(u, o);
   };
@@ -1332,4 +1339,185 @@ test("solo la respuesta lleva esa clase: Decisión, Datos, Efecto y Consumo no",
   const conClase = pasos.filter((n) => n.className === "respuesta").map((n) => n.textContent.slice(0, 12));
   assert.equal(conClase.length, 1, "pasos: " + pasos.map((n) => n.textContent.slice(0, 10)).join(" | "));
   assert.match(conClase[0], /Respuesta/);
+});
+
+// ---------- avance en directo (SSE) y dibujos en segundo plano ----------
+const enc = new TextEncoder();
+/** Respuesta de flujo SSE que el test alimenta a mano: push() entrega un trozo, end() cierra. */
+function sseResponse() {
+  const waiting = []; const queue = []; let closed = false;
+  const deliver = () => { while (waiting.length && (queue.length || closed)) waiting.shift()(queue.length ? { value: queue.shift(), done: false } : { value: undefined, done: true }); };
+  return {
+    ok: true, status: 200, headers: { get: (h) => (h.toLowerCase() === "content-type" ? "text/event-stream;charset=UTF-8" : null) },
+    body: { getReader: () => ({ read: () => new Promise((r) => { waiting.push(r); deliver(); }) }) },
+    push(text) { queue.push(enc.encode(text)); deliver(); }, end() { closed = true; deliver(); }
+  };
+}
+const ev = (name, data) => "event:" + name + "\ndata:" + JSON.stringify(data) + "\n\n";
+const waitText = (app) => all(app.byId.get("result")).find((n) => n.className === "wait-txt").textContent;
+/** Carga la página con /query/stream servido por `stream`; lo demás, como siempre. */
+function loadStreaming(stream) {
+  const base = backend(() => reply({}, []));
+  return load({ fetchImpl: async (u, o) => String(u).includes("/query/stream") ? stream : base(u, o) });
+}
+
+test("la pregunta muestra cada herramienta que termina mientras el modelo sigue trabajando, y al final la respuesta", async () => {
+  const stream = sseResponse();
+  const app = loadStreaming(stream);
+  await tick(); await tick();
+
+  app.byId.get("msg").value = "reponer";
+  const pending = app.byId.get("send").onclick();
+  await tick();
+  stream.push(ev("progress", { phase: "MODEL", detail: null, failed: false, atMs: 0 }));
+  await tick();
+  assert.match(waitText(app), /decidiendo qué herramienta/);
+
+  stream.push(ev("progress", { phase: "TOOL", detail: "getLowStockProducts", failed: false, atMs: 4200 }));
+  await tick();
+  const live = all(app.byId.get("result")).filter((n) => n.tagName === "li" && /getLowStockProducts/.test(n.textContent));
+  assert.equal(live.length, 1);
+  assert.match(live[0].textContent, /✓ getLowStockProducts\(\) · 4\.2 s/);
+  assert.match(waitText(app), /redactando la respuesta/);
+  assert.equal(app.byId.get("send").disabled, true, "todavía no terminó");
+
+  stream.push(ev("result", { ...reply({ getLowStockProducts: [] }, ["getLowStockProducts"]), message: "Listo" }));
+  stream.end();
+  await pending; await tick();
+  assert.match(app.byId.get("result").textContent, /Listo/);
+  assert.equal(app.byId.get("send").disabled, false);
+});
+
+test("una herramienta que falla se ve como fallida en el avance", async () => {
+  const stream = sseResponse();
+  const app = loadStreaming(stream);
+  await tick(); await tick();
+  app.byId.get("msg").value = "reponer";
+  const pending = app.byId.get("send").onclick();
+  await tick();
+
+  stream.push(ev("progress", { phase: "TOOL", detail: "createRestockOrder", failed: true, atMs: 900 }));
+  await tick();
+
+  const li = all(app.byId.get("result")).find((n) => n.tagName === "li" && /createRestockOrder/.test(n.textContent));
+  assert.match(li.textContent, /✗ createRestockOrder\(\) falló/);
+  assert.equal(li.className, "fail");
+  stream.end(); await pending;
+});
+
+test("un evento partido entre dos trozos de red se junta antes de leerlo", async () => {
+  const stream = sseResponse();
+  const app = loadStreaming(stream);
+  await tick(); await tick();
+  app.byId.get("msg").value = "hola";
+  const pending = app.byId.get("send").onclick();
+  await tick();
+
+  const whole = ev("result", { ...reply({}, []), message: "partido" });
+  stream.push(whole.slice(0, 25)); await tick();
+  stream.push(whole.slice(25)); stream.end();
+  await pending; await tick();
+
+  assert.match(app.byId.get("result").textContent, /partido/);
+});
+
+test("un error dentro del flujo se muestra igual que un error normal (modelo ocupado)", async () => {
+  const stream = sseResponse();
+  const app = loadStreaming(stream);
+  await tick(); await tick();
+  app.byId.get("msg").value = "hola";
+  const pending = app.byId.get("send").onclick();
+  await tick();
+
+  stream.push(ev("error", { status: 429, body: { success: false, error: "MODEL_BUSY", message: "ocupado" } }));
+  stream.end();
+  await pending; await tick();
+
+  assert.match(app.byId.get("result").textContent, /El modelo está ocupado/);
+  assert.equal(app.byId.get("send").disabled, false);
+});
+
+test("si el flujo se corta sin resultado se dice que no se pudo contactar, no se queda esperando", async () => {
+  const stream = sseResponse();
+  const app = loadStreaming(stream);
+  await tick(); await tick();
+  app.byId.get("msg").value = "hola";
+  const pending = app.byId.get("send").onclick();
+  await tick();
+
+  stream.push(ev("progress", { phase: "MODEL", detail: null, failed: false, atMs: 0 }));
+  stream.end();
+  await pending; await tick();
+
+  assert.match(app.byId.get("result").textContent, /No se pudo contactar/);
+  assert.equal(app.byId.get("send").disabled, false);
+});
+
+test("un 400 antes de abrir el flujo sigue mostrándose como error de validación", async () => {
+  const base = backend(() => reply({}, []));
+  const app = load({ fetchImpl: async (u, o) => String(u).includes("/query/stream")
+    ? json({ success: false, error: "VALIDATION_ERROR", message: "message: no puede estar vacío" }, 400) : base(u, o) });
+  await tick(); await tick();
+  app.byId.get("msg").value = "hola";
+
+  await app.byId.get("send").onclick(); await tick();
+
+  assert.match(app.byId.get("result").textContent, /Revisa la consulta/);
+});
+
+test("el dibujo se pide como trabajo y se pregunta cada 2 s hasta que termina, sin dejar una petición abierta", async () => {
+  let polls = 0;
+  const app = load({ fetchImpl: async (u, o) => {
+    u = String(u);
+    if (u.endsWith("/images/jobs")) return json({ id: "j9", status: "RUNNING", elapsedMs: 0 }, 202);
+    if (u.endsWith("/images/jobs/j9")) { polls += 1; return json(polls < 3 ? { id: "j9", status: "RUNNING", elapsedMs: polls * 2000 } : { id: "j9", status: "DONE", elapsedMs: 6000, image: drawing() }); }
+    return backend(() => reply({}, []))(u, o);
+  } });
+  await tick(); await tick();
+
+  dom(app, "image-text").value = "un sol";
+  const pending = dom(app, "image-draw").onclick();
+  for (let i = 0; i < 6; i++) { await tick(); app.timeoutFns.splice(0).forEach((f) => f()); }
+  await pending; await tick();
+
+  assert.equal(polls, 3, "dos veces RUNNING y la tercera DONE");
+  assert.ok(app.timeouts.filter((ms) => ms === 2000).length >= 2, "esperó 2 s entre consultas: " + app.timeouts);
+  assert.ok(imgOf(app), "el dibujo se muestra");
+});
+
+test("un trabajo que termina FAILED muestra el mismo error que antes, con su causa", async () => {
+  const app = load({ fetchImpl: async (u, o) => {
+    u = String(u);
+    if (u.endsWith("/images/jobs")) return json({ id: "j9", status: "RUNNING", elapsedMs: 0 }, 202);
+    if (u.endsWith("/images/jobs/j9")) return json({ id: "j9", status: "FAILED", elapsedMs: 3, error: { status: 429, body: { success: false, error: "MODEL_BUSY", message: "ocupado" } } });
+    return backend(() => reply({}, []))(u, o);
+  } });
+  await tick(); await tick();
+
+  await drawWith(app, "un sol");
+
+  assert.match(dom(app, "result").textContent, /El modelo está ocupado/);
+  assert.equal(dom(app, "image-draw").disabled, false);
+});
+
+test("cancelar un dibujo avisa al servidor con el id del trabajo para que descarte el resultado", async () => {
+  const calls = [];
+  const app = load({ fetchImpl: async (u, o) => {
+    u = String(u); calls.push(((o && o.method) || "GET") + " " + u);
+    if (u.endsWith("/images/jobs")) return json({ id: "j9", status: "RUNNING", elapsedMs: 0 }, 202);
+    if (u.endsWith("/images/jobs/j9") && (!o || !o.method)) return json({ id: "j9", status: "RUNNING", elapsedMs: 1 });
+    if (u.endsWith("/images/jobs/j9") && o.method === "DELETE") return { ok: true, status: 204, json: async () => null };
+    return backend(() => reply({}, []))(u, o);
+  } });
+  await tick(); await tick();
+
+  dom(app, "image-text").value = "un sol";
+  const pending = dom(app, "image-draw").onclick();
+  await tick(); await tick();
+  dom(app, "image-cancel").onclick();
+  await pending; await tick();
+
+  assert.ok(calls.includes("DELETE /api/images/jobs/j9"), calls.join(" | "));
+  assert.match(dom(app, "result").textContent, /Cancelado.*seguirá ocupado/);
+  assert.equal(dom(app, "image-draw").disabled, false);
 });

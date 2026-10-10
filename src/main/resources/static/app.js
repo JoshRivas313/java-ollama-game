@@ -50,16 +50,61 @@
   // Mensajes cortos y puntuales para lectores de pantalla (el reloj visible no se anuncia).
   const announce = (text) => { const l = $("live"); l.textContent = ""; setTimeout(() => { l.textContent = text; }, 50); };
 
+  function apiError(status, body) {
+    const e = new Error((body && body.message) || ("HTTP " + status));
+    e.code = body && body.error; e.status = status;
+    return e;
+  }
   async function api(path, opts) {
     const r = await fetch(path, opts);
     let body = null;
     try { body = await r.json(); } catch (_) {}
-    if (!r.ok) {
-      const e = new Error((body && body.message) || ("HTTP " + r.status));
-      e.code = body && body.error; e.status = r.status;
-      throw e;
-    }
+    if (!r.ok) throw apiError(r.status, body);
     return body;
+  }
+  const abortError = () => Object.assign(new Error("cancelado"), { name: "AbortError" });
+  // Espera que se puede cancelar: sin esto, cancelar un dibujo tardaría hasta el siguiente sondeo en notarse.
+  const sleep = (ms, signal) => new Promise((resolve, reject) => {
+    const t = setTimeout(resolve, ms);
+    if (signal) signal.addEventListener("abort", () => { clearTimeout(t); reject(abortError()); });
+  });
+
+  /**
+   * Pregunta al agente viendo el avance: el servidor manda eventos (progress, result, error) a medida que ocurren. Si la respuesta
+   * no es un flujo (un 400 antes de empezar, o un servidor sin streaming), se trata como la respuesta normal en JSON.
+   */
+  async function askStream(body, signal, onProgress) {
+    const r = await fetch("/api/agent/query/stream", { method: "POST", signal,
+      headers: { "Content-Type": "application/json", "Accept": "text/event-stream" }, body: JSON.stringify(body) });
+    const type = (r.headers && r.headers.get && r.headers.get("Content-Type")) || "";
+    if (!r.ok || !type.includes("text/event-stream") || !r.body || !r.body.getReader) {
+      let b = null;
+      try { b = await r.json(); } catch (_) {}
+      if (!r.ok) throw apiError(r.status, b);
+      return b;
+    }
+    const reader = r.body.getReader(), decoder = new TextDecoder();
+    let buffer = "";
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      let end;
+      while ((end = buffer.indexOf("\n\n")) >= 0) {
+        const block = buffer.slice(0, end); buffer = buffer.slice(end + 2);
+        let name = "message", data = "";
+        block.split("\n").forEach((line) => {
+          if (line.startsWith("event:")) name = line.slice(6).trim();
+          else if (line.startsWith("data:")) data += line.slice(5).trim();
+        });
+        if (!data) continue;
+        const payload = JSON.parse(data);
+        if (name === "progress") onProgress(payload);
+        else if (name === "result") return payload;
+        else if (name === "error") throw apiError(payload.status, payload.body);
+      }
+    }
+    throw new Error("La conexión se cerró antes de terminar la respuesta");
   }
 
   /* ---------- tema ---------- */
@@ -618,7 +663,8 @@
     inventario: "Un estante con cajas de productos y una caja con una barra de stock casi vacía",
     sinInternet: "Una laptop abierta con un candado y el símbolo de Wi-Fi tachado, para mostrar una IA que funciona sin internet"
   };
-  let imageController = null, imageTick = null;
+  let imageController = null, imageTick = null, imageJobId = null;
+  const POLL_MS = 2000;   // cada cuánto se pregunta cómo va el dibujo
   let cancelledDrawingAt = null;   // cuándo se canceló un dibujo: el modelo sigue ocupado con él un rato
   // El SVG nunca se inserta como HTML: viaja como data URI dentro de un <img>, donde el navegador además no ejecuta scripts.
   const svgUri = (svg) => "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
@@ -651,7 +697,7 @@
     if (imageController) return;
     imageController = new AbortController();
     const idle = () => {
-      imageController = null; clearInterval(imageTick);
+      imageController = null; imageJobId = null; clearInterval(imageTick);
       lockModel(false); $("image-cancel").hidden = true; out.setAttribute("aria-busy", "false");
     };
     lockModel(true);
@@ -666,8 +712,18 @@
       const body = { prompt };
       const model = $("model").value.trim();
       if (model) body.model = model;
-      const r = await api("/api/images/create", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: imageController.signal });
-      out.replaceChildren(renderImage(r, prompt));
+      // El dibujo corre en el servidor: se recibe un id enseguida y se pregunta cómo va hasta que termina.
+      const signal = imageController.signal;
+      imageJobId = (await api("/api/images/jobs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal })).id;
+      let job;
+      for (;;) {
+        job = await api("/api/images/jobs/" + encodeURIComponent(imageJobId), { signal });
+        if (job.status !== "RUNNING") break;
+        await sleep(POLL_MS, signal);
+      }
+      if (job.status === "FAILED") throw apiError(job.error.status, job.error.body);
+      if (job.status === "CANCELLED") throw abortError();
+      out.replaceChildren(renderImage(job.image, prompt));
       announce("Dibujo listo.");
     } catch (e) {
       if (e.name === "AbortError") {
@@ -688,7 +744,13 @@
     }
   }
   $("image-draw").onclick = drawImage;
-  $("image-cancel").onclick = () => imageController && imageController.abort();
+  $("image-cancel").onclick = () => {
+    if (!imageController) return;
+    const id = imageJobId;
+    imageController.abort();
+    // Avisa al servidor para que deje de guardar el resultado; el modelo igualmente termina lo que escribía.
+    if (id) fetch("/api/images/jobs/" + encodeURIComponent(id), { method: "DELETE" }).catch(() => {});
+  };
   $("image-ex1").onclick = () => { $("image-text").value = IMAGE_EXAMPLES.ayacucho; };
   $("image-ex2").onclick = () => { $("image-text").value = IMAGE_EXAMPLES.inventario; };
   $("image-ex3").onclick = () => { $("image-text").value = IMAGE_EXAMPLES.sinInternet; };
@@ -701,10 +763,12 @@
     lockModel(true); $("cancel").hidden = false;
     const res = $("result");
     const clock = el("div", "clock", "00:00");
-    const hint = el("p", "wait-txt", "El modelo local está decidiendo qué herramienta usar y consultando la base de datos.");
+    const hint = el("p", "wait-txt", "Enviando la pregunta al modelo local…");
+    const live = el("ul", "live-steps");
+    let writing = false;   // ya terminó alguna herramienta: lo que falta es la redacción
     // Barra indeterminada: el backend no informa del avance, así que no se simula un porcentaje.
     const bar = el("div", "wait-bar"); bar.setAttribute("aria-hidden", "true");
-    res.replaceChildren(el("div", "waiting", null, clock, bar, hint));
+    res.replaceChildren(el("div", "waiting", null, clock, bar, hint, live));
     res.setAttribute("aria-busy", "true");
     announce("Consultando al modelo local. Puede tardar desde unos segundos hasta un par de minutos.");
     res.scrollIntoView({ block: "nearest" });
@@ -712,16 +776,23 @@
     timer = setInterval(() => {
       const s = Math.round((performance.now() - t0) / 1000);
       clock.textContent = fmtClock(s);
-      if (s >= 20) hint.textContent = "Sigue trabajando: encadena varias llamadas (herramientas y respuesta). En CPU puede tardar desde unos segundos hasta un par de minutos.";
+      if (s >= 20 && !writing) hint.textContent = "Sigue trabajando: encadena varias llamadas (herramientas y respuesta). En CPU puede tardar desde unos segundos hasta un par de minutos.";
     }, 500);
 
     const body = { message: question, thinking: $("thinking").checked };
     const model = $("model").value.trim();
     if (model) body.model = model;
     try {
-      const r = await api("/api/agent/query", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body), signal: controller.signal
+      // Cada avance es real: el modelo empezó, o terminó una herramienta (con lo que tardó hasta ese momento).
+      const r = await askStream(body, controller.signal, (p) => {
+        if (p.phase === "MODEL") {
+          hint.textContent = "El modelo está decidiendo qué herramienta usar y consultando la base de datos.";
+        } else if (p.phase === "TOOL") {
+          writing = true;
+          live.append(el("li", p.failed ? "fail" : "ok", (p.failed ? "✗ " : "✓ ") + p.detail + "()" + (p.failed ? " falló" : "") + " · " + fmtSecs(p.atMs)));
+          hint.textContent = "Datos listos: el modelo está redactando la respuesta.";
+          announce("Herramienta " + p.detail + (p.failed ? " falló." : " terminada.") + " El modelo redacta la respuesta.");
+        }
       });
       touched = touchedFrom(r.data || {});
       res.replaceChildren(renderAnswer(question, r));

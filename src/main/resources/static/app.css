@@ -189,6 +189,10 @@
                      animation: sweep 1.6s ease-in-out infinite; }
   @keyframes sweep { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
   .wait-txt { margin: var(--s-3) 0 0; color: var(--text-muted); max-width: 52ch; }
+  /* Avance real de la consulta: cada herramienta que termina, con el segundo en que terminó */
+  .live-steps { list-style: none; margin: var(--s-3) 0 0; padding: 0; font: var(--fs-data) var(--font-mono); }
+  .live-steps li { padding: var(--s-1) 0; border-top: 1px solid var(--rule); color: var(--verified); }
+  .live-steps li.fail { color: var(--error); }
 
   .answer { border-top: 2px solid var(--text); padding-top: var(--s-4); }
   .answer.error { border-top-color: var(--error); }
@@ -331,7 +335,7 @@
 
   /* Texto largo sin espacios (URLs, identificadores, respuestas del modelo): se parte en lugar de ensanchar la página. */
   .layout > * { min-width: 0; }
-  .rc-warn li, .rc-sums, .dibujo figcaption, .tl-l, .msg, .q, .hint, .callout, .effect, .data-h, .meta, .cmp, td, .order li, .note, .wait-txt { overflow-wrap: anywhere; }
+  .rc-warn li, .rc-sums, .live-steps li, .dibujo figcaption, .tl-l, .msg, .q, .hint, .callout, .effect, .data-h, .meta, .cmp, td, .order li, .note, .wait-txt { overflow-wrap: anywhere; }
   .ledger table, table.mini { max-width: 100%; }
   table.mini { display: block; overflow-x: auto; }   /* una tabla ancha se desplaza dentro de su caja, no la página */
 
