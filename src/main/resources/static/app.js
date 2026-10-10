@@ -379,7 +379,13 @@
     const raw = e.message || "";
     // Los mensajes del servidor son seguros y dicen qué hacer (Ollama apagado, modelo sin descargar, modelo no permitido).
     if (e.code === "MODEL_UNAVAILABLE") return { title: "El modelo local no está disponible", hint: raw };
-    if (e.code === "MODEL_BUSY") return { title: "El modelo está ocupado", hint: raw };
+    if (e.code === "MODEL_BUSY") {
+      // "Reintenta en unos segundos" engaña tras cancelar un dibujo: el modelo sigue con él hasta unos 2 minutos.
+      const since = cancelledDrawingAt === null ? Infinity : (performance.now() - cancelledDrawingAt) / 1000;
+      return { title: "El modelo está ocupado", hint: since < 150
+        ? "Cancelaste un dibujo hace " + Math.round(since) + " s. El modelo termina de dibujarlo y puede tardar hasta 2 minutos; puedes reintentar mientras tanto."
+        : raw };
+    }
     if (e.code === "MODEL_NOT_ALLOWED") return { title: "Ese modelo no está permitido", hint: raw };
     if (e.code === "VALIDATION_ERROR" || e.code === "MALFORMED_REQUEST") return { title: "Revisa la consulta", hint: raw };
     if (e.code === "BUSINESS_RULE_VIOLATION") return { title: "El negocio no acepta esa petición", hint: raw };
@@ -573,6 +579,7 @@
     grafico: "Un gráfico de barras con tres barras de distinta altura y colores"
   };
   let imageController = null, imageTick = null;
+  let cancelledDrawingAt = null;   // cuándo se canceló un dibujo: el modelo sigue ocupado con él un rato
   // El SVG nunca se inserta como HTML: viaja como data URI dentro de un <img>, donde el navegador además no ejecuta scripts.
   const svgUri = (svg) => "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
   function renderImage(r, prompt) {
@@ -617,6 +624,7 @@
       announce("Dibujo listo.");
     } catch (e) {
       if (e.name === "AbortError") {
+        cancelledDrawingAt = performance.now();
         out.replaceChildren(el("p", "callout", "Cancelado. El modelo termina el dibujo aunque canceles, así que seguirá ocupado hasta unos 2 minutos."));
         announce("Dibujo cancelado.");
       } else {

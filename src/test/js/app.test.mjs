@@ -39,6 +39,7 @@ function load({ voice = {}, protocol = "http:", fetchImpl = async () => json({ s
   const fetched = [];
   const timeouts = [];
   const timeoutFns = [];
+  const perf = { t: 0 };
   const windowListeners = {};
   const navigator = { onLine, mediaDevices: voice.mediaDevices };
   const document = {
@@ -58,7 +59,7 @@ function load({ voice = {}, protocol = "http:", fetchImpl = async () => json({ s
   const ctx = vm.createContext({
     document, location: { protocol }, navigator,
     window: { addEventListener(t, f) { (windowListeners[t] ||= []).push(f); } }, localStorage: storage,
-    matchMedia: () => ({ matches: false }), performance: { now: () => 0 },
+    matchMedia: () => ({ matches: false }), performance: { now: () => perf.t },
     fetch: async (url, opts) => { fetched.push(String(url)); return fetchImpl(url, opts); },
     setInterval: () => 0, clearInterval() {}, clearTimeout: () => {}, setTimeout: (fn, ms) => { timeouts.push(ms); timeoutFns.push(fn); return timeouts.length; },
     MediaRecorder: voice.MediaRecorder, AudioContext: voice.AudioContext,
@@ -66,7 +67,7 @@ function load({ voice = {}, protocol = "http:", fetchImpl = async () => json({ s
     Intl, Date, console, AbortController, Promise, Map, Set, JSON, Object, String, Number, Boolean, Math, Array, Error,
   });
   vm.runInContext(APP_JS, ctx);
-  return { byId, fetched, timeouts, timeoutFns, documentListeners, windowListeners, navigator, document };
+  return { perf, byId, fetched, timeouts, timeoutFns, documentListeners, windowListeners, navigator, document };
 }
 
 function json(body, status = 200) {
@@ -1153,4 +1154,54 @@ test("solo un panel de los tres (Ejemplos, Leer una boleta, Crear una imagen) qu
     for (const otro of ids.filter((i) => i !== abierto)) assert.equal(dom(app, otro).open, false, "abrir " + abierto + " cierra " + otro);
     assert.equal(dom(app, abierto).open, true);
   }
+});
+
+// ---------- ronda 2: el aviso de "ocupado" tras cancelar un dibujo ----------
+async function cancelDrawingThenAsk(app, msAfter) {
+  dom(app, "image-text").value = "un sol";
+  const pending = dom(app, "image-draw").onclick();
+  await tick();
+  dom(app, "image-cancel").onclick();
+  await pending; await tick();
+  app.perf.t += msAfter;
+  dom(app, "msg").value = "pregunta";
+  await dom(app, "send").onclick();
+  await tick();
+  return all(dom(app, "result")).find((n) => n.className === "hint");
+}
+const busyAfterDrawing = () => {
+  const base = backend(() => reply({}, []));
+  return async (u, o) => {
+    u = String(u);
+    if (u.includes("/images/create")) return new Promise((_, reject) => o.signal.addEventListener("abort", () => { const e = new Error("abort"); e.name = "AbortError"; reject(e); }));
+    if (u.includes("/agent/query")) return json({ success: false, error: "MODEL_BUSY", message: "El modelo local está ocupado con otra consulta. Reintenta en unos segundos." }, 429);
+    return base(u, o);
+  };
+};
+
+test("tras cancelar un dibujo, el aviso de modelo ocupado dice cuánto hace y que puede tardar hasta 2 minutos", async () => {
+  const app = load({ fetchImpl: busyAfterDrawing() });
+  await tick(); await tick();
+
+  const hint = await cancelDrawingThenAsk(app, 12000);
+
+  assert.match(hint.textContent, /Cancelaste un dibujo hace 12 s/);
+  assert.match(hint.textContent, /hasta 2 minutos/);
+  assert.doesNotMatch(hint.textContent, /unos segundos/, "no promete algo que no es verdad");
+});
+
+test("pasado el tiempo máximo del dibujo vuelve el aviso normal, y sin haber cancelado nada nunca sale el de dibujo", async () => {
+  const tarde = load({ fetchImpl: busyAfterDrawing() });
+  await tick(); await tick();
+  const hintTarde = await cancelDrawingThenAsk(tarde, 200000);
+  assert.match(hintTarde.textContent, /Reintenta en unos segundos/);
+  assert.doesNotMatch(hintTarde.textContent, /Cancelaste/);
+
+  const sinCancelar = load({ fetchImpl: busyAfterDrawing() });
+  await tick(); await tick();
+  dom(sinCancelar, "msg").value = "pregunta";
+  await dom(sinCancelar, "send").onclick();
+  await tick();
+  const hint = all(dom(sinCancelar, "result")).find((n) => n.className === "hint");
+  assert.match(hint.textContent, /Reintenta en unos segundos/);
 });
