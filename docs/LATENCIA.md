@@ -1,7 +1,7 @@
 # Latencia: dónde se va el tiempo y qué hacer
 
-Revisión por lectura de código y de las mediciones hechas durante el desarrollo. **No se ejecutó el modelo para este documento**:
-lo que está medido se marca como *medido*; lo demás es *estimación* y dice cómo comprobarla.
+Revisión por lectura de código y de las mediciones hechas durante el desarrollo. Las secciones de recomendaciones son de lectura de código y no ejecutaron el modelo: lo medido se marca como *medido* y lo demás
+es *estimación*. La última sección («Lo implementado y lo medido») sí se midió con el modelo real.
 
 ## Punto de partida (`gemma4:e2b`, modelo caliente)
 
@@ -86,3 +86,47 @@ de `llama-server` al cargar el modelo en la GPU (`0xc0000409`) al menos dos vece
 ## Orden sugerido
 1 (media hora) → 3 (una hora, con medición) → 2 (la mejora que más se nota). Los puntos 4 y 6 solo si hay tiempo y se decide la
 contrapartida.
+
+## Lo implementado y lo medido (2026-10-10, `gemma4:e2b`, CPU pura, 127.0.0.1)
+
+Todo lo de esta sección es *medido* con el servidor real y el modelo real (scripts de medición con reloj en el cliente; Ollama con
+`100% CPU`). Para repetirlo: arrancar con `OLLAMA_MODEL=gemma4:e2b` y pedir `POST /api/agent/query/stream` leyendo el flujo con
+marcas de tiempo. Un detalle del propio método: con `localhost` el cliente de Python tardaba 2 s extra (prueba IPv6 antes que IPv4);
+las cifras de abajo usan `127.0.0.1`.
+
+| Qué | Antes | Ahora | Cómo se mide |
+|---|---|---|---|
+| Primera pregunta con el modelo descargado | 22,9 s | **3,6 s** (el coste, 21 s, se paga al arrancar) | `ollama stop` + pregunta; luego reinicio con precalentamiento |
+| Primera pregunta tras reiniciar con una llamada mínima de precalentamiento | 16 s | 3,6 s | cargar el modelo no bastaba: faltaban ~1.000 tokens de instrucciones por evaluar |
+| Primer aviso de que el modelo trabaja | al terminar (3–16 s) | **0,03 s** | evento `progress` de tipo `MODEL` |
+| Primera herramienta visible (pregunta de 1 herramienta, 3,0 s en total) | 3,0 s | **1,2 s** | evento `progress` de tipo `TOOL` |
+| Reponer (2 herramientas, 15,6 s en total) | 15,6 s | 1,2 s y 6,3 s (cada herramienta, en directo) | igual |
+| Coste del flujo SSE sobre `/query` | — | **0** (3,03 s frente a 3,05 s, media de 4) | misma pregunta, 4 y 4 veces |
+| Dibujo: petición abierta | 50–64 s | **0,01 s** (202 con el id; después se consulta cada 2 s) | `POST /api/images/jobs` |
+| Dibujo de un ejemplo | 48–64 s | **11 ms** (galería) | clic en «Dibujar» con un ejemplo en el navegador |
+| Dos preguntas a la vez | — | la 2.ª recibe `MODEL_BUSY` a los 2,0 s; la 1.ª no se afecta | el límite es de un modelo a la vez (`queue-wait`) |
+
+**Lo que NO cambia, dicho claro.** El tiempo total de una pregunta o de un dibujo en vivo es el mismo: lo decide el modelo en CPU
+(unos 12 tokens/s; un dibujo de 700–900 tokens son 48–64 s). Lo implementado cambia lo que se *percibe* y evita las esperas evitables
+(carga en frío, petición abierta), no genera más rápido. Un dibujo nuevo sigue tardando casi un minuto.
+
+**Fiabilidad del dibujo, medida de paso:** de 7 dibujos pedidos esta sesión salieron 5; los 2 que fallaron devolvieron un SVG que el
+servidor no pudo reconstruir (422 «no es un SVG válido») tras unos 55 s. Es lo esperable de un modelo pequeño y el motivo extra para
+no depender del dibujo en vivo en la charla.
+
+### Cómo está hecho
+- **Avance en directo (SSE):** `POST /api/agent/query/stream` emite `progress` (`MODEL` al empezar, `TOOL` al terminar cada
+  herramienta, con el milisegundo) y al final `result` (el mismo cuerpo que `/query`) o `error` (estado y cuerpo habituales). Los
+  avisos salen del mismo registro que ya llevaba `toolCalls`, así que no hay una segunda fuente de verdad.
+- **Dibujos en segundo plano:** `POST /api/images/jobs` → 202 + id; `GET /api/images/jobs/{id}` → `RUNNING` / `DONE` / `FAILED` /
+  `CANCELLED`; `DELETE` deja de esperar (el modelo termina igual y el resultado se descarta). Se recuerdan los últimos 20 y nunca se
+  olvida uno en curso. `POST /api/images/create` sigue existiendo.
+- **Modelo caliente:** `keep-alive` de 30 min (`OLLAMA_KEEP_ALIVE`) y un saludo por la ruta del agente al arrancar
+  (`AGENT_WARMUP=false` lo apaga). Pasados 30 minutos sin uso el modelo se vuelve a descargar.
+- **Galería:** `static/gallery.json` tiene los tres dibujos de los ejemplos, hechos por el modelo real (con su tiempo y tokens de
+  aquella vez); la página los muestra al instante, los rotula como «dibujo guardado» y ofrece «Generar de nuevo con el modelo». Un
+  test comprueba que cada SVG pasa por el sanitizador sin cambios.
+
+### Lo que sigue pendiente de esta lista
+El recorte de la respuesta final (punto 3 de arriba), la herramienta compuesta (4) y la caché de respuestas no se hicieron: el
+primero necesita medirse con varias preguntas y los otros dos cambian lo que enseña la charla.

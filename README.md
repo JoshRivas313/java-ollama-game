@@ -79,6 +79,8 @@ Todo se configura con variables de entorno; ninguna es obligatoria. Hay una plan
 | `OLLAMA_MODEL` | `gemma4` | modelo que se usa si la consulta no indica otro |
 | `AGENT_ALLOWED_MODELS` | `gemma4:e2b,gemma4:e4b` | modelos que una consulta puede elegir (evita cargar uno enorme) |
 | `AGENT_MAX_CONCURRENT` | `1` | consultas simultáneas al modelo; las demás reciben 429 |
+| `OLLAMA_KEEP_ALIVE` | `30m` | cuánto mantiene Ollama el modelo en memoria sin uso (con el modelo frío la primera pregunta tarda ~20 s más) |
+| `AGENT_WARMUP` | `true` | al arrancar, un saludo por la ruta del agente carga el modelo y sus instrucciones; `false` lo apaga |
 | `AGENT_QUEUE_WAIT` | `2s` | cuánto espera un turno antes de rechazar |
 | `AGENT_STORE_CURRENCY` | `PEN` | moneda de precios y ventas |
 | `AGENT_RESTOCK_MAX_QUANTITY_PER_ITEM` | `1000` | máximo de unidades por producto en una orden |
@@ -132,6 +134,8 @@ Documentación interactiva: http://localhost:8080/swagger-ui/index.html
 | Método y ruta | Descripción |
 |---|---|
 | `POST /api/agent/query` | pregunta libre; el modelo decide las herramientas (`message`, `model`, `thinking` opcionales) |
+| `POST /api/agent/query/stream` | igual, pero como flujo SSE: `progress` (el modelo empezó / terminó una herramienta), y al final `result` o `error` |
+| `POST /api/images/jobs`, `GET`/`DELETE /api/images/jobs/{id}` | dibujo en segundo plano: 202 con el id, estado `RUNNING`/`DONE`/`FAILED`/`CANCELLED`, y dejar de esperar |
 | `POST /api/agent/actions/restock` | igual, pero exige que se haya creado una orden |
 | `GET /api/agent/status` | si el modelo está disponible |
 | `POST /api/agent/evaluate` | compara herramientas esperadas y reales y la latencia por modelo |
