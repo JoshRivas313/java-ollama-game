@@ -5,6 +5,7 @@ import com.localagent.adapter.in.http.dto.response.EvaluationCaseResponse;
 import com.localagent.adapter.in.http.dto.request.AgentQueryRequest;
 import com.localagent.adapter.in.http.dto.request.EvaluateRequest;
 import com.localagent.adapter.in.http.dto.response.AgentResponse;
+import com.localagent.adapter.in.http.dto.response.UsageViews;
 import com.localagent.adapter.in.http.dto.response.AgentStatusResponse;
 import com.localagent.application.config.CostEstimator;
 import com.localagent.application.dto.AgentOptions;
@@ -102,9 +103,6 @@ public class AgentHttpAdapter {
         return new AgentResponse<>(r.success(), r.message(), r.intent() == null ? null : r.intent().name(),
                 r.model(), r.thinking(), r.toolsUsed(), r.executionTimeMs(), r.data(), r.toolErrors(),
                 r.toolCalls().stream().map(c -> new AgentResponse.ToolCall(c.tool(), c.atMs(), c.failed())).toList(),
-                r.tokens() == null ? null : new AgentResponse.Tokens(r.tokens().promptTokens(), r.tokens().completionTokens(),
-                        r.tokens().totalTokens()),
-                costs.estimate(r.tokens(), r.executionTimeMs())
-                        .map(c -> new AgentResponse.Cost(c.currency(), c.local(), c.cloud(), true)).orElse(null));
+                UsageViews.tokens(r.tokens()), UsageViews.cost(costs, r.tokens(), r.executionTimeMs()));
     }
 }

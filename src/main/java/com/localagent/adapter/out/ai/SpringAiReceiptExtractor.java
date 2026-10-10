@@ -5,6 +5,7 @@ import com.localagent.application.dto.ReceiptExtraction;
 import com.localagent.application.exception.AgentExecutionException;
 import com.localagent.application.port.out.ReceiptExtractorPort;
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.prompt.PromptTemplate;
 import org.springframework.ai.converter.BeanOutputConverter;
 import org.springframework.ai.ollama.api.OllamaChatOptions;
@@ -48,21 +49,21 @@ public class SpringAiReceiptExtractor implements ReceiptExtractorPort {
     @Override
     public ReceiptExtraction extract(String text, AgentOptions options) {
         String model = options.model() == null || options.model().isBlank() ? defaultModel : options.model();
-        String json;
+        ChatResponse response;
         try {
-            json = client.prompt()
+            response = client.prompt()
                     .system(SYSTEM.render())
                     .user(text)   // el texto de la boleta va como mensaje del usuario, nunca dentro de la plantilla
                     .options(OllamaChatOptions.builder().model(model).format(converter.getJsonSchemaMap())
                             .disableThinking().build())
                     .call()
-                    .content();
+                    .chatResponse();
         } catch (RuntimeException e) {
             throw OllamaErrors.translate(e, model, baseUrl);
         }
         Draft draft;
         try {
-            draft = converter.convert(json);
+            draft = converter.convert(OllamaUsage.textOf(response));
         } catch (RuntimeException e) {
             throw new AgentExecutionException("El modelo '" + model + "' no devolvió la boleta en el formato esperado", e);
         }
@@ -72,6 +73,6 @@ public class SpringAiReceiptExtractor implements ReceiptExtractorPort {
         List<DraftLine> items = draft.items() == null ? List.of() : draft.items();
         return new ReceiptExtraction(items.stream()
                 .map(i -> new ReceiptExtraction.Line(i.descripcion(), i.cantidad(), i.precioUnitario())).toList(),
-                draft.total(), model);
+                draft.total(), model, OllamaUsage.of(response));
     }
 }

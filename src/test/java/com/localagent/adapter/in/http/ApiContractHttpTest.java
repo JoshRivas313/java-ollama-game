@@ -361,7 +361,9 @@ class ApiContractHttpTest {
                 java.util.List.of(new com.localagent.application.dto.ReceiptResult.Line("tecl. logitech 3u", 1.0, 180.0, 180.0,
                                 new com.localagent.application.dto.ReceiptResult.Match(2, "Teclado Logitech")),
                         new com.localagent.application.dto.ReceiptResult.Line("Cargador", 1.0, 50.0, 50.0, null)),
-                1230.0, 230.0, false, java.util.List.of("Las líneas suman 230 pero la boleta dice 1230"), "gemma4:e2b", 9500));
+                1230.0, 230.0, false, java.util.List.of("Las líneas suman 230 pero la boleta dice 1230"), "gemma4:e2b", 9500,
+                new com.localagent.application.dto.TokenUsage(812, 140),
+                java.util.List.of(new com.localagent.application.dto.Stage("Modelo", 9300), new com.localagent.application.dto.Stage("Verificar", 200))));
 
         postJson("/api/receipts/read", "{\"text\":\"tecl. logitech 3u 180.00\"}").andExpect(status().isOk())
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.lines[0].match.productName").value("Teclado Logitech"))
@@ -371,7 +373,13 @@ class ApiContractHttpTest {
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.computedTotal").value(230.0))
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.balanced").value(false))
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.warnings[0]").value(org.hamcrest.Matchers.containsString("suman 230")))
-                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.model").value("gemma4:e2b"));
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.model").value("gemma4:e2b"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.tokens.prompt").value(812))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.tokens.completion").value(140))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.tokens.total").value(952))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.stages[0].name").value("Modelo"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.stages[1].ms").value(200))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.cost").value(org.hamcrest.Matchers.nullValue()));
     }
 
     @Test
@@ -387,7 +395,7 @@ class ApiContractHttpTest {
     @Test
     void elTextoMaximoDeLaBoletaSeAcepta() throws Exception {
         when(readReceipt.read(any(), any())).thenReturn(new com.localagent.application.dto.ReceiptResult(
-                java.util.List.of(), null, 0, false, java.util.List.of("No se encontró ningún producto en el texto."), "m", 1));
+                java.util.List.of(), null, 0, false, java.util.List.of("No se encontró ningún producto en el texto."), "m", 1, null, java.util.List.of()));
 
         postJson("/api/receipts/read", "{\"text\":\"" + "a".repeat(4000) + "\"}").andExpect(status().isOk());
     }
@@ -482,18 +490,23 @@ class ApiContractHttpTest {
     @Test
     void crearUnaImagenDevuelveElSvgElModeloLasPiezasDescartadasYElTiempo() throws Exception {
         when(createImage.create(any(), any())).thenReturn(new com.localagent.application.dto.CreatedImage(
-                "<svg xmlns=\"http://www.w3.org/2000/svg\"><circle/></svg>", "gemma4:e2b", 2, 61000));
+                "<svg xmlns=\"http://www.w3.org/2000/svg\"><circle/></svg>", "gemma4:e2b", 2, 61000,
+                new com.localagent.application.dto.TokenUsage(150, 700),
+                java.util.List.of(new com.localagent.application.dto.Stage("Modelo", 60900), new com.localagent.application.dto.Stage("Reconstruir SVG", 100))));
 
         postJson("/api/images/create", "{\"prompt\":\"un sol\",\"model\":\"gemma4:e2b\"}").andExpect(status().isOk())
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.svg").value(org.hamcrest.Matchers.startsWith("<svg")))
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.model").value("gemma4:e2b"))
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.removed").value(2))
-                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.executionTimeMs").value(61000));
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.executionTimeMs").value(61000))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.tokens.total").value(850))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.stages[0].name").value("Modelo"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.stages[1].name").value("Reconstruir SVG"));
     }
 
     @Test
     void laDescripcionYElModeloLleganAlCasoDeUsoTalComoSeEnviaron() throws Exception {
-        when(createImage.create(any(), any())).thenReturn(new com.localagent.application.dto.CreatedImage("<svg/>", "m", 0, 1));
+        when(createImage.create(any(), any())).thenReturn(new com.localagent.application.dto.CreatedImage("<svg/>", "m", 0, 1, null, java.util.List.of()));
         ArgumentCaptor<String> prompt = ArgumentCaptor.forClass(String.class);
         ArgumentCaptor<com.localagent.application.dto.AgentOptions> options = ArgumentCaptor.forClass(com.localagent.application.dto.AgentOptions.class);
 
@@ -517,7 +530,7 @@ class ApiContractHttpTest {
 
     @Test
     void laDescripcionMaximaSeAcepta() throws Exception {
-        when(createImage.create(any(), any())).thenReturn(new com.localagent.application.dto.CreatedImage("<svg/>", "m", 0, 1));
+        when(createImage.create(any(), any())).thenReturn(new com.localagent.application.dto.CreatedImage("<svg/>", "m", 0, 1, null, java.util.List.of()));
 
         postJson("/api/images/create", "{\"prompt\":\"" + "a".repeat(300) + "\"}").andExpect(status().isOk());
     }

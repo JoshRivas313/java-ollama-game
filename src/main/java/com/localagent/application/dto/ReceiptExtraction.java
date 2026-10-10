@@ -9,8 +9,13 @@ import java.util.List;
  * @param lines         las líneas de producto que el modelo encontró
  * @param declaredTotal el total que el modelo leyó en la boleta; null si no encontró ninguno
  * @param model         modelo que realmente hizo la lectura
+ * @param usage         tokens que consumió la lectura; null si el modelo no los informó
  */
-public record ReceiptExtraction(List<Line> lines, Double declaredTotal, String model) {
+public record ReceiptExtraction(List<Line> lines, Double declaredTotal, String model, TokenUsage usage) {
+
+    public ReceiptExtraction(List<Line> lines, Double declaredTotal, String model) {
+        this(lines, declaredTotal, model, null);
+    }
 
     /** Un campo null significa que el modelo no lo informó. */
     public record Line(String description, Double quantity, Double unitPrice) {

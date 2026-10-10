@@ -2,6 +2,7 @@ package com.localagent.adapter.in.http;
 
 import com.localagent.adapter.in.http.dto.request.ReadReceiptRequest;
 import com.localagent.adapter.in.http.dto.response.ReceiptResponse;
+import com.localagent.application.config.CostEstimator;
 import com.localagent.application.dto.AgentOptions;
 import com.localagent.application.port.in.ReadReceiptUseCase;
 import io.swagger.v3.oas.annotations.Operation;
@@ -16,9 +17,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class ReceiptHttpAdapter {
 
     private final ReadReceiptUseCase readReceipt;
+    private final CostEstimator costs;
 
-    public ReceiptHttpAdapter(ReadReceiptUseCase readReceipt) {
+    public ReceiptHttpAdapter(ReadReceiptUseCase readReceipt, CostEstimator costs) {
         this.readReceipt = readReceipt;
+        this.costs = costs;
     }
 
     @Operation(summary = "Leer una boleta con el modelo local y verificarla",
@@ -28,6 +31,6 @@ public class ReceiptHttpAdapter {
                     + "cambia el stock. Con un modelo local puede tardar de segundos a un minuto.")
     @PostMapping("/read")
     public ReceiptResponse read(@Valid @RequestBody ReadReceiptRequest request) {
-        return ReceiptResponse.from(readReceipt.read(request.text(), new AgentOptions(request.model(), false)));
+        return ReceiptResponse.from(readReceipt.read(request.text(), new AgentOptions(request.model(), false)), costs);
     }
 }

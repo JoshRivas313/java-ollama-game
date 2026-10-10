@@ -5,6 +5,8 @@ import com.localagent.application.config.ModelPolicy;
 import com.localagent.application.dto.AgentOptions;
 import com.localagent.application.dto.CreatedImage;
 import com.localagent.application.dto.ModelReply;
+import com.localagent.application.dto.Stage;
+import com.localagent.application.dto.TokenUsage;
 import com.localagent.application.exception.ModelBusyException;
 import com.localagent.application.exception.ModelNotAllowedException;
 import com.localagent.application.usecase.CreateImageUseCaseImpl;
@@ -31,7 +33,7 @@ class CreateImageUseCaseTest {
     private final List<String> asked = new ArrayList<>();
 
     private CreateImageUseCaseImpl useCase(String modelText) {
-        return new CreateImageUseCaseImpl((description, options) -> { asked.add(description); return new ModelReply(modelText, null, "gemma4:e2b"); },
+        return new CreateImageUseCaseImpl((description, options) -> { asked.add(description); return new ModelReply(modelText, null, "gemma4:e2b", new TokenUsage(120, 640)); },
                 POLICY, new ModelGate(1, Duration.ofMillis(50)));
     }
 
@@ -44,6 +46,24 @@ class CreateImageUseCaseTest {
         assertEquals("gemma4:e2b", img.model());
         assertEquals(0, img.removed());
         assertTrue(img.executionTimeMs() >= 0);
+    }
+
+    @Test
+    void informaLosTokensDelModeloYLosPasosDelServidorEnOrdenYSumandoElTotal() {
+        CreatedImage img = useCase(DIBUJO).create("un sol", AgentOptions.defaults());
+
+        assertEquals(new TokenUsage(120, 640), img.tokens());
+        assertEquals(List.of("Modelo", "Reconstruir SVG"), img.stages().stream().map(Stage::name).toList());
+        long suma = img.stages().stream().mapToLong(Stage::ms).sum();
+        assertTrue(Math.abs(suma - img.executionTimeMs()) <= 1, "los pasos suman el total: " + suma + " vs " + img.executionTimeMs());
+    }
+
+    @Test
+    void siElModeloNoInformaTokensSeDevuelveNullYNoCero() {
+        CreateImageUseCaseImpl sinCifras = new CreateImageUseCaseImpl((d, o) -> new ModelReply(DIBUJO, null, "gemma4:e2b"),
+                POLICY, new ModelGate(1, Duration.ofMillis(50)));
+
+        assertEquals(null, sinCifras.create("un sol", AgentOptions.defaults()).tokens());
     }
 
     @Test

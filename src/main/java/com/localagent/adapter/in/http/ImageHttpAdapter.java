@@ -2,6 +2,7 @@ package com.localagent.adapter.in.http;
 
 import com.localagent.adapter.in.http.dto.request.CreateImageRequest;
 import com.localagent.adapter.in.http.dto.response.ImageResponse;
+import com.localagent.application.config.CostEstimator;
 import com.localagent.application.dto.AgentOptions;
 import com.localagent.application.port.in.CreateImageUseCase;
 import io.swagger.v3.oas.annotations.Operation;
@@ -16,9 +17,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class ImageHttpAdapter {
 
     private final CreateImageUseCase createImage;
+    private final CostEstimator costs;
 
-    public ImageHttpAdapter(CreateImageUseCase createImage) {
+    public ImageHttpAdapter(CreateImageUseCase createImage, CostEstimator costs) {
         this.createImage = createImage;
+        this.costs = costs;
     }
 
     @Operation(summary = "Crear un dibujo vectorial (SVG) con el modelo local",
@@ -28,6 +31,6 @@ public class ImageHttpAdapter {
                     + "Solo crea el dibujo: no modifica datos.")
     @PostMapping("/create")
     public ImageResponse create(@Valid @RequestBody CreateImageRequest request) {
-        return ImageResponse.from(createImage.create(request.prompt(), new AgentOptions(request.model(), false)));
+        return ImageResponse.from(createImage.create(request.prompt(), new AgentOptions(request.model(), false)), costs);
     }
 }

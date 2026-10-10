@@ -4,6 +4,7 @@ import com.localagent.application.dto.AgentOptions;
 import com.localagent.application.dto.ModelReply;
 import com.localagent.application.port.out.ImageDrawerPort;
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.prompt.PromptTemplate;
 import org.springframework.ai.ollama.api.OllamaChatOptions;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -40,13 +41,14 @@ public class SpringAiImageDrawer implements ImageDrawerPort {
     public ModelReply draw(String description, AgentOptions options) {
         String model = options.model() == null || options.model().isBlank() ? defaultModel : options.model();
         try {
-            String text = client.prompt()
+            ChatResponse response = client.prompt()
                     .system(SYSTEM.render())
                     .user(description)   // la descripción va como mensaje del usuario, nunca dentro de la plantilla
                     .options(OllamaChatOptions.builder().model(model).temperature(0.4).numPredict(MAX_TOKENS).disableThinking().build())
                     .call()
-                    .content();
-            return new ModelReply(text == null ? "" : text, null, model);
+                    .chatResponse();
+            String text = OllamaUsage.textOf(response);
+            return new ModelReply(text == null ? "" : text, null, model, OllamaUsage.of(response));
         } catch (RuntimeException e) {
             throw OllamaErrors.translate(e, model, baseUrl);
         }

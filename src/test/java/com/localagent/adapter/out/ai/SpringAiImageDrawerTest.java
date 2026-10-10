@@ -7,11 +7,18 @@ import com.localagent.application.exception.ModelUnavailableException;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.chat.messages.AssistantMessage;
+import org.springframework.ai.chat.metadata.ChatResponseMetadata;
+import org.springframework.ai.chat.metadata.DefaultUsage;
+import org.springframework.ai.chat.model.ChatResponse;
+import org.springframework.ai.chat.model.Generation;
+
 import org.springframework.ai.ollama.api.OllamaChatOptions;
 import org.springframework.ai.ollama.api.ThinkOption;
 import org.springframework.web.client.ResourceAccessException;
 
 import java.net.ConnectException;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -36,7 +43,25 @@ class SpringAiImageDrawerTest {
     private final ArgumentCaptor<OllamaChatOptions> options = ArgumentCaptor.forClass(OllamaChatOptions.class);
 
     private void clientReturns(String text) {
-        when(client.prompt().system(system.capture()).user(user.capture()).options(options.capture()).call().content()).thenReturn(text);
+        when(client.prompt().system(system.capture()).user(user.capture()).options(options.capture()).call().chatResponse()).thenReturn(reply(text, 150, 700));
+    }
+
+
+    /** Respuesta del modelo como la entrega Spring AI: el texto y, si se indica, los tokens que informó Ollama. */
+    private static ChatResponse reply(String text, Integer prompt, Integer completion) {
+        ChatResponse.Builder b = ChatResponse.builder().metadata(ChatResponseMetadata.builder()
+                .usage(new DefaultUsage(prompt, completion)).build());
+        return (text == null ? b.generations(List.of()) : b.generations(List.of(new Generation(new AssistantMessage(text))))).build();
+    }
+
+    @Test
+    void informaLosTokensQueMidioElModeloYSiNoLosInformaDevuelveNullNoCeros() {
+        clientReturns("<svg/>");
+        assertEquals(new com.localagent.application.dto.TokenUsage(150, 700), drawer.draw("un sol", new AgentOptions(null, false)).usage());
+
+        when(client.prompt().system(system.capture()).user(user.capture()).options(options.capture()).call().chatResponse())
+                .thenReturn(reply("<svg/>", 0, 0));
+        assertEquals(null, drawer.draw("un sol", new AgentOptions(null, false)).usage(), "ceros son 'sin dato', no un consumo de 0");
     }
 
     @Test
@@ -98,11 +123,11 @@ class SpringAiImageDrawerTest {
     void conOllamaApagadoOConElModeloSinDescargarSeDaElMensajeQueDiceQueHacer() {
         var call = client.prompt().system(anyString()).user(anyString()).options(options.capture()).call();
 
-        doThrow(new ResourceAccessException("I/O error", new ConnectException("Connection refused"))).when(call).content();
+        doThrow(new ResourceAccessException("I/O error", new ConnectException("Connection refused"))).when(call).chatResponse();
         ModelUnavailableException apagado = assertThrows(ModelUnavailableException.class, () -> drawer.draw("un sol", new AgentOptions(null, false)));
         assertTrue(apagado.getMessage().contains("http://localhost:1"), apagado.getMessage());
 
-        doThrow(new RuntimeException("HTTP 404 - {\"error\":\"model 'x' not found\"}")).when(call).content();
+        doThrow(new RuntimeException("HTTP 404 - {\"error\":\"model 'x' not found\"}")).when(call).chatResponse();
         ModelUnavailableException sinModelo = assertThrows(ModelUnavailableException.class, () -> drawer.draw("un sol", new AgentOptions("x", false)));
         assertTrue(sinModelo.getMessage().contains("ollama pull x"), sinModelo.getMessage());
     }
@@ -110,7 +135,7 @@ class SpringAiImageDrawerTest {
     @Test
     void otroFalloDelProveedorNoFiltraSuTextoInterno() {
         var call = client.prompt().system(anyString()).user(anyString()).options(options.capture()).call();
-        doThrow(new RuntimeException("HTTP 500 - secreto interno del proveedor")).when(call).content();
+        doThrow(new RuntimeException("HTTP 500 - secreto interno del proveedor")).when(call).chatResponse();
 
         AgentExecutionException e = assertThrows(AgentExecutionException.class, () -> drawer.draw("un sol", new AgentOptions(null, false)));
 

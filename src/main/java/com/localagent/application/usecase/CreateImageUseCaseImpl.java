@@ -5,9 +5,12 @@ import com.localagent.application.config.ModelPolicy;
 import com.localagent.application.dto.AgentOptions;
 import com.localagent.application.dto.CreatedImage;
 import com.localagent.application.dto.ModelReply;
+import com.localagent.application.dto.Stage;
 import com.localagent.application.port.in.CreateImageUseCase;
 import com.localagent.application.port.out.ImageDrawerPort;
 import com.localagent.domain.exception.InvalidImageException;
+
+import java.util.List;
 
 /**
  * Crea un dibujo con el modelo local. Usa el mismo turno único del modelo que el agente (un modelo en una laptop atiende una
@@ -40,7 +43,14 @@ public class CreateImageUseCaseImpl implements CreateImageUseCase {
         modelPolicy.ensureAllowed(opts.model());   // antes de tocar al modelo
         long start = System.nanoTime();
         ModelReply reply = gate.run(() -> drawer.draw(description.strip(), opts));
+        long modelEnd = System.nanoTime();
         SvgSanitizer.Result safe = SvgSanitizer.sanitize(reply.text());
-        return new CreatedImage(safe.svg(), reply.model(), safe.removed(), (System.nanoTime() - start) / 1_000_000);
+        long end = System.nanoTime();
+        return new CreatedImage(safe.svg(), reply.model(), safe.removed(), millis(start, end), reply.usage(),
+                List.of(new Stage("Modelo", millis(start, modelEnd)), new Stage("Reconstruir SVG", millis(modelEnd, end))));
+    }
+
+    private static long millis(long from, long to) {
+        return (to - from) / 1_000_000;
     }
 }

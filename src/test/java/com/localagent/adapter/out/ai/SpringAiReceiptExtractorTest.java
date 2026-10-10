@@ -7,11 +7,18 @@ import com.localagent.application.exception.ModelUnavailableException;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.chat.messages.AssistantMessage;
+import org.springframework.ai.chat.metadata.ChatResponseMetadata;
+import org.springframework.ai.chat.metadata.DefaultUsage;
+import org.springframework.ai.chat.model.ChatResponse;
+import org.springframework.ai.chat.model.Generation;
+
 import org.springframework.ai.ollama.api.OllamaChatOptions;
 import org.springframework.ai.ollama.api.ThinkOption;
 import org.springframework.web.client.ResourceAccessException;
 
 import java.net.ConnectException;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -37,8 +44,23 @@ class SpringAiReceiptExtractorTest {
     private final ArgumentCaptor<OllamaChatOptions> options = ArgumentCaptor.forClass(OllamaChatOptions.class);
 
     private void clientReturns(String json) {
-        when(client.prompt().system(system.capture()).user(user.capture()).options(options.capture()).call().content())
-                .thenReturn(json);
+        when(client.prompt().system(system.capture()).user(user.capture()).options(options.capture()).call().chatResponse())
+                .thenReturn(reply(json, 812, 140));
+    }
+
+
+    /** Respuesta del modelo como la entrega Spring AI: el texto y, si se indica, los tokens que informó Ollama. */
+    private static ChatResponse reply(String text, Integer prompt, Integer completion) {
+        ChatResponse.Builder b = ChatResponse.builder().metadata(ChatResponseMetadata.builder()
+                .usage(new DefaultUsage(prompt, completion)).build());
+        return (text == null ? b.generations(List.of()) : b.generations(List.of(new Generation(new AssistantMessage(text))))).build();
+    }
+
+    @Test
+    void informaLosTokensQueMidioElModelo() {
+        clientReturns("{\"items\":[],\"total\":0}");
+
+        assertEquals(new com.localagent.application.dto.TokenUsage(812, 140), extractor.extract("texto", new AgentOptions(null, false)).usage());
     }
 
     @Test
@@ -111,13 +133,13 @@ class SpringAiReceiptExtractorTest {
         var call = client.prompt().system(anyString()).user(anyString()).options(options.capture()).call();
 
         org.mockito.Mockito.doThrow(new ResourceAccessException("I/O error", new ConnectException("Connection refused")))
-                .when(call).content();
+                .when(call).chatResponse();
         ModelUnavailableException apagado = assertThrows(ModelUnavailableException.class,
                 () -> extractor.extract("texto", new AgentOptions(null, false)));
         assertTrue(apagado.getMessage().contains("http://localhost:1"), apagado.getMessage());
 
         org.mockito.Mockito.doThrow(new RuntimeException("HTTP 404 - {\"error\":\"model 'x' not found\"}"))
-                .when(call).content();
+                .when(call).chatResponse();
         ModelUnavailableException sinModelo = assertThrows(ModelUnavailableException.class,
                 () -> extractor.extract("texto", new AgentOptions("x", false)));
         assertTrue(sinModelo.getMessage().contains("ollama pull x"), sinModelo.getMessage());
@@ -125,7 +147,7 @@ class SpringAiReceiptExtractorTest {
 
     @Test
     void otroFalloDelProveedorNoFiltraSuTextoInterno() {
-        when(client.prompt().system(anyString()).user(anyString()).options(options.capture()).call().content())
+        when(client.prompt().system(anyString()).user(anyString()).options(options.capture()).call().chatResponse())
                 .thenThrow(new RuntimeException("HTTP 500 - secreto interno del proveedor"));
 
         AgentExecutionException e = assertThrows(AgentExecutionException.class,

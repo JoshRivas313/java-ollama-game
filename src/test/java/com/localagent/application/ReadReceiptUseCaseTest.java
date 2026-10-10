@@ -7,6 +7,8 @@ import com.localagent.application.dto.PageQuery;
 import com.localagent.application.dto.PageResult;
 import com.localagent.application.dto.ReceiptExtraction;
 import com.localagent.application.dto.ReceiptResult;
+import com.localagent.application.dto.Stage;
+import com.localagent.application.dto.TokenUsage;
 import com.localagent.application.exception.ModelNotAllowedException;
 import com.localagent.application.port.out.ProductPersistencePort;
 import com.localagent.application.usecase.ReadReceiptUseCaseImpl;
@@ -66,6 +68,17 @@ class ReadReceiptUseCaseTest {
             public List<Product> findLowStock() { return List.of(); }
             public Product save(Product product) { return product; }
         };
+    }
+
+    @Test
+    void informaLosTokensDelModeloYLosPasosDelServidorEnOrdenYSumandoElTotal() {
+        ReceiptResult r = read(new ReceiptExtraction(List.of(line("Teclado Logitech", 1.0, 180.0)), 180.0, "gemma4:e2b",
+                new TokenUsage(812, 140)));
+
+        assertEquals(new TokenUsage(812, 140), r.tokens());
+        assertEquals(List.of("Modelo", "Verificar"), r.stages().stream().map(Stage::name).toList());
+        long suma = r.stages().stream().mapToLong(Stage::ms).sum();
+        assertTrue(Math.abs(suma - r.executionTimeMs()) <= 1, "los pasos suman el total: " + suma + " vs " + r.executionTimeMs());
     }
 
     @Test
