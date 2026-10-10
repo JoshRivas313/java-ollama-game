@@ -35,7 +35,7 @@ import static org.mockito.Mockito.when;
  * que se comprueba el cableado completo tool -> caso de uso -> persistencia -> traza -> respuesta.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = "spring.datasource.url=jdbc:sqlite::memory:")
+        properties = {"spring.datasource.url=jdbc:sqlite::memory:", "agent.warmup.enabled=false"})
 class FullApplicationTest {
 
     @Autowired TestRestTemplate http;

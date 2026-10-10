@@ -12,7 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /** SWAGGER_ENABLED=false apaga la documentación interactiva (por ejemplo al exponer la aplicación). */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = {"spring.datasource.url=jdbc:sqlite::memory:", "springdoc.api-docs.enabled=false",
+        properties = {"spring.datasource.url=jdbc:sqlite::memory:", "agent.warmup.enabled=false", "springdoc.api-docs.enabled=false",
                 "springdoc.swagger-ui.enabled=false"})
 class SwaggerToggleTest {
 

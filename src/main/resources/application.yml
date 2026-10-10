@@ -59,8 +59,14 @@ spring:
         options:
           model: ${OLLAMA_MODEL:gemma4}
           temperature: 0.1
+          # Ollama descarga el modelo a los 5 minutos sin uso y recargarlo tarda ~20 s en CPU (medido: 22,9 s frente a 3,1 s con el
+          # modelo en memoria). Con 30 minutos la primera pregunta de la charla no paga esa espera.
+          keep-alive: ${OLLAMA_KEEP_ALIVE:30m}
 
 agent:
+  warmup:
+    # Al arrancar, una llamada mínima carga el modelo en memoria para que ninguna persona pague esa carga en su primera pregunta.
+    enabled: ${AGENT_WARMUP:true}
   concurrency:
     # Un modelo local atiende una consulta cada vez; las demás esperan queue-wait y luego reciben un 429.
     max-concurrent: ${AGENT_MAX_CONCURRENT:1}
