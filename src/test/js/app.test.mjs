@@ -1521,3 +1521,83 @@ test("cancelar un dibujo avisa al servidor con el id del trabajo para que descar
   assert.match(dom(app, "result").textContent, /Cancelado.*seguirá ocupado/);
   assert.equal(dom(app, "image-draw").disabled, false);
 });
+
+// ---------- galería: dibujos ya hechos por el modelo, al instante ----------
+const GALLERY = [{ prompt: "Los Andes de Ayacucho al atardecer con una laptop pequeña en primer plano", ...drawing({ executionTimeMs: 63962, stages: [{ name: "Modelo", ms: 63930 }, { name: "Reconstruir SVG", ms: 31 }] }) }];
+
+/** Backend con galería y con el dibujo en vivo; `sent` recuerda las peticiones de dibujo que llegaron al modelo. */
+function galleryBackend(sent, gallery = GALLERY) {
+  const live = imageBackend(() => drawing(), sent);
+  return async (u, o) => String(u).includes("gallery.json") ? (gallery ? json(gallery) : json({ message: "no existe" }, 404)) : live(u, o);
+}
+
+test("una descripción igual a un ejemplo se muestra al instante, sin llamar al modelo, y dice que es un dibujo guardado", async () => {
+  const sent = [];
+  const app = load({ fetchImpl: galleryBackend(sent) });
+  await tick(); await tick();
+
+  dom(app, "image-ex1").onclick();
+  await dom(app, "image-draw").onclick();
+  await tick();
+
+  assert.equal(sent.length, 0, "no se pidió ningún dibujo al servidor");
+  assert.ok(imgOf(app), "el dibujo se muestra");
+  const text = dom(app, "result").textContent;
+  assert.match(text, /Dibujo guardado: Gemma lo hizo en 64 s antes de la charla/);
+  assert.match(text, /Dónde se fue el tiempo · 64 s \(cuando se generó\)/);
+  assert.match(text, /Son los tokens de cuando Gemma hizo este dibujo; ahora no se usó el modelo/);
+  assert.equal(dom(app, "image-draw").disabled, false, "no ocupó el modelo");
+  assert.equal(dom(app, "send").disabled, false);
+});
+
+test("un dibujo guardado no suma tokens al consumo de la sesión", async () => {
+  const app = load({ fetchImpl: galleryBackend([]) });
+  await tick(); await tick();
+
+  dom(app, "image-ex1").onclick();
+  await dom(app, "image-draw").onclick();
+  await tick();
+
+  assert.match(dom(app, "result").textContent, /sin consultas con tokens todavía/);
+});
+
+test("Generar de nuevo con el modelo sí pide el dibujo al servidor", async () => {
+  const sent = [];
+  const app = load({ fetchImpl: galleryBackend(sent) });
+  await tick(); await tick();
+  dom(app, "image-ex1").onclick();
+  await dom(app, "image-draw").onclick();
+  await tick();
+
+  const again = all(dom(app, "result")).find((n) => n.tagName === "button" && /Generar de nuevo/.test(n.textContent));
+  assert.ok(again, "hay un botón para volver a generarlo");
+  await again.onclick();
+  await tick();
+
+  assert.equal(sent.length, 1, "ahora sí se pidió al modelo");
+  assert.doesNotMatch(dom(app, "result").textContent, /Dibujo guardado/);
+  assert.match(dom(app, "result").textContent, /Dónde se fue el tiempo · 54 s(?! \(cuando)/, "el resultado es del modelo, no de la galería");
+});
+
+test("una descripción que no está en la galería se dibuja con el modelo como siempre", async () => {
+  const sent = [];
+  const app = load({ fetchImpl: galleryBackend(sent) });
+  await tick(); await tick();
+
+  await drawWith(app, "un gato naranja");
+
+  assert.equal(sent.length, 1);
+  assert.doesNotMatch(dom(app, "result").textContent, /Dibujo guardado/);
+});
+
+test("sin galería (404) todo funciona como antes y el ejemplo se dibuja con el modelo", async () => {
+  const sent = [];
+  const app = load({ fetchImpl: galleryBackend(sent, null) });
+  await tick(); await tick();
+
+  dom(app, "image-ex1").onclick();
+  await dom(app, "image-draw").onclick();
+  await tick();
+
+  assert.equal(sent.length, 1);
+});

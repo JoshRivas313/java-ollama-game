@@ -323,7 +323,7 @@
       li.style.setProperty("--w", String(s.ms / total));
       return li;
     });
-    const fig = el("section", "timeline", null, el("p", "tl-h", "Dónde se fue el tiempo · " + fmtSecs(r.executionTimeMs)),
+    const fig = el("section", "timeline", null, el("p", "tl-h", "Dónde se fue el tiempo · " + fmtSecs(r.executionTimeMs) + (r.saved ? " (cuando se generó)" : "")),
       el("ol", "tl-bar", null, ...items));
     fig.setAttribute("aria-label", "Dónde se fue el tiempo de la consulta");
     return fig;
@@ -348,6 +348,7 @@
       kids.push(el("ul", "tk-list", null, row("Entrada", t.prompt, "in"), row("Salida", t.completion, "out")),
         el("p", "hint", r.toolsUsed
           ? "La entrada incluye las instrucciones y los datos de las herramientas, y se reenvía en cada vuelta."
+          : r.saved ? "Son los tokens de cuando Gemma hizo este dibujo; ahora no se usó el modelo."
           : "Una sola llamada al modelo: la entrada es la instrucción más lo que pegaste o describiste."));
     }
     // Costo: solo si quien despliega configuró tarifas. Siempre se rotula como estimación, nunca como un cobro.
@@ -368,7 +369,8 @@
 
   // Suma al consumo de la sesión lo que midió el modelo en esta tarea (consulta, boleta o dibujo).
   function countTokens(r) {
-    if (r.tokens) { session.queries += 1; session.prompt += r.tokens.prompt; session.completion += r.tokens.completion; }
+    // Un dibujo guardado no usa el modelo ahora: no suma al consumo de la sesión.
+    if (r.tokens && !r.saved) { session.queries += 1; session.prompt += r.tokens.prompt; session.completion += r.tokens.completion; }
   }
   // Las tres tareas muestran su resultado igual: lo que se pidió, dónde se fue el tiempo y los pasos del registro.
   function resultArticle(title, r, steps) {
@@ -670,6 +672,8 @@
   const svgUri = (svg) => "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
   function renderImage(r, prompt) {
     countTokens(r);
+    const again = r.saved ? el("button", "btn", "Generar de nuevo con el modelo") : null;
+    if (again) { again.type = "button"; again.onclick = () => drawImage(true); }
     const uri = svgUri(r.svg);
     const img = el("img", "dibujo-img");
     img.src = uri;
@@ -677,22 +681,39 @@
     const dl = el("a", "btn btn-quiet", "Descargar SVG");
     dl.href = uri; dl.download = "dibujo.svg";
     const figure = el("figure", "dibujo", null, img, el("figcaption", "", null,
-      el("p", "meta", r.model + "  ·  dibujo vectorial hecho por la IA, puede salir imperfecto"), el("div", "row", null, dl)));
+      el("p", "meta", r.model + "  ·  dibujo vectorial hecho por la IA, puede salir imperfecto"), el("div", "row", null, dl, ...(again ? [again] : []))));
     const resultado = step(2, "04", "Resultado", "", figure);
     resultado.className = "respuesta";
     const rebuilt = r.removed > 0
       ? el("p", "callout", "Por seguridad se descartaron " + r.removed + " elemento(s) del dibujo que no están permitidos.")
       : el("p", "callout ok", "El servidor lo reconstruyó solo con piezas permitidas (sin scripts, enlaces ni estilos). No se quitó nada.");
     return resultArticle("Crear imagen · “" + prompt + "”", r, [
-      step(0, "02", "Dibujo", "decision", el("p", "effect", "Gemma escribió el dibujo como código SVG: formas, no píxeles."),
+      step(0, "02", "Dibujo", "decision",
+        ...(r.saved ? [el("p", "callout", "Dibujo guardado: Gemma lo hizo en " + fmtSecs(r.executionTimeMs) + " antes de la charla. Ahora no se ejecutó el modelo, por eso aparece al instante.")] : []),
+        el("p", "effect", "Gemma escribió el dibujo como código SVG: formas, no píxeles."),
         el("p", "hint", "Lo que escribe el modelo no es de fiar: nunca se muestra tal cual.")),
       step(1, "03", "Reconstrucción", r.removed > 0 ? "alert" : "verified", rebuilt),
       resultado,
       tokenStep(3, "05", r)]);
   }
-  async function drawImage() {
+  // Dibujos ya hechos por el modelo real (gallery.json): una descripción igual a un ejemplo se muestra al instante, sin esperar 1-2 minutos.
+  let gallery = new Map();
+  async function loadGallery() {
+    try {
+      const list = await api("gallery.json");
+      gallery = new Map(list.map((g) => [g.prompt, { ...g, saved: true }]));
+    } catch (_) { /* sin galería, todo se dibuja con el modelo como siempre */ }
+  }
+  async function drawImage(fresh) {
     const prompt = $("image-text").value.trim();
     const out = $("result");
+    if (fresh !== true && gallery.has(prompt)) {
+      out.replaceChildren(renderImage(gallery.get(prompt), prompt));
+      announce("Dibujo guardado listo. Para que Gemma lo dibuje de nuevo usa Generar de nuevo con el modelo.");
+      out.scrollIntoView({ block: "nearest" });
+      out.focus({ preventScroll: true });
+      return;
+    }
     if (!prompt) { out.replaceChildren(el("p", "callout", "Describe primero qué quieres dibujar.")); return; }
     if (imageController) return;
     imageController = new AbortController();
@@ -743,7 +764,7 @@
       out.focus({ preventScroll: true });
     }
   }
-  $("image-draw").onclick = drawImage;
+  $("image-draw").onclick = () => drawImage();   // sin argumentos: un clic no debe pasar el evento como si fuera "de nuevo"
   $("image-cancel").onclick = () => {
     if (!imageController) return;
     const id = imageJobId;
@@ -845,7 +866,7 @@
 
   refreshNet();
   if (servedByBackend) {
-    refreshStatus(); loadProducts(); loadOrders();
+    refreshStatus(); loadProducts(); loadOrders(); loadGallery();
     setInterval(refreshStatus, 20000);
     // Al volver a la pestaña (los temporizadores se frenan en segundo plano) se actualiza todo de inmediato.
     document.addEventListener("visibilitychange", () => {
