@@ -41,7 +41,7 @@ backend quita ese caso. Cuesta ~6,7 GB de RAM ocupada de forma permanente (el eq
 No reduce el tiempo total, pero cambia lo que se siente: hoy la página muestra una barra sin información hasta que llega todo
 (12–17 s), cuando la herramienta ya se decidió a los ~4–6 s. Con `ChatClient.stream()` de Spring AI y un endpoint SSE, la página
 vería "herramienta elegida" a los pocos segundos y la respuesta saliendo palabra a palabra.
-Arquitectura: un puerto de salida de streaming y un adaptador SSE en `adapter/in/http`; el dominio no cambia. `AgentTracePort`
+Arquitectura: un puerto de salida de streaming y un controlador SSE en `agent/controller`; el modelo de negocio no cambia. `AgentTracePort`
 ya registra cuándo termina cada herramienta y puede emitir esos eventos. Resuelve también la limitación conocida de que
 "Cancelar" no detiene al modelo, porque al cortar la conexión se cancela la generación. Ojo: `ModelGate` debe retener el turno
 mientras dure el flujo.

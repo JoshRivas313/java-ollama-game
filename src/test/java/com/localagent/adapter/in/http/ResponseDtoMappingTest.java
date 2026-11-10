@@ -3,12 +3,12 @@ package com.localagent.adapter.in.http;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
-import com.localagent.adapter.in.http.dto.response.EvaluationReportResponse;
-import com.localagent.adapter.in.http.dto.response.ProductResponse;
-import com.localagent.adapter.in.http.dto.response.SalesSummaryResponse;
-import com.localagent.application.dto.EvaluationReport;
-import com.localagent.application.dto.ProductResult;
-import com.localagent.application.dto.SalesSummaryResult;
+import com.localagent.agent.controller.dto.EvaluationReportResponse;
+import com.localagent.inventory.controller.dto.ProductResponse;
+import com.localagent.sales.controller.dto.SalesSummaryResponse;
+import com.localagent.agent.service.EvaluationReport;
+import com.localagent.inventory.service.ProductResult;
+import com.localagent.sales.service.SalesSummaryResult;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;

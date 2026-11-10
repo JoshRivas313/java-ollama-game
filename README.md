@@ -4,7 +4,7 @@ Un agente de IA que corre **completamente en tu laptop**: Gemma (vía Ollama) ra
 consulta datos reales de un inventario con ventas en SQLite. Ninguna información sale del equipo y funciona con el
 Wi-Fi apagado.
 
-Spring Boot 3.5 · Spring AI 1.1 · Ollama · SQLite · arquitectura hexagonal.
+Spring Boot 3.5 · Spring AI 1.1 · Ollama · SQLite · MVC por funcionalidad.
 
 ## Contenido
 
@@ -251,21 +251,23 @@ en errores de validación). Los mensajes nunca incluyen texto interno del servid
 
 ## Arquitectura
 
-Hexagonal: el dominio y la aplicación no conocen ningún framework.
+MVC organizado por funcionalidad: cada tema (`inventory`, `sales`, `restock`, `agent`, `receipt`, `voice`, `image`, `common`)
+tiene las mismas carpetas, y el modelo de IA es una pieza intercambiable.
 
 ```
-domain       modelos y reglas (sin Spring)
-application  puertos y casos de uso (sin Spring)
-adapter
-  in/http    controladores REST, DTOs, manejo de errores, cabeceras de seguridad
-  in/ai      herramientas @Tool que el modelo puede invocar
-  out/ai     cliente de Ollama con Spring AI
-  out/persistence  JPA sobre SQLite
-  config     ensamblado de beans y propiedades tipadas
+<funcionalidad>/
+  controller   controladores REST y sus DTOs (la "C" de MVC; la "V" es la página en resources/static)
+  service      casos de uso, reglas e interfaces hacia afuera (sin Spring ni JPA)
+  model        datos y reglas del negocio (sin frameworks)
+  repository   JPA sobre SQLite
+  ai           cliente de Ollama con Spring AI
+  tools        herramientas @Tool que el modelo puede invocar
+config         ensamblado de beans y propiedades tipadas
 ```
 
-Flujo: `@Tool` → caso de uso → puerto de salida → adaptador. Las herramientas nunca tocan JPA. La regla está
-comprobada por `ArchitectureRulesTest`.
+Flujo: `@Tool` o controlador → servicio → interfaz → `repository` o `ai`. Los servicios no importan Spring, JPA ni
+las demás carpetas, así que se prueban con un modelo falso; las herramientas y controladores nunca tocan JPA. Las reglas
+están comprobadas por `ArchitectureRulesTest`.
 
 Detalles que importan:
 

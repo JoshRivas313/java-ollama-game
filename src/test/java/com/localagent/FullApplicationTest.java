@@ -1,11 +1,11 @@
 package com.localagent;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.localagent.adapter.in.ai.InventoryTools;
-import com.localagent.adapter.in.ai.RestockTools;
-import com.localagent.application.dto.AgentIntent;
-import com.localagent.application.dto.ModelReply;
-import com.localagent.application.port.out.AiModelPort;
+import com.localagent.inventory.tools.InventoryTools;
+import com.localagent.restock.tools.RestockTools;
+import com.localagent.agent.service.AgentIntent;
+import com.localagent.agent.service.ModelReply;
+import com.localagent.agent.service.AiModelPort;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -41,9 +41,9 @@ class FullApplicationTest {
     @Autowired TestRestTemplate http;
     @Autowired InventoryTools inventoryTools;
     @Autowired RestockTools restockTools;
-    @Autowired com.localagent.application.port.in.CreateRestockOrderUseCase createRestockOrder;
-    @Autowired com.localagent.application.port.in.GetRestockOrdersUseCase getRestockOrders;
-    @Autowired com.localagent.application.port.in.AskAgentUseCase askAgent;
+    @Autowired com.localagent.restock.service.CreateRestockOrderUseCase createRestockOrder;
+    @Autowired com.localagent.restock.service.GetRestockOrdersUseCase getRestockOrders;
+    @Autowired com.localagent.agent.service.AskAgentUseCase askAgent;
     @MockitoBean AiModelPort model;
 
     private ResponseEntity<JsonNode> get(String path) {

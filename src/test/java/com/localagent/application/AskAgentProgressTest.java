@@ -1,17 +1,17 @@
 package com.localagent.application;
 
-import com.localagent.application.config.ModelGate;
-import com.localagent.application.config.ModelPolicy;
-import com.localagent.application.dto.AgentIntent;
-import com.localagent.application.dto.AgentOptions;
-import com.localagent.application.dto.AgentTrace;
-import com.localagent.application.dto.ModelReply;
-import com.localagent.application.dto.ModelStatus;
-import com.localagent.application.dto.Progress;
-import com.localagent.application.exception.ModelBusyException;
-import com.localagent.application.port.out.AgentTracePort;
-import com.localagent.application.port.out.AiModelPort;
-import com.localagent.application.usecase.AskAgentUseCaseImpl;
+import com.localagent.common.service.ModelGate;
+import com.localagent.common.service.ModelPolicy;
+import com.localagent.agent.service.AgentIntent;
+import com.localagent.agent.service.AgentOptions;
+import com.localagent.agent.service.AgentTrace;
+import com.localagent.agent.service.ModelReply;
+import com.localagent.agent.service.ModelStatus;
+import com.localagent.agent.service.Progress;
+import com.localagent.common.service.ModelBusyException;
+import com.localagent.agent.service.AgentTracePort;
+import com.localagent.agent.service.AiModelPort;
+import com.localagent.agent.service.AskAgentUseCaseImpl;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;

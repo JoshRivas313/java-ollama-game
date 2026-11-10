@@ -1,8 +1,8 @@
 package com.localagent.support;
 
-import com.localagent.adapter.out.persistence.product.ProductPersistenceAdapter;
-import com.localagent.adapter.out.persistence.restock.RestockOrderPersistenceAdapter;
-import com.localagent.adapter.out.persistence.sale.SalePersistenceAdapter;
+import com.localagent.inventory.repository.ProductPersistenceAdapter;
+import com.localagent.restock.repository.RestockOrderPersistenceAdapter;
+import com.localagent.sales.repository.SalePersistenceAdapter;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.context.annotation.Import;
