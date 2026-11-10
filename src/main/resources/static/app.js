@@ -260,6 +260,12 @@
     return missing ? "MISSING_TOOL" : "UNNECESSARY_TOOL";
   }
   const names = (list) => list.length ? list.map((t) => t + "()").join(", ") : "ninguna";
+  // El código es el mismo que devuelve /api/agent/evaluate; la glosa dice en palabras qué salió mal.
+  const VERDICT_TEXT = {
+    WRONG_TOOL: "eligió otra herramienta",
+    MISSING_TOOL: "no usó una herramienta necesaria",
+    UNNECESSARY_TOOL: "usó una herramienta de más"
+  };
 
   function step(i, n, title, nodeCls, ...kids) {
     const num = el("span", "step-n", n); num.setAttribute("aria-hidden", "true");
@@ -349,8 +355,10 @@
         return el("li", "tk", null, el("span", "tk-l", label), track, el("span", "tk-n", fmtInt(v)));
       };
       kids.push(el("ul", "tk-list", null, row("Entrada", t.prompt, "in"), row("Salida", t.completion, "out")),
-        el("p", "hint", r.toolsUsed
+        el("p", "hint", r.toolsUsed && r.toolsUsed.length
           ? "La entrada incluye las instrucciones y los datos de las herramientas, y se reenvía en cada vuelta."
+          : r.toolsUsed
+          ? "Sin herramientas hubo dos llamadas al modelo: responder y clasificar la pregunta. Ambas cuentan, y cada una reenvía las instrucciones."
           : r.saved ? "Son los tokens de cuando Gemma hizo este dibujo; ahora no se usó el modelo."
           : "Una sola llamada al modelo: la entrada es la instrucción más lo que pegaste o describiste."));
     }
@@ -402,7 +410,7 @@
       // Si coincide basta con decirlo: las herramientas ya se ven marcadas arriba. Solo si difieren se detalla qué se esperaba.
       decisionKids.push(ok
         ? el("p", "cmp", null, el("span", "good", "✓ Coincide con lo esperado"))
-        : el("p", "cmp", null, el("span", "", "esperado " + names(expected) + "  ·  real " + names(r.toolsUsed) + "  →  "), el("span", "bad", "✗ " + v)));
+        : el("p", "cmp", null, el("span", "", "esperado " + names(expected) + "  ·  real " + names(r.toolsUsed) + "  →  "), el("span", "bad", "✗ " + v + (VERDICT_TEXT[v] ? " · " + VERDICT_TEXT[v] : ""))));
     }
     if (!r.toolsUsed.length) {
       decisionKids.push(r.intent === "OUT_OF_SCOPE"
