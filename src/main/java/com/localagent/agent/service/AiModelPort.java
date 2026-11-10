@@ -1,9 +1,5 @@
 package com.localagent.agent.service;
 
-import com.localagent.agent.service.AgentIntent;
-import com.localagent.agent.service.AgentOptions;
-import com.localagent.agent.service.ModelReply;
-import com.localagent.agent.service.ModelStatus;
 
 public interface AiModelPort {
 
@@ -15,6 +11,14 @@ public interface AiModelPort {
      * Devuelve null si el modelo no pudo clasificarla; nunca altera la respuesta que ve el usuario.
      */
     AgentIntent classify(String question, String answer, AgentOptions options);
+
+    /**
+     * Igual que {@link #classify} pero también informa los tokens que costó la clasificación, para que el consumo de la
+     * consulta incluya las dos llamadas al modelo. Por defecto no los conoce (usage null).
+     */
+    default Classification classifyWithUsage(String question, String answer, AgentOptions options) {
+        return new Classification(classify(question, answer, options), null);
+    }
 
     ModelStatus status();
 }

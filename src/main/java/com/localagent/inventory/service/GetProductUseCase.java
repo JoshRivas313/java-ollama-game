@@ -2,7 +2,6 @@ package com.localagent.inventory.service;
 
 import com.localagent.common.service.PageResult;
 import com.localagent.common.service.PageQuery;
-import com.localagent.inventory.service.ProductResult;
 
 import java.util.List;
 

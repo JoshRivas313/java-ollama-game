@@ -177,7 +177,7 @@ class FullApplicationTest {
     @Test
     void laListaDeModelosPermitidosDeLaConfiguracionRealSeAplica() {
         when(model.ask(any(), any())).thenReturn(new ModelReply("ok", null, "gemma4:e2b"));
-        when(model.classify(any(), any(), any())).thenReturn(AgentIntent.OUT_OF_SCOPE);
+        when(model.classifyWithUsage(any(), any(), any())).thenReturn(new com.localagent.agent.service.Classification(AgentIntent.OUT_OF_SCOPE, null));
 
         ResponseEntity<JsonNode> blocked = postJson("/api/agent/query", "{\"message\":\"hola\",\"model\":\"gemma4:31b\"}");
         assertEquals(HttpStatus.UNPROCESSABLE_ENTITY, blocked.getStatusCode());
@@ -192,7 +192,7 @@ class FullApplicationTest {
     @Test
     void sinHerramientasLaRespuestaDelModeloLlegaIntactaYSeClasifica() {
         when(model.ask(any(), any())).thenReturn(new ModelReply("¡Hola! ¿En qué te ayudo?", null, "gemma4:test"));
-        when(model.classify(any(), any(), any())).thenReturn(AgentIntent.OUT_OF_SCOPE);
+        when(model.classifyWithUsage(any(), any(), any())).thenReturn(new com.localagent.agent.service.Classification(AgentIntent.OUT_OF_SCOPE, null));
 
         JsonNode body = ask("hola").getBody();
 
@@ -214,7 +214,7 @@ class FullApplicationTest {
         assertEquals("[\"getLowStockProducts\"]", body.get("toolsUsed").toString());
         assertEquals(3, body.get("data").get("getLowStockProducts").size());
         assertEquals("QUERY", body.get("intent").asText());
-        verify(model, never()).classify(any(), any(), any());
+        verify(model, never()).classifyWithUsage(any(), any(), any());
     }
 
     @Test

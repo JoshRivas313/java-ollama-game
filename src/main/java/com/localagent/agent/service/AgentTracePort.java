@@ -1,7 +1,5 @@
 package com.localagent.agent.service;
 
-import com.localagent.agent.service.AgentTrace;
-import com.localagent.agent.service.ProgressListener;
 
 public interface AgentTracePort {
 

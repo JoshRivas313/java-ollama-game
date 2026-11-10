@@ -1,8 +1,5 @@
 package com.localagent.inventory.service;
 
-import com.localagent.inventory.service.ProductResult;
-import com.localagent.inventory.service.GetLowStockProductsUseCase;
-import com.localagent.inventory.service.ProductPersistencePort;
 
 import java.util.List;
 

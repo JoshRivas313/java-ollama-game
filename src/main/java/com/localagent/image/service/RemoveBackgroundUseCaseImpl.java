@@ -1,9 +1,6 @@
 package com.localagent.image.service;
 
 import com.localagent.common.service.ModelGate;
-import com.localagent.image.service.RemovedBackground;
-import com.localagent.image.service.RemoveBackgroundUseCase;
-import com.localagent.image.service.BackgroundRemovalPort;
 import com.localagent.image.model.InvalidImageException;
 import javax.imageio.ImageIO;
 import java.io.ByteArrayInputStream;

@@ -1,7 +1,5 @@
 package com.localagent.common.service;
 
-import com.localagent.common.service.ModelGate;
-import com.localagent.common.service.ModelBusyException;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;

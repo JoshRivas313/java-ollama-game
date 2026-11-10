@@ -4,10 +4,8 @@ import com.localagent.common.service.ModelGate;
 import com.localagent.common.service.ModelPolicy;
 import com.localagent.agent.service.AgentOptions;
 import com.localagent.agent.service.ModelReply;
-import com.localagent.voice.service.Transcription;
 import com.localagent.common.service.ModelBusyException;
 import com.localagent.common.service.ModelNotAllowedException;
-import com.localagent.voice.service.TranscribeAudioUseCaseImpl;
 import com.localagent.voice.model.InvalidAudioException;
 import org.junit.jupiter.api.Test;
 

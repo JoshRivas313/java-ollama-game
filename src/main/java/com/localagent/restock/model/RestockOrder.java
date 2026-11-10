@@ -1,7 +1,5 @@
 package com.localagent.restock.model;
 
-import com.localagent.restock.model.RestockOrderException;
-import com.localagent.restock.model.RestockStatus;
 
 import java.time.LocalDateTime;
 import java.util.HashSet;

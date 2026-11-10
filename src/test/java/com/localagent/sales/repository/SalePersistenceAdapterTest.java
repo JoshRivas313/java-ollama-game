@@ -2,9 +2,6 @@ package com.localagent.sales.repository;
 
 import com.localagent.inventory.repository.ProductJpaRepository;
 import com.localagent.inventory.repository.ProductEntity;
-import com.localagent.sales.repository.SaleJpaRepository;
-import com.localagent.sales.repository.SalePersistenceAdapter;
-import com.localagent.sales.repository.SaleEntity;
 import com.localagent.sales.model.Sale;
 import com.localagent.support.SqliteJpaTest;
 import org.junit.jupiter.api.BeforeEach;

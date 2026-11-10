@@ -2,17 +2,7 @@ package com.localagent.agent.service;
 
 import com.localagent.common.service.ModelGate;
 import com.localagent.common.service.ModelPolicy;
-import com.localagent.agent.service.AgentIntent;
-import com.localagent.agent.service.AgentOptions;
-import com.localagent.agent.service.AgentResult;
-import com.localagent.agent.service.AgentTrace;
-import com.localagent.agent.service.ModelReply;
-import com.localagent.agent.service.Progress;
-import com.localagent.agent.service.ProgressListener;
-import com.localagent.agent.service.ModelStatus;
-import com.localagent.agent.service.AskAgentUseCase;
-import com.localagent.agent.service.AgentTracePort;
-import com.localagent.agent.service.AiModelPort;
+import com.localagent.common.service.TokenUsage;
 
 public class AskAgentUseCaseImpl implements AskAgentUseCase {
 
@@ -53,22 +43,36 @@ public class AskAgentUseCaseImpl implements AskAgentUseCase {
         // El usuario ve siempre el texto real del modelo; la intención nunca lo reescribe.
         boolean hasText = reply.text() != null && !reply.text().isBlank();
         String text = hasText ? reply.text() : NO_TEXT;
-        AgentIntent intent = hasText ? intentOf(message, text, recorded, opts) : null;
+        Classification classified = hasText ? intentOf(message, text, recorded, opts) : null;
+        AgentIntent intent = classified == null ? null : classified.intent();
+        TokenUsage usage = total(reply.usage(), classified == null ? null : classified.usage());
 
         long elapsedMs = (System.nanoTime() - start) / 1_000_000;
         return new AgentResult(text, intent, reply.model(), reply.thinking(), recorded.toolsUsed(), elapsedMs,
-                recorded.toolResults(), recorded.toolErrors(), recorded.calls(), reply.usage());
+                recorded.toolResults(), recorded.toolErrors(), recorded.calls(), usage);
     }
 
     /**
      * Con herramientas usadas la intención se deduce de lo que pasó, sin otra llamada al modelo: ACTION si intentó
      * modificar datos y QUERY si solo leyó. Solo sin herramientas hace falta clasificar la pregunta.
      */
-    private AgentIntent intentOf(String question, String answer, AgentTrace recorded, AgentOptions opts) {
+    private Classification intentOf(String question, String answer, AgentTrace recorded, AgentOptions opts) {
         if (!recorded.toolsUsed().isEmpty()) {
-            return recorded.attemptedWrite() ? AgentIntent.ACTION : AgentIntent.QUERY;
+            return new Classification(recorded.attemptedWrite() ? AgentIntent.ACTION : AgentIntent.QUERY, null);
         }
-        return model.classify(question, answer, opts);
+        return model.classifyWithUsage(question, answer, opts);
+    }
+
+    /**
+     * Suma los tokens de las dos llamadas al modelo (responder y clasificar). Si la respuesta no informó cifras no se
+     * inventa un total; si solo faltan las de la clasificación, se conserva lo medido.
+     */
+    private static TokenUsage total(TokenUsage answer, TokenUsage classification) {
+        if (answer == null || classification == null) {
+            return answer;
+        }
+        return new TokenUsage(answer.promptTokens() + classification.promptTokens(),
+                answer.completionTokens() + classification.completionTokens());
     }
 
     @Override

@@ -205,7 +205,7 @@ class SpringAiChatClientAdapterTest {
 
     private void classifierReturns(String json) {
         when(structuringClient.prompt().system(anyString()).user(anyString()).options(options.capture())
-                .call().content()).thenReturn(json);
+                .call().chatResponse()).thenReturn(response(json, null));
     }
 
     @Test
@@ -220,10 +220,22 @@ class SpringAiChatClientAdapterTest {
     }
 
     @Test
+    void laClasificacionInformaLosTokensQueConsumio() {
+        when(structuringClient.prompt().system(anyString()).user(anyString()).options(options.capture())
+                .call().chatResponse()).thenReturn(responseWithUsage("{\"intent\":\"OUT_OF_SCOPE\"}", 104, 16));
+
+        com.localagent.agent.service.Classification result =
+                adapter.classifyWithUsage("¿capital de Francia?", "París", AgentOptions.defaults());
+
+        assertEquals(AgentIntent.OUT_OF_SCOPE, result.intent());
+        assertEquals(120, result.usage().totalTokens());
+    }
+
+    @Test
     void laPreguntaDelUsuarioViajaComoValorNoComoParteDeLaPlantilla() {
         ArgumentCaptor<String> classifyUser = ArgumentCaptor.forClass(String.class);
         when(structuringClient.prompt().system(anyString()).user(classifyUser.capture()).options(options.capture())
-                .call().content()).thenReturn("{\"intent\":\"QUERY\"}");
+                .call().chatResponse()).thenReturn(response("{\"intent\":\"QUERY\"}", null));
 
         // Llaves y marcas que una plantilla interpretaría si se concatenaran dentro de ella.
         String hostile = "{today} <b>x</b> {question} $a$";
@@ -250,7 +262,7 @@ class SpringAiChatClientAdapterTest {
         assertNull(adapter.classify("p", "r", AgentOptions.defaults()));
 
         when(structuringClient.prompt().system(anyString()).user(anyString()).options(options.capture())
-                .call().content()).thenThrow(new IllegalStateException("caído"));
+                .call().chatResponse()).thenThrow(new IllegalStateException("caído"));
         assertNull(adapter.classify("p", "r", AgentOptions.defaults()));
     }
 

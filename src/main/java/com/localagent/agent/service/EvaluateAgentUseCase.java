@@ -1,7 +1,5 @@
 package com.localagent.agent.service;
 
-import com.localagent.agent.service.EvaluationCase;
-import com.localagent.agent.service.EvaluationReport;
 
 import java.util.List;
 

@@ -1,6 +1,5 @@
 package com.localagent.image.service;
 
-import com.localagent.image.service.SvgSanitizer;
 import com.localagent.image.model.InvalidImageException;
 import org.junit.jupiter.api.Test;
 

@@ -3,7 +3,6 @@ package com.localagent.inventory.repository;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import com.localagent.common.service.PageResult;
 import com.localagent.common.service.PageQuery;
-import com.localagent.inventory.repository.ProductPersistenceAdapter;
 import com.localagent.inventory.model.Product;
 import com.localagent.support.SqliteJpaTest;
 import org.junit.jupiter.api.Test;

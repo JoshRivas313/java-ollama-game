@@ -1,9 +1,5 @@
 package com.localagent.agent.service;
 
-import com.localagent.agent.service.AgentOptions;
-import com.localagent.agent.service.ProgressListener;
-import com.localagent.agent.service.AgentResult;
-import com.localagent.agent.service.ModelStatus;
 
 public interface AskAgentUseCase {
 

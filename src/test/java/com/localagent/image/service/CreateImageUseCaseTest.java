@@ -3,13 +3,11 @@ package com.localagent.image.service;
 import com.localagent.common.service.ModelGate;
 import com.localagent.common.service.ModelPolicy;
 import com.localagent.agent.service.AgentOptions;
-import com.localagent.image.service.CreatedImage;
 import com.localagent.agent.service.ModelReply;
 import com.localagent.agent.service.Stage;
 import com.localagent.common.service.TokenUsage;
 import com.localagent.common.service.ModelBusyException;
 import com.localagent.common.service.ModelNotAllowedException;
-import com.localagent.image.service.CreateImageUseCaseImpl;
 import com.localagent.image.model.InvalidImageException;
 import org.junit.jupiter.api.Test;
 

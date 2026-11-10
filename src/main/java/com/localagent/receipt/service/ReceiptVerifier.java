@@ -1,7 +1,5 @@
 package com.localagent.receipt.service;
 
-import com.localagent.receipt.service.ReceiptExtraction;
-import com.localagent.receipt.service.ReceiptResult;
 import com.localagent.inventory.model.Product;
 
 import java.text.Normalizer;

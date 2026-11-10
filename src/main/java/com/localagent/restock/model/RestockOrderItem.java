@@ -1,6 +1,5 @@
 package com.localagent.restock.model;
 
-import com.localagent.restock.model.InvalidQuantityException;
 
 public record RestockOrderItem(long productId, int quantity) {
 

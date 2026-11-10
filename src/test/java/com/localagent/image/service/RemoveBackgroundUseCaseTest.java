@@ -1,7 +1,6 @@
 package com.localagent.image.service;
 
 import com.localagent.common.service.ModelGate;
-import com.localagent.image.service.RemoveBackgroundUseCaseImpl;
 import com.localagent.image.model.InvalidImageException;
 import org.junit.jupiter.api.Test;
 import java.awt.image.BufferedImage;

@@ -1,8 +1,6 @@
 package com.localagent.image.service;
 
 import com.localagent.agent.service.AgentOptions;
-import com.localagent.image.service.ImageJob;
-import com.localagent.image.service.ImageStyle;
 
 import java.util.Optional;
 

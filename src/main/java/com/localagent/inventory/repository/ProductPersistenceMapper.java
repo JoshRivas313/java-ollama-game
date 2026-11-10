@@ -1,6 +1,5 @@
 package com.localagent.inventory.repository;
 
-import com.localagent.inventory.repository.ProductEntity;
 import com.localagent.inventory.model.Product;
 
 public final class ProductPersistenceMapper {

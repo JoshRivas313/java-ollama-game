@@ -1,7 +1,5 @@
 package com.localagent.restock.repository;
 
-import com.localagent.restock.repository.RestockOrderEntity;
-import com.localagent.restock.repository.RestockOrderItemEntity;
 import com.localagent.restock.model.RestockOrder;
 import com.localagent.restock.model.RestockOrderItem;
 

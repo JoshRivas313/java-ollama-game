@@ -4,9 +4,6 @@ import com.localagent.common.service.ModelGate;
 import com.localagent.common.service.ModelPolicy;
 import com.localagent.agent.service.AgentOptions;
 import com.localagent.agent.service.ModelReply;
-import com.localagent.voice.service.Transcription;
-import com.localagent.voice.service.TranscribeAudioUseCase;
-import com.localagent.voice.service.SpeechTranscriberPort;
 import com.localagent.voice.model.InvalidAudioException;
 
 /**

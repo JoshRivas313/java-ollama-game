@@ -1,7 +1,6 @@
 package com.localagent.voice.service;
 
 import com.localagent.agent.service.AgentOptions;
-import com.localagent.voice.service.Transcription;
 
 public interface TranscribeAudioUseCase {
 

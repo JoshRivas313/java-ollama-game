@@ -1,13 +1,7 @@
 package com.localagent.agent.service;
 
-import com.localagent.agent.service.AgentOptions;
-import com.localagent.agent.service.AgentResult;
-import com.localagent.agent.service.EvaluationCase;
-import com.localagent.agent.service.EvaluationReport;
 import com.localagent.agent.service.EvaluationReport.CaseResult;
 import com.localagent.agent.service.EvaluationReport.ModelSummary;
-import com.localagent.agent.service.AskAgentUseCase;
-import com.localagent.agent.service.EvaluateAgentUseCase;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;

@@ -1,7 +1,6 @@
 package com.localagent.receipt.service;
 
 import com.localagent.agent.service.AgentOptions;
-import com.localagent.receipt.service.ReceiptResult;
 
 public interface ReadReceiptUseCase {
 

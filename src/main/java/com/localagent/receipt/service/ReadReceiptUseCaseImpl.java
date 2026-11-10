@@ -4,12 +4,8 @@ import com.localagent.common.service.ModelGate;
 import com.localagent.common.service.ModelPolicy;
 import com.localagent.agent.service.AgentOptions;
 import com.localagent.common.service.PageQuery;
-import com.localagent.receipt.service.ReceiptExtraction;
-import com.localagent.receipt.service.ReceiptResult;
 import com.localagent.agent.service.Stage;
-import com.localagent.receipt.service.ReadReceiptUseCase;
 import com.localagent.inventory.service.ProductPersistencePort;
-import com.localagent.receipt.service.ReceiptExtractorPort;
 import com.localagent.receipt.model.InvalidReceiptException;
 
 import java.util.List;

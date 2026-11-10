@@ -1,6 +1,5 @@
 package com.localagent.sales.repository;
 
-import com.localagent.sales.repository.SalePersistenceMapper;
 import com.localagent.sales.service.SalePersistencePort;
 import com.localagent.sales.model.Sale;
 import org.springframework.stereotype.Component;

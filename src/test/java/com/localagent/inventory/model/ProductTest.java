@@ -1,8 +1,6 @@
 package com.localagent.inventory.model;
 
 import com.localagent.restock.model.InvalidQuantityException;
-import com.localagent.inventory.model.InvalidStockException;
-import com.localagent.inventory.model.Product;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;

@@ -1,6 +1,5 @@
 package com.localagent.sales.repository;
 
-import com.localagent.sales.repository.SaleEntity;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.time.LocalDate;

@@ -1,7 +1,6 @@
 package com.localagent.inventory.model;
 
 import com.localagent.restock.model.InvalidQuantityException;
-import com.localagent.inventory.model.InvalidStockException;
 
 import java.math.BigDecimal;
 

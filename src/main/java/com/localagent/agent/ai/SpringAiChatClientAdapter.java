@@ -9,6 +9,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.model.ChatResponse;
+import com.localagent.agent.service.Classification;
+import com.localagent.common.service.TokenUsage;
 import org.springframework.ai.chat.prompt.PromptTemplate;
 import org.springframework.ai.converter.BeanOutputConverter;
 import org.springframework.ai.ollama.api.OllamaChatOptions;
@@ -104,20 +106,26 @@ public class SpringAiChatClientAdapter implements AiModelPort {
      */
     @Override
     public AgentIntent classify(String question, String answer, AgentOptions options) {
+        return classifyWithUsage(question, answer, options).intent();
+    }
+
+    @Override
+    public Classification classifyWithUsage(String question, String answer, AgentOptions options) {
         String model = resolveModel(options);
         try {
-            String json = structuringClient.prompt()
+            ChatResponse response = structuringClient.prompt()
                     .system(CLASSIFY_SYSTEM.render())
                     .user(CLASSIFY_USER.render(Map.of("question", question)))
                     .options(OllamaChatOptions.builder().model(model).format(converter.getJsonSchemaMap())
                             .disableThinking().build())
                     .call()
-                    .content();
-            IntentClassification result = converter.convert(json);
-            return result == null ? null : result.intent();
+                    .chatResponse();
+            TokenUsage usage = OllamaUsage.of(response);
+            IntentClassification result = converter.convert(OllamaUsage.textOf(response));
+            return new Classification(result == null ? null : result.intent(), usage);
         } catch (RuntimeException e) {
             log.warn("No se pudo clasificar la petición con '{}' ({})", model, e.getMessage());
-            return null;
+            return new Classification(null, null);
         }
     }
 

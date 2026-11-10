@@ -1,12 +1,7 @@
 package com.localagent.image.service;
 
 import com.localagent.agent.service.AgentOptions;
-import com.localagent.image.service.CreatedImage;
-import com.localagent.image.service.ImageJob;
-import com.localagent.image.service.ImageStyle;
 import com.localagent.common.service.ModelBusyException;
-import com.localagent.image.service.CreateImageUseCase;
-import com.localagent.image.service.ImageJobUseCase;
 
 import java.util.Comparator;
 import java.util.Map;

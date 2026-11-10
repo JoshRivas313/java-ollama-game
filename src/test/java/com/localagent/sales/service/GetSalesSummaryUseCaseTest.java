@@ -2,10 +2,7 @@ package com.localagent.sales.service;
 
 import com.localagent.common.service.PageResult;
 import com.localagent.common.service.PageQuery;
-import com.localagent.sales.service.SalesSummaryResult;
 import com.localagent.inventory.service.ProductPersistencePort;
-import com.localagent.sales.service.SalePersistencePort;
-import com.localagent.sales.service.GetSalesSummaryUseCaseImpl;
 import com.localagent.inventory.model.Product;
 import com.localagent.sales.model.Sale;
 import org.junit.jupiter.api.Test;

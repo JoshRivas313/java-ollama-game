@@ -1,13 +1,5 @@
 package com.localagent.agent.service;
 
-import com.localagent.agent.service.AgentIntent;
-import com.localagent.agent.service.AgentOptions;
-import com.localagent.agent.service.AgentResult;
-import com.localagent.agent.service.EvaluationCase;
-import com.localagent.agent.service.EvaluationReport;
-import com.localagent.agent.service.ModelStatus;
-import com.localagent.agent.service.AskAgentUseCase;
-import com.localagent.agent.service.EvaluateAgentUseCaseImpl;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;

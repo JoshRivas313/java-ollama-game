@@ -1,6 +1,5 @@
 package com.localagent.common.service;
 
-import com.localagent.common.service.ModelNotAllowedException;
 
 import java.util.Set;
 

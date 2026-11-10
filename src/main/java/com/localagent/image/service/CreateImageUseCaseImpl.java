@@ -3,12 +3,8 @@ package com.localagent.image.service;
 import com.localagent.common.service.ModelGate;
 import com.localagent.common.service.ModelPolicy;
 import com.localagent.agent.service.AgentOptions;
-import com.localagent.image.service.CreatedImage;
 import com.localagent.agent.service.ModelReply;
-import com.localagent.image.service.ImageStyle;
 import com.localagent.agent.service.Stage;
-import com.localagent.image.service.CreateImageUseCase;
-import com.localagent.image.service.ImageDrawerPort;
 import com.localagent.image.model.InvalidImageException;
 
 import java.util.List;

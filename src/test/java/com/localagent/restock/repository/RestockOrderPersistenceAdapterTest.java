@@ -2,7 +2,6 @@ package com.localagent.restock.repository;
 
 import com.localagent.inventory.repository.ProductJpaRepository;
 import com.localagent.inventory.repository.ProductEntity;
-import com.localagent.restock.repository.RestockOrderPersistenceAdapter;
 import com.localagent.common.service.PageQuery;
 import com.localagent.common.service.PageResult;
 import com.localagent.restock.model.RestockOrder;

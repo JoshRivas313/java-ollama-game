@@ -2,9 +2,6 @@ package com.localagent.inventory.service;
 
 import com.localagent.common.service.PageResult;
 import com.localagent.common.service.PageQuery;
-import com.localagent.inventory.service.ProductResult;
-import com.localagent.inventory.service.GetProductUseCase;
-import com.localagent.inventory.service.ProductPersistencePort;
 import com.localagent.inventory.model.ProductNotFoundException;
 
 import java.util.List;

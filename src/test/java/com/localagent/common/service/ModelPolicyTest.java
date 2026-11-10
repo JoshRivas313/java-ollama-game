@@ -1,7 +1,5 @@
 package com.localagent.common.service;
 
-import com.localagent.common.service.ModelPolicy;
-import com.localagent.common.service.ModelNotAllowedException;
 import org.junit.jupiter.api.Test;
 
 import java.util.Set;

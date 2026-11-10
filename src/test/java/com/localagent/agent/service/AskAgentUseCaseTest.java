@@ -2,16 +2,7 @@ package com.localagent.agent.service;
 
 import com.localagent.common.service.ModelGate;
 import com.localagent.common.service.ModelPolicy;
-import com.localagent.agent.service.AgentIntent;
 import com.localagent.common.service.ModelNotAllowedException;
-import com.localagent.agent.service.AgentOptions;
-import com.localagent.agent.service.AgentResult;
-import com.localagent.agent.service.AgentTrace;
-import com.localagent.agent.service.ModelReply;
-import com.localagent.agent.service.ModelStatus;
-import com.localagent.agent.service.AgentTracePort;
-import com.localagent.agent.service.AiModelPort;
-import com.localagent.agent.service.AskAgentUseCaseImpl;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -91,6 +82,35 @@ class AskAgentUseCaseTest {
 
         assertEquals(new com.localagent.common.service.TokenUsage(100, 20), ask.apply(new com.localagent.common.service.TokenUsage(100, 20)).tokens());
         assertNull(ask.apply(null).tokens());
+    }
+
+    @Test
+    void losTokensDeLaClasificacionSeSumanALosDeLaRespuesta() {
+        AgentTracePort trace = new AgentTracePort() {
+            public void begin() { }
+            public void toolExecuted(String tool, Object result, boolean write) { }
+            public void toolFailed(String tool, String error, boolean write) { }
+            public AgentTrace end() { return new AgentTrace(List.of(), Map.of(), List.of(), false); }
+        };
+        java.util.function.BiFunction<com.localagent.common.service.TokenUsage, com.localagent.common.service.TokenUsage, AgentResult> ask =
+                (answer, classification) -> new AskAgentUseCaseImpl(new AiModelPort() {
+                    public ModelReply ask(String message, AgentOptions options) { return new ModelReply("París", null, "m", answer); }
+                    public AgentIntent classify(String question, String a, AgentOptions options) { return AgentIntent.OUT_OF_SCOPE; }
+                    public Classification classifyWithUsage(String question, String a, AgentOptions options) {
+                        return new Classification(AgentIntent.OUT_OF_SCOPE, classification);
+                    }
+                    public ModelStatus status() { return null; }
+                }, trace, POLICY, GATE).ask("¿Cuál es la capital de Francia?", AgentOptions.defaults());
+
+        // Caso medido: responder 1.000 + 8, clasificar 104 + 16 = 1.128 tokens reales (la API mostraba 1.008).
+        var total = ask.apply(new com.localagent.common.service.TokenUsage(1000, 8),
+                new com.localagent.common.service.TokenUsage(104, 16)).tokens();
+        assertEquals(1128, total.totalTokens());
+        assertEquals(1104, total.promptTokens());
+        assertEquals(24, total.completionTokens());
+        // Si la clasificación no informó cifras se conserva lo medido; si la respuesta no las informó, no se inventan.
+        assertEquals(1008, ask.apply(new com.localagent.common.service.TokenUsage(1000, 8), null).tokens().totalTokens());
+        assertNull(ask.apply(null, new com.localagent.common.service.TokenUsage(104, 16)).tokens());
     }
 
     @Test

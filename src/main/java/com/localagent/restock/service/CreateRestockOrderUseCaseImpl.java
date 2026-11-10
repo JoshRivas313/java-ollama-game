@@ -1,12 +1,6 @@
 package com.localagent.restock.service;
 
-import com.localagent.restock.service.RestockPolicy;
-import com.localagent.restock.service.RestockItemCommand;
-import com.localagent.restock.service.RestockOrderResult;
-import com.localagent.restock.service.RestockTargetCommand;
-import com.localagent.restock.service.CreateRestockOrderUseCase;
 import com.localagent.inventory.service.ProductPersistencePort;
-import com.localagent.restock.service.RestockOrderPersistencePort;
 import com.localagent.restock.model.InvalidQuantityException;
 import com.localagent.inventory.model.ProductNotFoundException;
 import com.localagent.restock.model.RestockNotNeededException;

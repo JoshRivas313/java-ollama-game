@@ -2,7 +2,6 @@ package com.localagent.image.service;
 
 import com.localagent.agent.service.AgentOptions;
 import com.localagent.agent.service.ModelReply;
-import com.localagent.image.service.ImageStyle;
 
 /** Pide al modelo local que dibuje en SVG lo que se describe, sin darle acceso a ninguna herramienta. */
 public interface ImageDrawerPort {
