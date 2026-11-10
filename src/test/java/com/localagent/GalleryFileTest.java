@@ -2,7 +2,7 @@ package com.localagent;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.localagent.application.usecase.SvgSanitizer;
+import com.localagent.image.service.SvgSanitizer;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.io.ClassPathResource;
 

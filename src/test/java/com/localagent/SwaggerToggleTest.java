@@ -1,6 +1,6 @@
 package com.localagent;
 
-import com.localagent.application.port.out.AiModelPort;
+import com.localagent.agent.service.AiModelPort;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;

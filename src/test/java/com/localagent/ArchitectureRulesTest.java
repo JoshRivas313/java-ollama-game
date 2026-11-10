@@ -2,6 +2,7 @@ package com.localagent;
 
 import org.junit.jupiter.api.Test;
 
+import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -15,10 +16,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Reglas de la arquitectura hexagonal, comprobadas sobre los imports del código fuente (sin librerías extra):
+ * Reglas de la arquitectura MVC por funcionalidad, comprobadas sobre los imports del código fuente (sin librerías extra):
  * <pre>
- *   domain      no importa application, adapter ni ningún framework
- *   application no importa adapter ni frameworks (Spring, JPA, Jackson)
+ *   model       no importa service, controller, repository, ai, tools ni frameworks
+ *   service     no importa capas externas ni frameworks (Spring, JPA, Jackson): usa interfaces (puertos)
  *   las tools y los controladores no acceden a la persistencia
  *   el tiempo se lee del Clock inyectado, nunca del reloj del sistema
  * </pre>
@@ -31,9 +32,15 @@ class ArchitectureRulesTest {
     private static final Pattern SYSTEM_CLOCK = Pattern.compile(
             "\\b(Instant|LocalDate|LocalDateTime|ZonedDateTime|OffsetDateTime)\\.now\\(\\s*\\)|System\\.currentTimeMillis\\(");
 
+    private static final List<String> FRAMEWORKS = List.of("org.springframework", "jakarta.", "org.hibernate", "com.fasterxml", "org.slf4j");
+    private static final List<String> OUTER_LAYERS = List.of(".controller", ".repository", ".ai.", ".tools", "com.localagent.config");
+
+    /** Archivos de una capa MVC (carpeta con ese nombre) en cualquier funcionalidad. */
     private static List<Path> sources(String layer) throws IOException {
-        try (Stream<Path> files = Files.walk(MAIN.resolve(layer))) {
-            return files.filter(f -> f.toString().endsWith(".java")).toList();
+        try (Stream<Path> files = Files.walk(MAIN)) {
+            return files.filter(f -> f.toString().endsWith(".java"))
+                    .filter(f -> layer.isEmpty() || MAIN.relativize(f).toString().replace(File.separatorChar, '/').contains("/" + layer + "/"))
+                    .toList();
         }
     }
 
@@ -44,7 +51,7 @@ class ArchitectureRulesTest {
             while (m.find()) {
                 String imported = m.group(1);
                 for (String prefix : forbiddenPrefixes) {
-                    if (imported.startsWith(prefix)) {
+                    if (imported.startsWith(prefix) || (prefix.startsWith(".") && imported.startsWith("com.localagent") && imported.contains(prefix))) {
                         violations.add(MAIN.relativize(file) + " importa " + imported);
                     }
                 }
@@ -56,35 +63,41 @@ class ArchitectureRulesTest {
     @Test
     void laPruebaEncuentraElCodigoQueDeberiaVigilar() throws IOException {
         // Evita que las reglas "pasen" por no haber leído ningún archivo.
-        assertTrue(sources("domain").size() >= 8, "domain");
-        assertTrue(sources("application").size() >= 30, "application");
-        assertTrue(sources("adapter").size() >= 30, "adapter");
+        assertTrue(sources("model").size() >= 8, "model");
+        assertTrue(sources("service").size() >= 30, "service");
+        assertTrue(sources("controller").size() >= 8, "controller");
+        assertTrue(sources("repository").size() >= 10, "repository");
     }
 
     @Test
-    void elDominioNoDependeDeAplicacionAdaptadoresNiFrameworks() throws IOException {
-        assertEquals(List.of(), importViolations("domain", List.of("com.localagent.application", "com.localagent.adapter",
-                "org.springframework", "jakarta.", "org.hibernate", "com.fasterxml", "org.slf4j")));
+    void elModeloNoDependeDeServiciosCapasExternasNiFrameworks() throws IOException {
+        List<String> forbidden = new ArrayList<>(OUTER_LAYERS);
+        forbidden.add(".service");
+        forbidden.addAll(FRAMEWORKS);
+        assertEquals(List.of(), importViolations("model", forbidden));
     }
 
     @Test
-    void laAplicacionNoDependeDeAdaptadoresNiFrameworks() throws IOException {
-        assertEquals(List.of(), importViolations("application", List.of("com.localagent.adapter", "org.springframework",
-                "jakarta.", "org.hibernate", "com.fasterxml")));
+    void losServiciosNoDependenDeCapasExternasNiFrameworks() throws IOException {
+        // Los casos de uso hablan con la IA y la base solo a través de interfaces (puertos) que viven en service.
+        List<String> forbidden = new ArrayList<>(OUTER_LAYERS);
+        forbidden.addAll(FRAMEWORKS.stream().filter(f -> !f.equals("org.slf4j")).toList());
+        assertEquals(List.of(), importViolations("service", forbidden));
     }
 
     @Test
     void lasToolsDelModeloYLosControladoresNoAccedenALaPersistencia() throws IOException {
         // Se permite org.springframework.data.domain.Pageable (contrato de paginación web que el controlador traduce a
         // PageQuery); se veda todo acceso a datos: repositorios, JPA, Hibernate y los adaptadores de persistencia.
-        List<String> forbidden = List.of("com.localagent.adapter.out", "jakarta.persistence",
+        List<String> forbidden = List.of(".repository", "jakarta.persistence",
                 "org.springframework.data.jpa", "org.springframework.data.repository", "org.hibernate");
-        assertEquals(List.of(), importViolations("adapter/in", forbidden));
+        assertEquals(List.of(), importViolations("controller", forbidden));
+        assertEquals(List.of(), importViolations("tools", forbidden));
     }
 
     @Test
-    void losAdaptadoresDeSalidaNoDependenDeLosDeEntrada() throws IOException {
-        assertEquals(List.of(), importViolations("adapter/out", List.of("com.localagent.adapter.in")));
+    void laPersistenciaNoDependeDeControladoresNiTools() throws IOException {
+        assertEquals(List.of(), importViolations("repository", List.of(".controller", ".tools")));
     }
 
     @Test

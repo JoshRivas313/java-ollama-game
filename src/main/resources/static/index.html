@@ -6,7 +6,7 @@
 <title>Local Agent · registro de vuelo</title>
 <meta name="description" content="Agente de inventario y ventas con Gemma local: muestra qué herramienta decidió usar el modelo y los datos reales que devolvió.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23f3efe4'/%3E%3Crect x='3' y='11' width='10' height='10' fill='none' stroke='%2317150f' stroke-width='3'/%3E%3Cpath d='M13 16h6' stroke='%2317150f' stroke-width='3'/%3E%3Crect x='19' y='11' width='10' height='10' fill='%23b4310d'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="app.css?v=5">
+<link rel="stylesheet" href="app.css?v=7">
 </head>
 <body>
 <a class="skip" href="#main">Saltar al contenido</a>
@@ -24,24 +24,30 @@
 
 <main id="main" class="layout">
   <section aria-labelledby="h-ask">
-    <div class="step"><span class="step-n" aria-hidden="true">01</span><h2 id="h-ask">Tarea</h2></div>
+    <div class="step"><span class="step-n" aria-hidden="true">01</span><h2 id="h-ask">¿Qué quieres hacer?</h2></div>
 
     <div class="taskbar">
       <div class="tabs" role="tablist" aria-label="Qué quieres hacer">
-        <button class="tab" role="tab" id="tab-ask" type="button" aria-controls="panel-ask" aria-selected="true">Preguntar</button>
-        <button class="tab" role="tab" id="tab-receipt" type="button" aria-controls="panel-receipt" aria-selected="false" tabindex="-1">Leer boleta</button>
-        <button class="tab" role="tab" id="tab-image" type="button" aria-controls="panel-image" aria-selected="false" tabindex="-1">Crear imagen</button>
+        <button class="tab" role="tab" id="tab-ask" type="button" aria-controls="panel-ask" aria-selected="true"><span class="task-symbol" aria-hidden="true">↗</span><span class="task-name">Preguntar</span><span class="task-desc">Inventario y ventas</span></button>
+        <button class="tab" role="tab" id="tab-receipt" type="button" aria-controls="panel-receipt" aria-selected="false" tabindex="-1"><span class="task-symbol" aria-hidden="true">≡</span><span class="task-name">Leer boleta</span><span class="task-desc">Revisar sus importes</span></button>
+        <button class="tab" role="tab" id="tab-image" type="button" aria-controls="panel-image" aria-selected="false" tabindex="-1"><span class="task-symbol" aria-hidden="true">◇</span><span class="task-name">Crear imagen</span><span class="task-desc">Dibujar una idea</span></button>
+        <button class="tab" role="tab" id="tab-background" type="button" aria-controls="panel-background" aria-selected="false" tabindex="-1"><span class="task-symbol" aria-hidden="true">◐</span><span class="task-name">Quitar fondo</span><span class="task-desc">Recortar una foto</span></button>
       </div>
-      <label class="model-pick">modelo <input type="text" id="model" list="models" placeholder="por defecto" autocomplete="off" spellcheck="false">
-        <datalist id="models"><option value="gemma4:e2b"><option value="gemma4:e4b"></datalist>
-      </label>
+      <details class="model-options" id="model-options">
+        <summary>Opciones del modelo</summary>
+        <label class="model-pick">Modelo local <input type="text" id="model" list="models" placeholder="Usar el predeterminado" autocomplete="off" spellcheck="false">
+          <datalist id="models"><option value="gemma4:e2b"><option value="gemma4:e4b"></datalist>
+        </label>
+      </details>
+      <p id="task-busy-note" class="hint" role="status" hidden>Una tarea está en curso. Las demás opciones estarán disponibles al terminar.</p>
     </div>
 
     <div class="panel" role="tabpanel" id="panel-ask" aria-labelledby="tab-ask">
+      <div class="task-intro"><h3>Consulta tu inventario</h3><p>Pregunta con tus palabras. Gemma elegirá las herramientas para buscar datos o crear una orden.</p></div>
       <label for="msg" class="sr-only">Tu pregunta o tarea para el agente</label>
       <textarea id="msg" rows="3" placeholder="¿Qué quieres saber o hacer?"></textarea>
       <div class="controls">
-        <label><input type="checkbox" id="thinking"> thinking mode</label>
+        <label><input type="checkbox" id="thinking"> Razonamiento ampliado <span class="option-hint">· más lento</span></label>
         <button class="btn btn-quiet" id="rec" type="button" aria-pressed="false" title="Se graba en el navegador y Gemma lo transcribe en tu equipo: el audio no sale de él">Hablar</button>
         <span class="spacer"></span>
         <button class="btn" id="cancel" type="button" hidden>Cancelar</button>
@@ -59,7 +65,7 @@
     </div>
 
     <div class="panel receipt" role="tabpanel" id="panel-receipt" aria-labelledby="tab-receipt" hidden>
-      <p class="ex-note">La IA lee la boleta y el servidor comprueba que las líneas sumen el total. Solo lee: no registra ventas.</p>
+      <div class="task-intro"><h3>Comprueba una boleta</h3><p>Pega el texto y revisa sus productos e importes. Esta tarea no registra ventas ni cambia el inventario.</p></div>
       <label for="receipt-text" class="sr-only">Texto de la boleta</label>
       <textarea id="receipt-text" rows="6" placeholder="Pega aquí el texto de una boleta o factura…"></textarea>
       <div class="controls">
@@ -71,9 +77,18 @@
     </div>
 
     <div class="panel image" role="tabpanel" id="panel-image" aria-labelledby="tab-image" hidden>
-      <p class="ex-note">Gemma dibuja en SVG con la paleta de la aplicación: formas simples, no fotos. Los tres ejemplos ya vienen dibujados y salen al instante; con otra descripción Gemma dibuja en vivo y tarda de 1 a 2 minutos en CPU. Todo ocurre en tu equipo.</p>
+      <div class="task-intro"><h3>Dale forma a una idea</h3><p>Describe una escena o un objeto. Gemma crea un dibujo vectorial sencillo, no una fotografía.</p></div>
       <label for="image-text" class="sr-only">Qué quieres dibujar</label>
       <textarea id="image-text" rows="2" maxlength="300" placeholder="Describe qué dibujar…"></textarea>
+      <label class="image-style">Estilo
+        <select id="image-style">
+          <option value="ILLUSTRATION">Ilustración</option>
+          <option value="ICON">Icono</option>
+          <option value="DIAGRAM">Diagrama</option>
+        </select>
+      </label>
+      <p class="hint style-help" id="image-style-help">Una escena con un protagonista y un fondo sencillo.</p>
+      <p class="task-footnote">Los ejemplos guardados de ilustración son instantáneos. Un dibujo nuevo puede tardar de 1 a 2 minutos.</p>
       <div class="controls">
         <button class="link" id="image-ex1" type="button">Los Andes de Ayacucho</button>
         <button class="link" id="image-ex2" type="button">Inventario con stock bajo</button>
@@ -82,6 +97,25 @@
         <button class="btn" id="image-cancel" type="button" hidden>Cancelar</button>
         <button class="btn btn-primary" id="image-draw" type="button">Dibujar</button>
       </div>
+    </div>
+
+    <div class="panel background" role="tabpanel" id="panel-background" aria-labelledby="tab-background" hidden>
+      <div class="task-intro"><span class="local-badge">En tu laptop</span><h3>El protagonista, sin el fondo</h3><p>Elige una foto de una persona o un producto. Obtendrás un PNG con fondo transparente.</p></div>
+      <label class="upload-zone" for="background-file">
+        <input id="background-file" class="upload-input" type="file" accept="image/png,image/jpeg" aria-label="Seleccionar foto" aria-describedby="background-limits background-selection">
+        <span class="upload-symbol" id="background-upload-symbol" aria-hidden="true">＋</span>
+        <img class="upload-preview" id="background-preview" alt="Vista previa de la foto seleccionada" hidden>
+        <span class="upload-title">Selecciona tu foto</span>
+        <span class="upload-limits" id="background-limits">PNG o JPEG · hasta 6 MB · 12 megapíxeles</span>
+        <span class="upload-action">Elegir foto</span>
+      </label>
+      <p class="file-selection" id="background-selection" role="status">Todavía no has seleccionado una foto.</p>
+      <div class="controls background-actions">
+        <p class="hint">La foto permanece en tu equipo.</p>
+        <span class="spacer"></span>
+        <button class="btn btn-primary" id="background-remove" type="button" disabled>Quitar fondo</button>
+      </div>
+      <details class="task-details"><summary>Qué esperar del resultado</summary><p>El recorte usa un modelo especializado, independiente de Gemma. Revisa los bordes de cabello, cristales y objetos transparentes: pueden necesitar retoques.</p></details>
     </div>
 
     <div id="result" tabindex="-1" aria-busy="false"></div>
@@ -101,6 +135,6 @@
   </aside>
 </main>
 
-<script src="app.js?v=5" defer></script>
+<script src="app.js?v=7" defer></script>
 </body>
 </html>

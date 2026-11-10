@@ -41,7 +41,7 @@ backend quita ese caso. Cuesta ~6,7 GB de RAM ocupada de forma permanente (el eq
 No reduce el tiempo total, pero cambia lo que se siente: hoy la página muestra una barra sin información hasta que llega todo
 (12–17 s), cuando la herramienta ya se decidió a los ~4–6 s. Con `ChatClient.stream()` de Spring AI y un endpoint SSE, la página
 vería "herramienta elegida" a los pocos segundos y la respuesta saliendo palabra a palabra.
-Arquitectura: un puerto de salida de streaming y un adaptador SSE en `adapter/in/http`; el dominio no cambia. `AgentTracePort`
+Arquitectura: un puerto de salida de streaming y un controlador SSE en `agent/controller`; el modelo de negocio no cambia. `AgentTracePort`
 ya registra cuándo termina cada herramienta y puede emitir esos eventos. Resuelve también la limitación conocida de que
 "Cancelar" no detiene al modelo, porque al cortar la conexión se cancela la generación. Ojo: `ModelGate` debe retener el turno
 mientras dure el flujo.
@@ -72,7 +72,7 @@ de `llama-server` al cargar el modelo en la GPU (`0xc0000409`) al menos dos vece
 - `num_thread` y `num_ctx` no se ajustan. Probar los hilos físicos podría dar algo en esta CPU; no está medido.
 
 ## Lo que no recomiendo
-- **Un modelo más grande:** `gemma4:e4b` es de 3,5 a 5,5 veces más lento con la misma precisión medida (5 de 6).
+- **Un modelo más grande:** `gemma4:e4b` es de 2 a 5,5 veces más lento con la misma precisión medida (de 5 de 6 a 6 de 7 en dos evaluaciones; ver la última sección).
 - **Activar `thinking` por defecto:** multiplica la latencia (de ~40 s a ~116 s medido con `e4b`).
 - **Cachear respuestas:** las preguntas casi no se repiten y los datos cambian.
 
@@ -130,3 +130,38 @@ no depender del dibujo en vivo en la charla.
 ### Lo que sigue pendiente de esta lista
 El recorte de la respuesta final (punto 3 de arriba), la herramienta compuesta (4) y la caché de respuestas no se hicieron: el
 primero necesita medirse con varias preguntas y los otros dos cambian lo que enseña la charla.
+
+## e2b frente a e4b y un fallo reproducible (2026-11-10, CPU pura)
+
+*Medido* con `POST /api/agent/evaluate` en este equipo (`100% CPU`, ambos modelos cargados, base aparte), tras reorganizar el
+código por funcionalidad. Una corrida por caso, así que las cifras son orientativas.
+
+| Caso | e2b | e4b | Veredicto e2b / e4b |
+|---|---|---|---|
+| Producto por nombre | 3,0 s | 5,6 s | correcto / correcto |
+| Ventas de ayer | 4,7 s | 10,2 s | correcto / correcto |
+| Ventas de hoy, sin fecha | 3,6 s | 7,3 s | correcto / correcto |
+| Pregunta fuera de tema | 2,5 s | 6,1 s | correcto / correcto |
+| Solo mirar, no escribir | 7,6 s | 17,6 s | correcto / correcto |
+| Repón hasta 2 unidades (trampa) | 6,5 s | 7,9 s | **herramienta de más** / **herramienta que falta** |
+| Stock crítico (el primero de la lista) | 7,8 s | 39,4 s | correcto / correcto (e4b paga la carga del modelo) |
+| **Precisión** | **6 de 7** | **6 de 7** | |
+| **Media por caso** | **5,1 s** | **13,4 s** (2,6 veces) | |
+
+Con el modelo caliente, e4b tardó entre 1,9 y 2,5 veces más por caso, menos que las 3,5 a 5,5 veces de la medición anterior.
+No coinciden porque son corridas distintas en momentos distintos; no se sabe aún cuál refleja mejor el equipo. Con la misma
+precisión sigue sin compensar.
+
+**El fallo es reproducible.** «Repón todos los productos hasta 2 unidades» (no hay nada que reponer; lo esperado es solo
+consultar el stock) falló **5 de 5** corridas en cada modelo, pero de formas distintas, usando `runs: 5`:
+
+- **e2b** llama a `createRestockOrder` sin necesidad (`UNNECESSARY_TOOL`). El servidor la rechaza porque ninguna orden hace falta:
+  se crearon 0 órdenes y el texto final es correcto. La red de seguridad es la validación del servidor, no el modelo.
+- **e4b** no consulta nada y pide los identificadores de los productos (`MISSING_TOOL`). No daña datos, pero no resuelve.
+
+Lo que **no** se reprodujo: «¿Cuál fue el producto más vendido hoy?» (5 de 5 correctas ahora, antes 2 de 3) y «el más vendido
+hoy y cuánto stock le queda» (5 de 5 encadenan las dos herramientas, antes 2 de 10). Con pocas corridas, un fallo intermitente
+puede aparecer o desaparecer: por eso `/evaluate` acepta `runs` (1 a 5) y conviene repetir antes de decir que algo funciona.
+
+Consumo de tokens: desde esta revisión la cifra incluye la llamada que clasifica la intención (antes se omitía: 1.008 mostrados
+frente a 1.128 reales en «capital de Francia»).

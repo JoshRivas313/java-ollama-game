@@ -4,7 +4,7 @@ Un agente de IA que corre **completamente en tu laptop**: Gemma (vía Ollama) ra
 consulta datos reales de un inventario con ventas en SQLite. Ninguna información sale del equipo y funciona con el
 Wi-Fi apagado.
 
-Spring Boot 3.5 · Spring AI 1.1 · Ollama · SQLite · arquitectura hexagonal.
+Spring Boot 3.5 · Spring AI 1.1 · Ollama · SQLite · MVC por funcionalidad.
 
 ## Contenido
 
@@ -138,7 +138,7 @@ Documentación interactiva: http://localhost:8080/swagger-ui/index.html
 | `POST /api/images/jobs`, `GET`/`DELETE /api/images/jobs/{id}` | dibujo en segundo plano: 202 con el id, estado `RUNNING`/`DONE`/`FAILED`/`CANCELLED`, y dejar de esperar |
 | `POST /api/agent/actions/restock` | igual, pero exige que se haya creado una orden |
 | `GET /api/agent/status` | si el modelo está disponible |
-| `POST /api/agent/evaluate` | compara herramientas esperadas y reales y la latencia por modelo |
+| `POST /api/agent/evaluate` | compara herramientas esperadas y reales y la latencia por modelo; `runs` (1 a 5) repite cada caso para medir con qué frecuencia falla |
 | `GET /api/agent/evaluate/cases` | casos de evaluación por defecto |
 | `POST /api/receipts/read` | lee el texto de una boleta con el modelo y lo verifica (ver abajo); solo lee, no registra ventas |
 | `POST /api/voice/transcribe` | transcribe un audio WAV con el modelo (ver abajo); solo transcribe, no ejecuta lo que se dice |
@@ -251,21 +251,23 @@ en errores de validación). Los mensajes nunca incluyen texto interno del servid
 
 ## Arquitectura
 
-Hexagonal: el dominio y la aplicación no conocen ningún framework.
+MVC organizado por funcionalidad: cada tema (`inventory`, `sales`, `restock`, `agent`, `receipt`, `voice`, `image`, `common`)
+tiene las mismas carpetas, y el modelo de IA es una pieza intercambiable.
 
 ```
-domain       modelos y reglas (sin Spring)
-application  puertos y casos de uso (sin Spring)
-adapter
-  in/http    controladores REST, DTOs, manejo de errores, cabeceras de seguridad
-  in/ai      herramientas @Tool que el modelo puede invocar
-  out/ai     cliente de Ollama con Spring AI
-  out/persistence  JPA sobre SQLite
-  config     ensamblado de beans y propiedades tipadas
+<funcionalidad>/
+  controller   controladores REST y sus DTOs (la "C" de MVC; la "V" es la página en resources/static)
+  service      casos de uso, reglas e interfaces hacia afuera (sin Spring ni JPA)
+  model        datos y reglas del negocio (sin frameworks)
+  repository   JPA sobre SQLite
+  ai           cliente de Ollama con Spring AI
+  tools        herramientas @Tool que el modelo puede invocar
+config         ensamblado de beans y propiedades tipadas
 ```
 
-Flujo: `@Tool` → caso de uso → puerto de salida → adaptador. Las herramientas nunca tocan JPA. La regla está
-comprobada por `ArchitectureRulesTest`.
+Flujo: `@Tool` o controlador → servicio → interfaz → `repository` o `ai`. Los servicios no importan Spring, JPA ni
+las demás carpetas, así que se prueban con un modelo falso; las herramientas y controladores nunca tocan JPA. Las reglas
+están comprobadas por `ArchitectureRulesTest`.
 
 Detalles que importan:
 
@@ -324,6 +326,33 @@ Calienta el modelo con una pregunta antes de una demostración.
 - **Leer boletas:** un modelo pequeño puede leer mal un número o duplicar una línea; por eso el servidor verifica y avisa. Solo
   se comparan con las primeras 100 filas del inventario.
 - **Ollama se actualiza solo** y reinicia su servidor sin la variable de CPU.
+
+## Quitar fondo de una foto (local, CPU)
+
+La pestaña **Quitar fondo** acepta PNG y JPEG de hasta 6 MB y 12 megapíxeles. Compara original y resultado y permite descargar un PNG transparente. Usa **U2NETP con ONNX Runtime**, un modelo de segmentación especializado, independiente de Gemma. Es una operación directa del panel: no es una herramienta elegida por el agente de inventario. No registra ventas ni modifica stock.
+
+Preparación, **una sola vez con internet**, desde la raíz del repositorio (Python 3.11 o superior):
+
+```powershell
+python -m venv .venv-background
+.venv-background\Scripts\python.exe -m pip install -r scripts/requirements-background.txt
+.venv-background\Scripts\python.exe scripts/prepare_background.py
+$env:BACKGROUND_PYTHON = "$PWD\.venv-background\Scripts\python.exe"
+$env:OLLAMA_MODEL = "gemma4:e2b"
+java -jar target/local-agent-0.1.0.jar
+```
+
+En macOS/Linux usa `.venv-background/bin/python` y `export BACKGROUND_PYTHON="$PWD/.venv-background/bin/python"`. Arranca desde la raíz del repo o configura `BACKGROUND_WORKER` y `BACKGROUND_MODEL` con rutas absolutas. El archivo del modelo está excluido de Git; cada instalación debe prepararlo. El descargador comprueba la suma publicada antes de guardarlo. La aplicación **nunca descarga modelos durante una petición** ni utiliza APIs cloud para el recorte.
+
+API: `POST /api/images/remove-background` con el archivo como cuerpo y `Content-Type: image/png` o `image/jpeg`, con `Content-Length`. Devuelve `pngBase64`, `model` y `executionTimeMs`. Si faltan Python, las dependencias o el modelo, devuelve 503 con instrucciones; los archivos demasiado grandes reciben 413. El proceso tiene un máximo de 60 s, usa CPU y comparte el turno de procesamiento con las otras tareas para no saturar la laptop. Las fotos temporales se eliminan al terminar; el resultado solo se devuelve al navegador.
+
+El modelo pequeño prioriza el uso local con poca memoria; cabello, cristales, sombras y fondos complejos pueden necesitar retoques. Ensaya con tus propias fotos antes de la charla. El runtime necesita Python además de Java: lleva el entorno instalado, el modelo y los scripts, junto con el JAR.
+
+### Estilos de dibujo
+
+**Crear imagen** incorpora Ilustración, Icono y Diagrama. Las instrucciones refuerzan márgenes, proporciones, jerarquía visual y texto breve. La API acepta `style: "ILLUSTRATION"`, `"ICON"` o `"DIAGRAM"` en `/api/images/create` y `/api/images/jobs`; omitirlo mantiene el estilo de ilustración. La galería solo se reutiliza para Ilustración; los demás estilos se generan con el modelo. Son mejoras de instrucciones, no un generador de fotografías ni una garantía de calidad en cada generación.
+
+Referencias: [U²-Net y licencia del modelo](https://github.com/xuebinqin/U-2-Net), [distribución ONNX de U2NETP y suma publicada](https://github.com/danielgatis/rembg/blob/main/rembg/sessions/u2netp.py). El preprocesamiento emplea RGB 320×320, normalización ImageNet y reescala la máscara a la resolución original. El PNG conserva la orientación EXIF y combina la transparencia original con la máscara; no conserva metadatos de la foto.
 
 ## Licencia
 

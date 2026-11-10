@@ -2,18 +2,18 @@ package com.localagent.adapter.in.http;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import org.mockito.ArgumentCaptor;
-import com.localagent.application.dto.PageResult;
-import com.localagent.application.dto.PageQuery;
-import com.localagent.adapter.config.JsonConfig;
-import com.localagent.application.dto.RestockOrderResult;
-import com.localagent.application.port.in.AskAgentUseCase;
-import com.localagent.application.port.in.CreateRestockOrderUseCase;
-import com.localagent.application.port.in.EvaluateAgentUseCase;
-import com.localagent.application.port.in.GetLowStockProductsUseCase;
-import com.localagent.application.port.in.GetProductUseCase;
-import com.localagent.application.port.in.GetRestockOrdersUseCase;
-import com.localagent.application.port.in.GetSalesSummaryUseCase;
-import com.localagent.domain.exception.ProductNotFoundException;
+import com.localagent.common.service.PageResult;
+import com.localagent.common.service.PageQuery;
+import com.localagent.config.JsonConfig;
+import com.localagent.restock.service.RestockOrderResult;
+import com.localagent.agent.service.AskAgentUseCase;
+import com.localagent.restock.service.CreateRestockOrderUseCase;
+import com.localagent.agent.service.EvaluateAgentUseCase;
+import com.localagent.inventory.service.GetLowStockProductsUseCase;
+import com.localagent.inventory.service.GetProductUseCase;
+import com.localagent.restock.service.GetRestockOrdersUseCase;
+import com.localagent.sales.service.GetSalesSummaryUseCase;
+import com.localagent.inventory.model.ProductNotFoundException;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -49,12 +49,13 @@ class ApiContractHttpTest {
 
     @Autowired MockMvc mvc;
     @MockitoBean AskAgentUseCase askAgent;
-    @MockitoBean com.localagent.application.config.CostEstimator costEstimator;
+    @MockitoBean com.localagent.common.service.CostEstimator costEstimator;
     @MockitoBean EvaluateAgentUseCase evaluateAgent;
-    @MockitoBean com.localagent.application.port.in.CreateImageUseCase createImage;
-    @MockitoBean com.localagent.application.port.in.ImageJobUseCase imageJobs;
-    @MockitoBean com.localagent.application.port.in.TranscribeAudioUseCase transcribeAudio;
-    @MockitoBean com.localagent.application.port.in.ReadReceiptUseCase readReceipt;
+    @MockitoBean com.localagent.image.service.CreateImageUseCase createImage;
+    @MockitoBean com.localagent.image.service.ImageJobUseCase imageJobs;
+    @MockitoBean com.localagent.image.service.RemoveBackgroundUseCase removeBackground;
+    @MockitoBean com.localagent.voice.service.TranscribeAudioUseCase transcribeAudio;
+    @MockitoBean com.localagent.receipt.service.ReadReceiptUseCase readReceipt;
     @MockitoBean GetProductUseCase getProduct;
     @MockitoBean GetLowStockProductsUseCase getLowStock;
     @MockitoBean GetSalesSummaryUseCase getSalesSummary;
@@ -63,6 +64,32 @@ class ApiContractHttpTest {
 
     private ResultActions postJson(String path, String json) throws Exception {
         return mvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content(json));
+    }
+
+    @Test
+    void elRecorteDevuelveUnPngYElModeloEspecializado() throws Exception {
+        when(removeBackground.remove(any())).thenReturn(new com.localagent.image.service.RemovedBackground(new byte[]{1, 2}, 1200));
+        mvc.perform(post("/api/images/remove-background").contentType("image/png").content(new byte[]{1}))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.pngBase64").value("AQI="))
+                .andExpect(jsonPath("$.model").value("u2netp · CPU local"))
+                .andExpect(jsonPath("$.executionTimeMs").value(1200));
+    }
+
+    @Test
+    void elRecorteInformaModeloSinPrepararYRechazaFormatosNoAdmitidos() throws Exception {
+        when(removeBackground.remove(any())).thenThrow(new com.localagent.common.service.ModelUnavailableException("Prepara el recorte local.", null));
+        assertError(mvc.perform(post("/api/images/remove-background").contentType("image/jpeg").content(new byte[]{1})), 503, "MODEL_UNAVAILABLE");
+        assertError(mvc.perform(post("/api/images/remove-background").contentType("image/svg+xml").content("<svg/>")), 415, "UNSUPPORTED_MEDIA_TYPE");
+    }
+
+    @Test
+    void elEstiloSeEnviaAlCasoDeUsoYUnEstiloDesconocidoSeRechaza() throws Exception {
+        when(imageJobs.start(any(), any(), any())).thenReturn("icon-job");
+        postJson("/api/images/jobs", "{\"prompt\":\"una laptop\",\"style\":\"ICON\"}")
+                .andExpect(status().isAccepted()).andExpect(jsonPath("$.id").value("icon-job"));
+        org.mockito.Mockito.verify(imageJobs).start(org.mockito.ArgumentMatchers.eq("una laptop"), any(),
+                org.mockito.ArgumentMatchers.eq(com.localagent.image.service.ImageStyle.ICON));
+        assertError(postJson("/api/images/jobs", "{\"prompt\":\"una laptop\",\"style\":\"UNKNOWN\"}"), 400, "MALFORMED_REQUEST");
     }
 
     private static ResultActions assertError(ResultActions r, int status, String code) throws Exception {
@@ -170,8 +197,14 @@ class ApiContractHttpTest {
     }
 
     @Test
+    void lasRepeticionesDeLaEvaluacionVanDe1A5() throws Exception {
+        assertError(postJson("/api/agent/evaluate", "{\"runs\":0}"), 400, "VALIDATION_ERROR");
+        assertError(postJson("/api/agent/evaluate", "{\"runs\":6}"), 400, "VALIDATION_ERROR");
+    }
+
+    @Test
     void unRequestDeEvaluacionVacioOConValoresValidosSeAcepta() throws Exception {
-        when(evaluateAgent.evaluate(any(), any())).thenReturn(new com.localagent.application.dto.EvaluationReport(List.of(), java.util.Map.of()));
+        when(evaluateAgent.evaluate(any(), any(), org.mockito.ArgumentMatchers.anyInt())).thenReturn(new com.localagent.agent.service.EvaluationReport(List.of(), java.util.Map.of()));
         postJson("/api/agent/evaluate", "{}").andExpect(status().isOk());
         postJson("/api/agent/evaluate", "{\"models\":[\"gemma4:e2b\",\"gemma4:e4b\"],\"cases\":[{\"name\":\"n\",\"prompt\":\"p\",\"expectedTools\":[]}]}")
                 .andExpect(status().isOk());
@@ -180,7 +213,7 @@ class ApiContractHttpTest {
     @Test
     void unModeloNoPermitidoEsUn422ConSuCodigoYLaListaDeLosPermitidos() throws Exception {
         when(askAgent.ask(any(), any())).thenThrow(
-                new com.localagent.application.exception.ModelNotAllowedException("gemma4:31b", java.util.Set.of("gemma4:e4b")));
+                new com.localagent.common.service.ModelNotAllowedException("gemma4:31b", java.util.Set.of("gemma4:e4b")));
         assertError(postJson("/api/agent/query", "{\"message\":\"hola\",\"model\":\"gemma4:31b\"}"), 422, "MODEL_NOT_ALLOWED")
                 .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("gemma4:e4b")));
     }
@@ -189,10 +222,10 @@ class ApiContractHttpTest {
     void todaReglaDeNegocioIncumplidaEsUn422ConElMismoCodigo() throws Exception {
         String body = "{\"items\":[{\"productId\":2,\"quantity\":1}]}";
         for (RuntimeException e : List.of(
-                new com.localagent.domain.exception.InvalidQuantityException("cantidad inválida"),
-                new com.localagent.domain.exception.InvalidStockException("stock inválido"),
-                new com.localagent.domain.exception.RestockOrderException("demasiados productos"),
-                new com.localagent.domain.exception.RestockNotNeededException("ya alcanza el objetivo"))) {
+                new com.localagent.restock.model.InvalidQuantityException("cantidad inválida"),
+                new com.localagent.inventory.model.InvalidStockException("stock inválido"),
+                new com.localagent.restock.model.RestockOrderException("demasiados productos"),
+                new com.localagent.restock.model.RestockNotNeededException("ya alcanza el objetivo"))) {
             org.mockito.Mockito.doThrow(e).when(createRestock).create(anyList());   // doThrow: el mock ya lanza de la vuelta anterior
             assertError(postJson("/api/restock-orders", body), 422, "BUSINESS_RULE_VIOLATION")
                     .andExpect(jsonPath("$.message").value(e.getMessage()));
@@ -201,7 +234,7 @@ class ApiContractHttpTest {
 
     @Test
     void unFalloDelAgenteNoFiltraElTextoInternoDelProveedor() throws Exception {
-        when(askAgent.ask(any(), any())).thenThrow(new com.localagent.application.exception.AgentExecutionException(
+        when(askAgent.ask(any(), any())).thenThrow(new com.localagent.agent.service.AgentExecutionException(
                 "Error al ejecutar el modelo", new IllegalStateException("HTTP 500 - {\"error\":\"clave interna abc123\"}")));
         assertError(postJson("/api/agent/query", "{\"message\":\"hola\"}"), 500, "AGENT_EXECUTION_ERROR")
                 .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("abc123"))))
@@ -242,7 +275,7 @@ class ApiContractHttpTest {
 
     @Test
     void unModeloOcupadoEsUn429ConRetryAfterYSuCodigo() throws Exception {
-        when(askAgent.ask(any(), any())).thenThrow(new com.localagent.application.exception.ModelBusyException());
+        when(askAgent.ask(any(), any())).thenThrow(new com.localagent.common.service.ModelBusyException());
         assertError(postJson("/api/agent/query", "{\"message\":\"hola\"}"), 429, "MODEL_BUSY")
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().string("Retry-After", "5"));
     }
@@ -306,11 +339,11 @@ class ApiContractHttpTest {
 
     @Test
     void laRespuestaDelAgenteIncluyeCuandoTerminoCadaHerramienta() throws Exception {
-        when(askAgent.ask(any(), any())).thenReturn(new com.localagent.application.dto.AgentResult("ok",
-                com.localagent.application.dto.AgentIntent.ACTION, "m", null, java.util.List.of("getLowStockProducts"), 900,
+        when(askAgent.ask(any(), any())).thenReturn(new com.localagent.agent.service.AgentResult("ok",
+                com.localagent.agent.service.AgentIntent.ACTION, "m", null, java.util.List.of("getLowStockProducts"), 900,
                 java.util.Map.of(), java.util.List.of(),
-                java.util.List.of(new com.localagent.application.dto.AgentTrace.ToolCall("getLowStockProducts", 420, false)),
-                new com.localagent.application.dto.TokenUsage(812, 47)));
+                java.util.List.of(new com.localagent.agent.service.AgentTrace.ToolCall("getLowStockProducts", 420, false)),
+                new com.localagent.common.service.TokenUsage(812, 47)));
 
         postJson("/api/agent/query", "{\"message\":\"hola\"}").andExpect(status().isOk())
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.toolCalls[0].tool").value("getLowStockProducts"))
@@ -323,8 +356,8 @@ class ApiContractHttpTest {
 
     @Test
     void sinTokensDelModeloLaRespuestaLlevaNullEnLugarDeCero() throws Exception {
-        when(askAgent.ask(any(), any())).thenReturn(new com.localagent.application.dto.AgentResult("ok",
-                com.localagent.application.dto.AgentIntent.QUERY, "m", null, java.util.List.of(), 10, java.util.Map.of(), java.util.List.of()));
+        when(askAgent.ask(any(), any())).thenReturn(new com.localagent.agent.service.AgentResult("ok",
+                com.localagent.agent.service.AgentIntent.QUERY, "m", null, java.util.List.of(), 10, java.util.Map.of(), java.util.List.of()));
 
         postJson("/api/agent/query", "{\"message\":\"hola\"}").andExpect(status().isOk())
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.tokens").value(org.hamcrest.Matchers.nullValue()));
@@ -332,11 +365,11 @@ class ApiContractHttpTest {
 
     @Test
     void conTarifasConfiguradasLaRespuestaTraeElCostoMarcadoComoEstimado() throws Exception {
-        when(askAgent.ask(any(), any())).thenReturn(new com.localagent.application.dto.AgentResult("ok",
-                com.localagent.application.dto.AgentIntent.QUERY, "m", null, java.util.List.of(), 4000, java.util.Map.of(),
-                java.util.List.of(), java.util.List.of(), new com.localagent.application.dto.TokenUsage(1000, 50)));
+        when(askAgent.ask(any(), any())).thenReturn(new com.localagent.agent.service.AgentResult("ok",
+                com.localagent.agent.service.AgentIntent.QUERY, "m", null, java.util.List.of(), 4000, java.util.Map.of(),
+                java.util.List.of(), java.util.List.of(), new com.localagent.common.service.TokenUsage(1000, 50)));
         when(costEstimator.estimate(any(), org.mockito.ArgumentMatchers.anyLong())).thenReturn(java.util.Optional.of(
-                new com.localagent.application.dto.CostEstimate("USD", 0.00002, 0.0075)));
+                new com.localagent.common.service.CostEstimate("USD", 0.00002, 0.0075)));
 
         postJson("/api/agent/query", "{\"message\":\"hola\"}").andExpect(status().isOk())
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.cost.currency").value("USD"))
@@ -347,8 +380,8 @@ class ApiContractHttpTest {
 
     @Test
     void sinTarifasLaRespuestaNoTraeCosto() throws Exception {
-        when(askAgent.ask(any(), any())).thenReturn(new com.localagent.application.dto.AgentResult("ok",
-                com.localagent.application.dto.AgentIntent.QUERY, "m", null, java.util.List.of(), 10, java.util.Map.of(), java.util.List.of()));
+        when(askAgent.ask(any(), any())).thenReturn(new com.localagent.agent.service.AgentResult("ok",
+                com.localagent.agent.service.AgentIntent.QUERY, "m", null, java.util.List.of(), 10, java.util.Map.of(), java.util.List.of()));
 
         postJson("/api/agent/query", "{\"message\":\"hola\"}").andExpect(status().isOk())
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.cost").value(org.hamcrest.Matchers.nullValue()));
@@ -358,13 +391,13 @@ class ApiContractHttpTest {
 
     @Test
     void leerUnaBoletaDevuelveLineasTotalesAvisosYElProductoDelInventario() throws Exception {
-        when(readReceipt.read(any(), any())).thenReturn(new com.localagent.application.dto.ReceiptResult(
-                java.util.List.of(new com.localagent.application.dto.ReceiptResult.Line("tecl. logitech 3u", 1.0, 180.0, 180.0,
-                                new com.localagent.application.dto.ReceiptResult.Match(2, "Teclado Logitech")),
-                        new com.localagent.application.dto.ReceiptResult.Line("Cargador", 1.0, 50.0, 50.0, null)),
+        when(readReceipt.read(any(), any())).thenReturn(new com.localagent.receipt.service.ReceiptResult(
+                java.util.List.of(new com.localagent.receipt.service.ReceiptResult.Line("tecl. logitech 3u", 1.0, 180.0, 180.0,
+                                new com.localagent.receipt.service.ReceiptResult.Match(2, "Teclado Logitech")),
+                        new com.localagent.receipt.service.ReceiptResult.Line("Cargador", 1.0, 50.0, 50.0, null)),
                 1230.0, 230.0, false, java.util.List.of("Las líneas suman 230 pero la boleta dice 1230"), "gemma4:e2b", 9500,
-                new com.localagent.application.dto.TokenUsage(812, 140),
-                java.util.List.of(new com.localagent.application.dto.Stage("Modelo", 9300), new com.localagent.application.dto.Stage("Verificar", 200))));
+                new com.localagent.common.service.TokenUsage(812, 140),
+                java.util.List.of(new com.localagent.agent.service.Stage("Modelo", 9300), new com.localagent.agent.service.Stage("Verificar", 200))));
 
         postJson("/api/receipts/read", "{\"text\":\"tecl. logitech 3u 180.00\"}").andExpect(status().isOk())
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.lines[0].match.productName").value("Teclado Logitech"))
@@ -395,7 +428,7 @@ class ApiContractHttpTest {
 
     @Test
     void elTextoMaximoDeLaBoletaSeAcepta() throws Exception {
-        when(readReceipt.read(any(), any())).thenReturn(new com.localagent.application.dto.ReceiptResult(
+        when(readReceipt.read(any(), any())).thenReturn(new com.localagent.receipt.service.ReceiptResult(
                 java.util.List.of(), null, 0, false, java.util.List.of("No se encontró ningún producto en el texto."), "m", 1, null, java.util.List.of()));
 
         postJson("/api/receipts/read", "{\"text\":\"" + "a".repeat(4000) + "\"}").andExpect(status().isOk());
@@ -403,16 +436,16 @@ class ApiContractHttpTest {
 
     @Test
     void erroresDeLaLecturaDeBoletasUsanElContratoComun() throws Exception {
-        org.mockito.Mockito.doThrow(new com.localagent.domain.exception.InvalidReceiptException("La boleta no tiene texto que leer.")).when(readReceipt).read(any(), any());
+        org.mockito.Mockito.doThrow(new com.localagent.receipt.model.InvalidReceiptException("La boleta no tiene texto que leer.")).when(readReceipt).read(any(), any());
         assertError(postJson("/api/receipts/read", "{\"text\":\"x\"}"), 422, "BUSINESS_RULE_VIOLATION");
 
-        org.mockito.Mockito.doThrow(new com.localagent.application.exception.ModelUnavailableException("Ollama apagado", null)).when(readReceipt).read(any(), any());
+        org.mockito.Mockito.doThrow(new com.localagent.common.service.ModelUnavailableException("Ollama apagado", null)).when(readReceipt).read(any(), any());
         assertError(postJson("/api/receipts/read", "{\"text\":\"x\"}"), 503, "MODEL_UNAVAILABLE");
 
-        org.mockito.Mockito.doThrow(new com.localagent.application.exception.ModelBusyException()).when(readReceipt).read(any(), any());
+        org.mockito.Mockito.doThrow(new com.localagent.common.service.ModelBusyException()).when(readReceipt).read(any(), any());
         assertError(postJson("/api/receipts/read", "{\"text\":\"x\"}"), 429, "MODEL_BUSY");
 
-        org.mockito.Mockito.doThrow(new com.localagent.application.exception.AgentExecutionException("Error al ejecutar el modelo 'm'", null)).when(readReceipt).read(any(), any());
+        org.mockito.Mockito.doThrow(new com.localagent.agent.service.AgentExecutionException("Error al ejecutar el modelo 'm'", null)).when(readReceipt).read(any(), any());
         assertError(postJson("/api/receipts/read", "{\"text\":\"x\"}"), 500, "AGENT_EXECUTION_ERROR");
     }
 
@@ -424,7 +457,7 @@ class ApiContractHttpTest {
 
     @Test
     void transcribirUnAudioDevuelveElTextoElModeloYElTiempo() throws Exception {
-        when(transcribeAudio.transcribe(any(), any())).thenReturn(new com.localagent.application.dto.Transcription(
+        when(transcribeAudio.transcribe(any(), any())).thenReturn(new com.localagent.voice.service.Transcription(
                 "cuántas unidades quedan del teclado", "gemma4:e2b", 4300));
 
         postAudio(new byte[]{1, 2, 3}, "?model=gemma4:e2b").andExpect(status().isOk())
@@ -435,9 +468,9 @@ class ApiContractHttpTest {
 
     @Test
     void elAudioYElModeloLleganAlCasoDeUsoTalComoSeEnviaron() throws Exception {
-        when(transcribeAudio.transcribe(any(), any())).thenReturn(new com.localagent.application.dto.Transcription("x", "m", 1));
+        when(transcribeAudio.transcribe(any(), any())).thenReturn(new com.localagent.voice.service.Transcription("x", "m", 1));
         ArgumentCaptor<byte[]> audio = ArgumentCaptor.forClass(byte[].class);
-        ArgumentCaptor<com.localagent.application.dto.AgentOptions> options = ArgumentCaptor.forClass(com.localagent.application.dto.AgentOptions.class);
+        ArgumentCaptor<com.localagent.agent.service.AgentOptions> options = ArgumentCaptor.forClass(com.localagent.agent.service.AgentOptions.class);
 
         postAudio(new byte[]{7, 8, 9}, "?model=gemma4:e2b").andExpect(status().isOk());
 
@@ -449,7 +482,7 @@ class ApiContractHttpTest {
 
     @Test
     void unAudioDeMasDeDosMegasSeRechazaConUn413SinLlegarAlCasoDeUso() throws Exception {
-        assertError(postAudio(new byte[com.localagent.application.usecase.TranscribeAudioUseCaseImpl.MAX_BYTES + 1], ""), 413, "PAYLOAD_TOO_LARGE");
+        assertError(postAudio(new byte[com.localagent.voice.service.TranscribeAudioUseCaseImpl.MAX_BYTES + 1], ""), 413, "PAYLOAD_TOO_LARGE");
         org.mockito.Mockito.verifyNoInteractions(transcribeAudio);
     }
 
@@ -462,19 +495,19 @@ class ApiContractHttpTest {
 
     @Test
     void erroresDeLaTranscripcionUsanElContratoComun() throws Exception {
-        org.mockito.Mockito.doThrow(new com.localagent.domain.exception.InvalidAudioException("El audio debe ser un archivo WAV."))
+        org.mockito.Mockito.doThrow(new com.localagent.voice.model.InvalidAudioException("El audio debe ser un archivo WAV."))
                 .when(transcribeAudio).transcribe(any(), any());
         assertError(postAudio(new byte[]{1}, ""), 422, "BUSINESS_RULE_VIOLATION");
 
-        org.mockito.Mockito.doThrow(new com.localagent.application.exception.ModelUnavailableException("Ollama apagado", null))
+        org.mockito.Mockito.doThrow(new com.localagent.common.service.ModelUnavailableException("Ollama apagado", null))
                 .when(transcribeAudio).transcribe(any(), any());
         assertError(postAudio(new byte[]{1}, ""), 503, "MODEL_UNAVAILABLE");
 
-        org.mockito.Mockito.doThrow(new com.localagent.application.exception.ModelBusyException())
+        org.mockito.Mockito.doThrow(new com.localagent.common.service.ModelBusyException())
                 .when(transcribeAudio).transcribe(any(), any());
         assertError(postAudio(new byte[]{1}, ""), 429, "MODEL_BUSY");
 
-        org.mockito.Mockito.doThrow(new com.localagent.application.exception.ModelNotAllowedException("gemma4:31b", java.util.Set.of("gemma4:e2b")))
+        org.mockito.Mockito.doThrow(new com.localagent.common.service.ModelNotAllowedException("gemma4:31b", java.util.Set.of("gemma4:e2b")))
                 .when(transcribeAudio).transcribe(any(), any());
         assertError(postAudio(new byte[]{1}, "?model=gemma4:31b"), 422, "MODEL_NOT_ALLOWED");
     }
@@ -490,10 +523,10 @@ class ApiContractHttpTest {
 
     @Test
     void crearUnaImagenDevuelveElSvgElModeloLasPiezasDescartadasYElTiempo() throws Exception {
-        when(createImage.create(any(), any())).thenReturn(new com.localagent.application.dto.CreatedImage(
+        when(createImage.create(any(), any())).thenReturn(new com.localagent.image.service.CreatedImage(
                 "<svg xmlns=\"http://www.w3.org/2000/svg\"><circle/></svg>", "gemma4:e2b", 2, 61000,
-                new com.localagent.application.dto.TokenUsage(150, 700),
-                java.util.List.of(new com.localagent.application.dto.Stage("Modelo", 60900), new com.localagent.application.dto.Stage("Reconstruir SVG", 100))));
+                new com.localagent.common.service.TokenUsage(150, 700),
+                java.util.List.of(new com.localagent.agent.service.Stage("Modelo", 60900), new com.localagent.agent.service.Stage("Reconstruir SVG", 100))));
 
         postJson("/api/images/create", "{\"prompt\":\"un sol\",\"model\":\"gemma4:e2b\"}").andExpect(status().isOk())
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.svg").value(org.hamcrest.Matchers.startsWith("<svg")))
@@ -507,9 +540,9 @@ class ApiContractHttpTest {
 
     @Test
     void laDescripcionYElModeloLleganAlCasoDeUsoTalComoSeEnviaron() throws Exception {
-        when(createImage.create(any(), any())).thenReturn(new com.localagent.application.dto.CreatedImage("<svg/>", "m", 0, 1, null, java.util.List.of()));
+        when(createImage.create(any(), any())).thenReturn(new com.localagent.image.service.CreatedImage("<svg/>", "m", 0, 1, null, java.util.List.of()));
         ArgumentCaptor<String> prompt = ArgumentCaptor.forClass(String.class);
-        ArgumentCaptor<com.localagent.application.dto.AgentOptions> options = ArgumentCaptor.forClass(com.localagent.application.dto.AgentOptions.class);
+        ArgumentCaptor<com.localagent.agent.service.AgentOptions> options = ArgumentCaptor.forClass(com.localagent.agent.service.AgentOptions.class);
 
         postJson("/api/images/create", "{\"prompt\":\"un paisaje\",\"model\":\"gemma4:e2b\"}").andExpect(status().isOk());
 
@@ -531,26 +564,26 @@ class ApiContractHttpTest {
 
     @Test
     void laDescripcionMaximaSeAcepta() throws Exception {
-        when(createImage.create(any(), any())).thenReturn(new com.localagent.application.dto.CreatedImage("<svg/>", "m", 0, 1, null, java.util.List.of()));
+        when(createImage.create(any(), any())).thenReturn(new com.localagent.image.service.CreatedImage("<svg/>", "m", 0, 1, null, java.util.List.of()));
 
         postJson("/api/images/create", "{\"prompt\":\"" + "a".repeat(300) + "\"}").andExpect(status().isOk());
     }
 
     @Test
     void erroresDeLaCreacionDeImagenesUsanElContratoComun() throws Exception {
-        org.mockito.Mockito.doThrow(new com.localagent.domain.exception.InvalidImageException("El modelo no devolvió un dibujo SVG."))
+        org.mockito.Mockito.doThrow(new com.localagent.image.model.InvalidImageException("El modelo no devolvió un dibujo SVG."))
                 .when(createImage).create(any(), any());
         assertError(postJson("/api/images/create", "{\"prompt\":\"x\"}"), 422, "BUSINESS_RULE_VIOLATION");
 
-        org.mockito.Mockito.doThrow(new com.localagent.application.exception.ModelUnavailableException("Ollama apagado", null))
+        org.mockito.Mockito.doThrow(new com.localagent.common.service.ModelUnavailableException("Ollama apagado", null))
                 .when(createImage).create(any(), any());
         assertError(postJson("/api/images/create", "{\"prompt\":\"x\"}"), 503, "MODEL_UNAVAILABLE");
 
-        org.mockito.Mockito.doThrow(new com.localagent.application.exception.ModelBusyException())
+        org.mockito.Mockito.doThrow(new com.localagent.common.service.ModelBusyException())
                 .when(createImage).create(any(), any());
         assertError(postJson("/api/images/create", "{\"prompt\":\"x\"}"), 429, "MODEL_BUSY");
 
-        org.mockito.Mockito.doThrow(new com.localagent.application.exception.AgentExecutionException("Error al ejecutar el modelo 'm'", null))
+        org.mockito.Mockito.doThrow(new com.localagent.agent.service.AgentExecutionException("Error al ejecutar el modelo 'm'", null))
                 .when(createImage).create(any(), any());
         assertError(postJson("/api/images/create", "{\"prompt\":\"x\"}"), 500, "AGENT_EXECUTION_ERROR");
     }
@@ -569,10 +602,10 @@ class ApiContractHttpTest {
 
     @Test
     void unDibujoTerminadoTraeLaImagenConSusTokensYPasos() throws Exception {
-        when(imageJobs.find("abc")).thenReturn(java.util.Optional.of(new com.localagent.application.dto.ImageJob("abc",
-                com.localagent.application.dto.ImageJob.Status.DONE, 54004, new com.localagent.application.dto.CreatedImage(
-                "<svg xmlns=\"http://www.w3.org/2000/svg\"/>", "gemma4:e2b", 0, 54004, new com.localagent.application.dto.TokenUsage(150, 700),
-                java.util.List.of(new com.localagent.application.dto.Stage("Modelo", 54000))), null)));
+        when(imageJobs.find("abc")).thenReturn(java.util.Optional.of(new com.localagent.image.service.ImageJob("abc",
+                com.localagent.image.service.ImageJob.Status.DONE, 54004, new com.localagent.image.service.CreatedImage(
+                "<svg xmlns=\"http://www.w3.org/2000/svg\"/>", "gemma4:e2b", 0, 54004, new com.localagent.common.service.TokenUsage(150, 700),
+                java.util.List.of(new com.localagent.agent.service.Stage("Modelo", 54000))), null)));
 
         mvc.perform(get("/api/images/jobs/abc")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("DONE"))
@@ -585,8 +618,8 @@ class ApiContractHttpTest {
 
     @Test
     void unDibujoFallidoTraeElMismoErrorDeSiempreConSuEstado() throws Exception {
-        when(imageJobs.find("abc")).thenReturn(java.util.Optional.of(new com.localagent.application.dto.ImageJob("abc",
-                com.localagent.application.dto.ImageJob.Status.FAILED, 10, null, new com.localagent.application.exception.ModelBusyException())));
+        when(imageJobs.find("abc")).thenReturn(java.util.Optional.of(new com.localagent.image.service.ImageJob("abc",
+                com.localagent.image.service.ImageJob.Status.FAILED, 10, null, new com.localagent.common.service.ModelBusyException())));
 
         mvc.perform(get("/api/images/jobs/abc")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("FAILED"))

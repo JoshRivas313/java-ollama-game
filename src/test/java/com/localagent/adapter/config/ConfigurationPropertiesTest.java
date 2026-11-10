@@ -1,5 +1,11 @@
 package com.localagent.adapter.config;
 
+import com.localagent.config.AgentConcurrencyProperties;
+import com.localagent.config.AgentModelProperties;
+import com.localagent.config.PricingProperties;
+import com.localagent.config.RestockProperties;
+import com.localagent.config.StoreProperties;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.autoconfigure.validation.ValidationAutoConfiguration;
