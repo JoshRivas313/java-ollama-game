@@ -60,6 +60,15 @@
   .sw { display: inline-block; width: 14px; height: 14px; margin-right: 8px; vertical-align: -1px; }
   .verdict { margin-top: clamp(4px, 1vh, 12px); font-size: clamp(1.05rem, 1.7vw, 1.55rem); max-width: 62ch; }
   .tag { font: 700 .72em var(--mono); color: var(--amber); }
+  .fails { width: 100%; max-width: 1100px; display: grid; grid-template-columns: repeat(2, 1fr); gap: clamp(12px, 2vw, 28px); }
+  .fail { border: 3px solid var(--ink); padding: clamp(12px, 2vh, 24px); display: grid; gap: 8px; align-content: start; }
+  .fail.e2b { border-color: var(--vermilion); }
+  .fail h2 { margin: 0; font: 700 clamp(1rem, 1.6vw, 1.4rem) var(--mono); }
+  .fail .big { font: 700 clamp(2rem, 5vw, 4rem) var(--mono); line-height: 1; }
+  .fail p { margin: 0; font-size: clamp(.95rem, 1.5vw, 1.35rem); }
+  .fail .kind { font: 700 .8em var(--mono); color: var(--graphite); }
+  .note { grid-column: 1 / -1; margin: 0; font-size: clamp(1rem, 1.6vw, 1.45rem); max-width: 70ch; }
+  @media (max-width: 640px) { .fails { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body class="no-js">
@@ -113,16 +122,63 @@
   <section class="slide" aria-labelledby="t2">
     <p class="kicker">02 · Qué modelo elegir</p>
     <h1 id="t2">Misma precisión, otra velocidad.</h1>
-    <p class="sub">Evaluación de seis casos (incluye tres trampas). Segundos por caso, con el modelo ya caliente; menos es mejor.</p>
+    <p class="sub">Siete casos (tres son trampas), modelo ya caliente, en CPU. Segundos por caso; menos es mejor.</p>
     <div class="stage">
       <div class="cmp" id="cmp"></div>
+    </div>
+  </section>
+
+  <section class="slide" aria-labelledby="t3">
+    <p class="kicker">03 · Cómo está hecho</p>
+    <h1 id="t3">Cada tema, las mismas cinco carpetas.</h1>
+    <p class="sub">MVC por funcionalidad. El servicio no importa Spring ni JPA: el modelo de IA es una pieza que se puede cambiar.</p>
+    <div class="stage">
+      <svg viewBox="0 0 1200 420" role="img" aria-label="Diagrama: el controlador y las herramientas llaman al servicio; el servicio usa interfaces que implementan el repositorio (SQLite) y el cliente de IA (Gemma).">
+        <text x="40" y="40" class="small muted">inventory · sales · restock · agent · receipt · voice · image</text>
+
+        <rect class="box" x="40" y="80" width="230" height="110"/>
+        <text x="155" y="125" text-anchor="middle" class="lbl">controller</text>
+        <text x="155" y="156" text-anchor="middle" class="small muted">REST + DTOs</text>
+
+        <rect class="box" x="40" y="230" width="230" height="110"/>
+        <text x="155" y="275" text-anchor="middle" class="lbl">tools</text>
+        <text x="155" y="306" text-anchor="middle" class="small muted">lo que Gemma llama</text>
+
+        <rect class="box model" x="420" y="130" width="300" height="160"/>
+        <text x="570" y="190" text-anchor="middle" class="lbl">service + model</text>
+        <text x="570" y="224" text-anchor="middle" class="small muted">casos de uso y reglas</text>
+        <text x="570" y="250" text-anchor="middle" class="small muted">sin Spring ni JPA</text>
+
+        <rect class="box data" x="870" y="80" width="230" height="110"/>
+        <text x="985" y="125" text-anchor="middle" class="lbl">repository</text>
+        <text x="985" y="156" text-anchor="middle" class="small muted">JPA · SQLite</text>
+
+        <rect class="box model" x="870" y="230" width="230" height="110"/>
+        <text x="985" y="275" text-anchor="middle" class="lbl">ai</text>
+        <text x="985" y="306" text-anchor="middle" class="small muted">Spring AI · Gemma</text>
+
+        <path class="wire" d="M270 135 C345 135 345 190 420 190"/>
+        <path class="wire" d="M270 285 C345 285 345 230 420 230"/>
+        <path class="wire" d="M720 190 C795 190 795 135 870 135"/>
+        <path class="wire" d="M720 230 C795 230 795 285 870 285"/>
+        <text x="570" y="380" text-anchor="middle" class="small">ArchitectureRulesTest vigila que se cumpla</text>
+      </svg>
+    </div>
+  </section>
+
+  <section class="slide" aria-labelledby="t4">
+    <p class="kicker">04 · Cuando el agente elige mal</p>
+    <h1 id="t4">Falla 5 de 5. Cada modelo, a su manera.</h1>
+    <p class="sub">«Repón todos los productos hasta 2 unidades»: no hay nada que reponer. Esperado: solo consultar el stock.</p>
+    <div class="stage">
+      <div class="fails" id="fail"></div>
     </div>
   </section>
 
   <div class="nav">
     <button id="prev" type="button">← Anterior</button>
     <span class="sp"></span>
-    <span id="pos" aria-live="polite">1 / 2</span>
+    <span id="pos" aria-live="polite">1 / 4</span>
     <span class="sp"></span>
     <button id="next" type="button">Siguiente →</button>
   </div>
@@ -130,23 +186,31 @@
 
 <script>
   document.body.classList.remove("no-js");
-  // Segundos por caso: media de dos corridas de POST /api/agent/evaluate. "Stock crítico" va aparte porque es la primera
-  // consulta tras arrancar y paga la carga del modelo.
+  // Segundos por caso: una corrida de POST /api/agent/evaluate con ambos modelos ya cargados (CPU, 100%). El primer caso
+  // de e4b (stock crítico, 39 s) paga la carga del modelo y va aparte.
   const DATA = [
-    { name: "Un producto por nombre",  e2b: 1.15, e4b: 5.4 },
-    { name: "Ventas de ayer",          e2b: 2.4,  e4b: 8.5 },
-    { name: "Pregunta fuera de tema",  e2b: 1.35, e4b: 7.05 },
-    { name: "Solo mirar, no escribir", e2b: 3.05, e4b: 13.45 },
-    { name: "Repón hasta 2 unidades",  e2b: 2.8,  e4b: 15.3, trap: true },
-    { name: "Primera consulta (en frío)", e2b: 29.6, e4b: 52.3, cold: true }
+    { name: "Un producto por nombre",  e2b: 3.0, e4b: 5.6 },
+    { name: "Ventas de ayer",          e2b: 4.7, e4b: 10.2 },
+    { name: "Ventas de hoy (sin fecha)", e2b: 3.6, e4b: 7.3 },
+    { name: "Pregunta fuera de tema",  e2b: 2.5, e4b: 6.1 },
+    { name: "Solo mirar, no escribir", e2b: 7.6, e4b: 17.6 },
+    { name: "Repón hasta 2 unidades",  e2b: 6.5, e4b: 7.9, trap: true }
   ];
   const max = Math.max(...DATA.map((d) => Math.max(d.e2b, d.e4b)));
   const f = (n) => n.toFixed(n < 10 ? 1 : 0) + " s";
   const bar = (cls, v) => `<div class="bar ${cls}"><div class="track"><div class="fill" style="--w:${(v / max * 100).toFixed(1)}%"></div></div><span class="num">${f(v)}</span></div>`;
   document.getElementById("cmp").innerHTML =
     DATA.map((d) => `<div class="row"><div class="name">${d.name}${d.trap ? ' <span class="tag">△ falla en ambos</span>' : ""}</div><div class="bars">${bar("e2b", d.e2b)}${bar("e4b", d.e4b)}</div></div>`).join("") +
-    `<div class="legend"><span><i class="sw" style="background:var(--vermilion)"></i>gemma4:e2b · 5 de 6 correctas</span><span><i class="sw" style="background:var(--graphite)"></i>gemma4:e4b · 5 de 6 correctas</span></div>` +
-    `<p class="verdict">Los dos aciertan 5 de 6 y fallan en la misma trampa. <strong>e2b</strong> responde de 3,5 a 5,5 veces más rápido con el modelo caliente: por eso es el de la demo.</p>`;
+    `<div class="legend"><span><i class="sw" style="background:var(--vermilion)"></i>gemma4:e2b · 6 de 7 correctas</span><span><i class="sw" style="background:var(--graphite)"></i>gemma4:e4b · 6 de 7 correctas</span></div>` +
+    `<p class="verdict">Los dos aciertan 6 de 7 y fallan en la misma trampa. <strong>e2b</strong> promedia 5,1 s por caso y <strong>e4b</strong> 13,4 s: unas 2,6 veces más lento. Por eso e2b es el de la demo.</p>`;
+
+  const FAIL = [
+    { name: "gemma4:e2b", cls: "e2b", kind: "UNNECESSARY_TOOL", what: "Llama a createRestockOrder sin necesidad. El servidor la rechaza: se crean 0 órdenes y la respuesta es correcta." },
+    { name: "gemma4:e4b", cls: "e4b", kind: "MISSING_TOOL", what: "No consulta nada y pide los IDs de los productos. No daña datos, pero no resuelve." }
+  ];
+  document.getElementById("fail").innerHTML =
+    FAIL.map((m) => `<article class="fail ${m.cls}"><h2>${m.name}</h2><div class="big">5 / 5 fallan</div><p class="kind">${m.kind}</p><p>${m.what}</p></article>`).join("") +
+    `<p class="note">La API devuelve <code>success=true</code> aun así: solo significa que ninguna herramienta falló. <strong>Un agente se mide repitiendo el caso (<code>runs</code>); la red de seguridad real es el servidor que valida.</strong></p>`;
 
   const slides = [...document.querySelectorAll(".slide")];
   let i = Math.min(Math.max((parseInt(location.hash.slice(1), 10) || 1) - 1, 0), slides.length - 1);
