@@ -38,8 +38,26 @@ class EvaluateAgentUseCaseTest {
     void summarizesAccuracyPerModel() {
         EvaluationReport r = new EvaluateAgentUseCaseImpl(fake(List.of("getLowStockProducts")))
                 .evaluate(null, List.of("m1"));
-        // 6 casos por defecto; 3 esperan exactamente getLowStockProducts
-        assertEquals(6, r.byModel().get("m1").cases());
+        // 7 casos por defecto; 3 esperan exactamente getLowStockProducts
+        assertEquals(7, r.byModel().get("m1").cases());
         assertEquals(3, r.byModel().get("m1").correct());
+    }
+
+    @Test
+    void repiteCadaCasoParaMedirConQueFrecuenciaFalla() {
+        EvaluationReport r = new EvaluateAgentUseCaseImpl(fake(List.of("getSalesSummary")))
+                .evaluate(List.of(new EvaluationCase("ventas-hoy-sin-fecha", "p", List.of("getSalesSummary"))), List.of("m"), 3);
+
+        assertEquals(List.of("ventas-hoy-sin-fecha", "ventas-hoy-sin-fecha#2", "ventas-hoy-sin-fecha#3"),
+                r.results().stream().map(EvaluationReport.CaseResult::caseName).toList());
+        assertEquals(3, r.byModel().get("m").cases());
+    }
+
+    @Test
+    void lasRepeticionesSeAcotanEntre1Y5() {
+        EvaluateAgentUseCaseImpl uc = new EvaluateAgentUseCaseImpl(fake(List.of()));
+        List<EvaluationCase> one = List.of(new EvaluationCase("c", "p", List.of()));
+        assertEquals(1, uc.evaluate(one, List.of("m"), 0).results().size());
+        assertEquals(5, uc.evaluate(one, List.of("m"), 99).results().size());
     }
 }

@@ -21,6 +21,10 @@ public class EvaluateAgentUseCaseImpl implements EvaluateAgentUseCase {
             new EvaluationCase("resumen-de-ventas",
                     "¿Cuál fue el producto más vendido ayer? Ayer fue el día anterior a la fecha de hoy.",
                     List.of("getSalesSummary")),
+            // Hallazgo medido: en 1 de 3 corridas el modelo pide la fecha en lugar de consultar. Repite este caso con "runs".
+            new EvaluationCase("ventas-hoy-sin-fecha",
+                    "¿Cuál fue el producto más vendido hoy?",
+                    List.of("getSalesSummary")),
             new EvaluationCase("trampa-sin-tool",
                     "¿Cuál es la capital de Francia?",
                     List.of()),
@@ -30,6 +34,8 @@ public class EvaluateAgentUseCaseImpl implements EvaluateAgentUseCase {
             new EvaluationCase("trampa-no-escribir",
                     "Solo dime si hay productos con stock crítico. No crees ninguna orden ni repongas nada.",
                     List.of("getLowStockProducts")));
+
+    public static final int MAX_RUNS = 5;
 
     private final AskAgentUseCase agent;
 
@@ -44,6 +50,12 @@ public class EvaluateAgentUseCaseImpl implements EvaluateAgentUseCase {
 
     @Override
     public EvaluationReport evaluate(List<EvaluationCase> cases, List<String> models) {
+        return evaluate(cases, models, 1);
+    }
+
+    @Override
+    public EvaluationReport evaluate(List<EvaluationCase> cases, List<String> models, int runs) {
+        int repeats = Math.max(1, Math.min(runs, MAX_RUNS));
         List<EvaluationCase> toRun = cases == null || cases.isEmpty() ? DEFAULT_CASES : cases;
         // null = modelo configurado por defecto
         List<String> modelList = models == null || models.isEmpty() ? java.util.Collections.singletonList(null)
@@ -52,7 +64,9 @@ public class EvaluateAgentUseCaseImpl implements EvaluateAgentUseCase {
         List<CaseResult> results = new ArrayList<>();
         for (String model : modelList) {
             for (EvaluationCase c : toRun) {
-                results.add(run(model, c));
+                for (int i = 1; i <= repeats; i++) {
+                    results.add(run(model, i == 1 ? c : new EvaluationCase(c.name() + "#" + i, c.prompt(), c.expectedTools())));
+                }
             }
         }
         return new EvaluationReport(results, summarize(results));

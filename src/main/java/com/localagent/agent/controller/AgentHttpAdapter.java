@@ -134,14 +134,15 @@ public class AgentHttpAdapter {
 
     @Operation(summary = "Evaluar selección de tools y latencia por modelo",
             description = "Ejecuta cada caso con cada modelo, en secuencia, y clasifica el resultado: CORRECT, "
-                    + "WRONG_TOOL, MISSING_TOOL o UNNECESSARY_TOOL. Puede tardar varios minutos. OJO: si el "
+                    + "WRONG_TOOL, MISSING_TOOL o UNNECESSARY_TOOL. Con `runs` (1 a 5) repite cada caso para ver con qué frecuencia falla. Puede tardar varios minutos. OJO: si el "
                     + "modelo usa createRestockOrder por error, la orden SÍ se crea en la base de datos.")
     @PostMapping("/evaluate")
     public EvaluationReportResponse evaluate(@Valid @RequestBody(required = false) EvaluateRequest request) {
         List<EvaluationCase> cases = request == null || request.cases() == null ? null
                 : request.cases().stream()
                 .map(c -> new EvaluationCase(c.name(), c.prompt(), c.expectedTools())).toList();
-        return EvaluationReportResponse.from(evaluateAgent.evaluate(cases, request == null ? null : request.models()));
+        return EvaluationReportResponse.from(evaluateAgent.evaluate(cases, request == null ? null : request.models(),
+                request == null || request.runs() == null ? 1 : request.runs()));
     }
 
     private AgentResult ask(AgentQueryRequest request) {

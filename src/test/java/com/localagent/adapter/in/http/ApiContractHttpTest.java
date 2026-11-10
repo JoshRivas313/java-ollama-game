@@ -197,8 +197,14 @@ class ApiContractHttpTest {
     }
 
     @Test
+    void lasRepeticionesDeLaEvaluacionVanDe1A5() throws Exception {
+        assertError(postJson("/api/agent/evaluate", "{\"runs\":0}"), 400, "VALIDATION_ERROR");
+        assertError(postJson("/api/agent/evaluate", "{\"runs\":6}"), 400, "VALIDATION_ERROR");
+    }
+
+    @Test
     void unRequestDeEvaluacionVacioOConValoresValidosSeAcepta() throws Exception {
-        when(evaluateAgent.evaluate(any(), any())).thenReturn(new com.localagent.agent.service.EvaluationReport(List.of(), java.util.Map.of()));
+        when(evaluateAgent.evaluate(any(), any(), org.mockito.ArgumentMatchers.anyInt())).thenReturn(new com.localagent.agent.service.EvaluationReport(List.of(), java.util.Map.of()));
         postJson("/api/agent/evaluate", "{}").andExpect(status().isOk());
         postJson("/api/agent/evaluate", "{\"models\":[\"gemma4:e2b\",\"gemma4:e4b\"],\"cases\":[{\"name\":\"n\",\"prompt\":\"p\",\"expectedTools\":[]}]}")
                 .andExpect(status().isOk());

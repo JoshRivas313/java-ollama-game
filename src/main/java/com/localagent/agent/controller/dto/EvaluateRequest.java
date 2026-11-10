@@ -2,6 +2,8 @@ package com.localagent.agent.controller.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -23,7 +25,12 @@ public record EvaluateRequest(
 
         @Schema(description = "Casos propios (máximo 20); si se omite se usan los casos por defecto", nullable = true)
         @Size(max = 20, message = "cases admite como máximo 20 casos")
-        List<@NotNull(message = "cada caso es obligatorio") @Valid Case> cases) {
+        List<@NotNull(message = "cada caso es obligatorio") @Valid Case> cases,
+
+        @Schema(description = "Veces que se repite cada caso (1 a 5; por defecto 1). Mide con qué frecuencia falla", nullable = true)
+        @Min(value = 1, message = "runs debe ser al menos 1")
+        @Max(value = 5, message = "runs admite como máximo 5 repeticiones")
+        Integer runs) {
 
     public record Case(
             @Schema(example = "trampa-sin-tool")
