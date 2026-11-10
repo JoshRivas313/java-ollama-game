@@ -36,8 +36,9 @@ curl -X POST localhost:8080/api/agent/evaluate -H "Content-Type: application/jso
 Son 10 corridas de 5–7 s (unos 65 s con ambos modelos cargados): cabe en la charla si lo lanzas mientras hablas. La lección: **un
 agente se mide con repeticiones, no con una demo, y la red de seguridad real es el servidor que valida**.
 
-Ojo con lo que **no** es reproducible: «¿Cuál fue el producto más vendido hoy?» salió bien 5 de 5 en la última medición (antes
-2 de 3). Un fallo intermitente puede no aparecer en el escenario; no lo uses como ejemplo en vivo.
+Ojo con lo que **no** es reproducible: «¿Cuál fue el producto más vendido hoy?» fallaba a veces (2 de 3, luego 5 de 5 y una vez
+más 0 de 1). Se corrigió haciendo opcional la fecha de `getSalesSummary` (sin ella usa hoy) y salió 5 de 5, pero no lo uses como
+ejemplo de fallo en vivo: un fallo intermitente puede no aparecer en el escenario.
 En la página, una respuesta sin herramientas muestra el aviso «el modelo respondió solo con su propio conocimiento».
 
 ## Antes de la charla (el día de la charla, no antes)
