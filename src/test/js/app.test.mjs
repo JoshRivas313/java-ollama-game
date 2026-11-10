@@ -745,7 +745,27 @@ test("si difieren se detalla lo esperado y lo real y se nombra el tipo de error"
   const text = cmpText(app);
   assert.match(text, /esperado getLowStockProducts\(\)/);
   assert.match(text, /real createRestockOrder\(\)/);
-  assert.match(text, /✗ WRONG_TOOL/);
+  assert.match(text, /✗ WRONG_TOOL · eligió otra herramienta/);
+});
+
+test("cada tipo de error de herramienta se explica en palabras", async () => {
+  for (const [tools, code, words] of [
+    [[], "MISSING_TOOL", /no usó una herramienta necesaria/],
+    [["getLowStockProducts", "createRestockOrder"], "UNNECESSARY_TOOL", /usó una herramienta de más/]
+  ]) {
+    const app = load({ fetchImpl: backend(() => reply({}, tools)) });
+    await tick(); await tick();
+    await ask(app, "Repón todos los productos hasta 2 unidades.");
+    assert.match(cmpText(app), new RegExp("✗ " + code));
+    assert.match(cmpText(app), words);
+  }
+});
+
+test("sin herramientas el consumo aclara que fueron dos llamadas: responder y clasificar", async () => {
+  const app = load({ fetchImpl: backend(() => withTokens({ prompt: 1104, completion: 24, total: 1128 })) });
+  await tick(); await tick();
+  await ask(app, "¿Cuál es la capital de Francia?");
+  assert.match(app.byId.get("result").textContent, /dos llamadas al modelo: responder y clasificar/);
 });
 
 test("una pregunta que no es de los ejemplos no muestra comparación", async () => {
