@@ -2,6 +2,44 @@
 
 Pensada para una charla en vivo con el Wi-Fi apagado. Todo lo de esta guía está medido con `gemma4:e2b` en CPU.
 
+## Alcance de la charla: qué se muestra y qué no
+
+El abstract promete un agente local con Function Calling, thinking mode, salida estructurada, un fallo de herramienta, latencia,
+tamaños de modelo y el Wi-Fi apagado. Todo lo demás es extra: si algo falla en vivo, que sea un extra.
+
+| Bloque | Se muestra | Dónde |
+|---|---|---|
+| Núcleo (siempre) | Las 3 preguntas, la línea de tiempo, el consumo de tokens y el Wi-Fi apagado | Pestaña Preguntar |
+| Thinking mode | Casilla «thinking» y el bloque «Razonamiento del modelo»; cuesta ~3x de latencia, así que una sola vez | Pestaña Preguntar |
+| Salida estructurada | «Leer boleta»: texto desordenado a objetos tipados verificados por el servidor | Pestaña Leer boleta |
+| Cuando el agente falla | `POST /api/agent/evaluate` con `runs` y el caso «repón hasta 2 unidades» (ver abajo) | Swagger o `curl` |
+| Tamaños de modelo | Tabla e2b frente a e4b de `docs/LATENCIA.md` y la diapositiva 2 | Diapositivas |
+| Extras (solo si sobra tiempo) | Voz, dibujo SVG y quitar fondo | Pestañas respectivas |
+
+Regla para el escenario: los extras se muestran **ya generados** (dibujo descargado, foto procesada antes) y no se esperan en vivo.
+
+## Cuando el agente elige mal (medido, reproducible)
+
+«Repón todos los productos hasta 2 unidades»: no hay nada que reponer, así que lo correcto es consultar y decirlo. Medido con
+`runs: 5` y CPU pura, **falla 5 de 5 en cada modelo, pero distinto**:
+
+- **gemma4:e2b** llama a `createRestockOrder` sin necesidad; el servidor la rechaza (0 órdenes creadas) y la respuesta es correcta.
+- **gemma4:e4b** no consulta nada y pide los IDs de los productos.
+
+La API responde `success=true` en ambos casos: ese indicador solo significa «ninguna herramienta falló», no «la respuesta es
+correcta». Por eso existe `/api/agent/evaluate`, que compara las herramientas esperadas con las reales:
+
+```bash
+curl -X POST localhost:8080/api/agent/evaluate -H "Content-Type: application/json"   -d '{"runs":5,"models":["gemma4:e2b","gemma4:e4b"],"cases":[{"name":"nada-que-reponer","prompt":"Repón todos los productos hasta 2 unidades.","expectedTools":["getLowStockProducts"]}]}'
+```
+
+Son 10 corridas de 5–7 s (unos 65 s con ambos modelos cargados): cabe en la charla si lo lanzas mientras hablas. La lección: **un
+agente se mide con repeticiones, no con una demo, y la red de seguridad real es el servidor que valida**.
+
+Ojo con lo que **no** es reproducible: «¿Cuál fue el producto más vendido hoy?» salió bien 5 de 5 en la última medición (antes
+2 de 3). Un fallo intermitente puede no aparecer en el escenario; no lo uses como ejemplo en vivo.
+En la página, una respuesta sin herramientas muestra el aviso «el modelo respondió solo con su propio conocimiento».
+
 ## Antes de la charla (el día de la charla, no antes)
 
 1. **Cierra la aplicación de la bandeja de Ollama** y arranca el servidor solo en CPU:

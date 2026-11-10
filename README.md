@@ -138,7 +138,7 @@ Documentación interactiva: http://localhost:8080/swagger-ui/index.html
 | `POST /api/images/jobs`, `GET`/`DELETE /api/images/jobs/{id}` | dibujo en segundo plano: 202 con el id, estado `RUNNING`/`DONE`/`FAILED`/`CANCELLED`, y dejar de esperar |
 | `POST /api/agent/actions/restock` | igual, pero exige que se haya creado una orden |
 | `GET /api/agent/status` | si el modelo está disponible |
-| `POST /api/agent/evaluate` | compara herramientas esperadas y reales y la latencia por modelo |
+| `POST /api/agent/evaluate` | compara herramientas esperadas y reales y la latencia por modelo; `runs` (1 a 5) repite cada caso para medir con qué frecuencia falla |
 | `GET /api/agent/evaluate/cases` | casos de evaluación por defecto |
 | `POST /api/receipts/read` | lee el texto de una boleta con el modelo y lo verifica (ver abajo); solo lee, no registra ventas |
 | `POST /api/voice/transcribe` | transcribe un audio WAV con el modelo (ver abajo); solo transcribe, no ejecuta lo que se dice |

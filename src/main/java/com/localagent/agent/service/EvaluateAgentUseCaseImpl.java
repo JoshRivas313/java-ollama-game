@@ -21,7 +21,7 @@ public class EvaluateAgentUseCaseImpl implements EvaluateAgentUseCase {
             new EvaluationCase("resumen-de-ventas",
                     "¿Cuál fue el producto más vendido ayer? Ayer fue el día anterior a la fecha de hoy.",
                     List.of("getSalesSummary")),
-            // Hallazgo medido: en 1 de 3 corridas el modelo pide la fecha en lugar de consultar. Repite este caso con "runs".
+            // Fallo intermitente: una vez de tres (la primera medición) el modelo pidió la fecha; en la segunda, 5 de 5 correctas. Repítelo con "runs".
             new EvaluationCase("ventas-hoy-sin-fecha",
                     "¿Cuál fue el producto más vendido hoy?",
                     List.of("getSalesSummary")),
