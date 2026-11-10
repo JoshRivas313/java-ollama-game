@@ -107,7 +107,7 @@
   .layout { max-width: 1240px; margin: 0 auto; padding: var(--s-6) var(--s-4) var(--s-7);
             display: grid; gap: var(--s-7); }
   @media (min-width: 900px) {
-    .layout { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); padding-top: var(--s-7); }
+    .layout { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); padding-top: var(--s-6); }
     .ledger { position: sticky; top: var(--s-5); align-self: start; }
   }
   .ledger section + section { margin-top: var(--s-6); }
@@ -148,19 +148,35 @@
   .btn-quiet { border-color: var(--rule-strong); padding: 0 var(--s-3); }
   .btn kbd { font: inherit; opacity: .8; margin-left: var(--s-2); }
 
-  /* Tareas: pestañas planas sobre un filete (el mismo lenguaje que los pasos), no tres bloques apilados */
+  /* Opciones de tarea: nombre y propósito visibles antes de elegir. */
   .taskbar { margin-bottom: var(--s-5); }
-  .tabs { display: flex; flex-wrap: wrap; gap: 0 var(--s-5); border-bottom: 2px solid var(--text); }
-  .tab { min-height: 44px; padding: 0; background: none; border: 0; border-bottom: 4px solid transparent; margin-bottom: -2px;
-         cursor: pointer; color: var(--text-muted); font: 700 var(--fs-label)/1 var(--font-mono); letter-spacing: .1em; text-transform: uppercase; }
-  .tab:hover { color: var(--text); }
-  .tab[aria-selected="true"] { color: var(--text); border-bottom-color: var(--decision); }
+  .tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-2); }
+  .tab { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-2); min-height: 106px;
+         padding: var(--s-3); background: transparent; border: 1px solid var(--rule-strong); text-align: left;
+         cursor: pointer; color: var(--text); font-family: var(--font-mono); }
+  .tab:hover:not(:disabled) { background: var(--surface-sunk); border-color: var(--text); }
+  .tab[aria-selected="true"] { background: var(--surface-sunk); border-color: var(--decision); box-shadow: inset 0 -3px var(--decision); }
+  .tab:disabled { cursor: wait; }
+  .task-symbol { font-size: 1.375rem; line-height: 1; color: var(--text-muted); }
+  .tab[aria-selected="true"] .task-symbol { color: var(--decision); }
+  .task-name { font-size: .8125rem; font-weight: 700; line-height: 1.35; }
+  .task-desc { font: .75rem/1.4 system-ui, sans-serif; color: var(--text-muted); }
+  .model-options { margin-top: var(--s-3); color: var(--text-muted); font: .8125rem/1.5 var(--font-mono); }
+  .model-options summary { cursor: pointer; width: fit-content; padding-block: var(--s-2); }
   .model-pick { display: inline-flex; margin-top: var(--s-2); align-items: center; gap: var(--s-2); min-height: 44px; font: var(--fs-data) var(--font-mono); color: var(--text-muted); }
-  .model-pick input { width: 15ch; padding: var(--s-2) 0; background: transparent; color: var(--text); border: 0;
+  .model-pick input { width: 24ch; max-width: 100%; padding: var(--s-2) 0; background: transparent; color: var(--text); border: 0;
                       border-bottom: 1px solid var(--rule-strong); border-radius: var(--r-0); font: var(--fs-data) var(--font-mono); }
   .model-pick input:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
   .panel[hidden] { display: none; }
   .panel > .examples:first-child, .panel > .ex-note:first-child { margin-top: 0; }
+  .task-intro { position: relative; margin-bottom: var(--s-5); }
+  .task-intro h3 { margin: 0 0 var(--s-2); font: 400 1.75rem/1.2 var(--font-display); letter-spacing: -.02em; }
+  .task-intro p { max-width: 56ch; margin: 0; color: var(--text-muted); font: 1rem/1.55 system-ui, sans-serif; }
+  .local-badge { display: inline-block; margin-bottom: var(--s-3); color: var(--verified); font: 700 .6875rem/1.4 var(--font-mono); letter-spacing: .1em; text-transform: uppercase; }
+  .local-badge::before { content: "●"; margin-right: var(--s-2); }
+  .option-hint { font-size: .75rem; }
+  .task-footnote { color: var(--text-muted); font: .8125rem/1.5 system-ui, sans-serif; margin: var(--s-3) 0; }
+  #result:empty { display: none; }
 
   /* Ejemplos: lista de texto subrayado, no pastillas */
   .examples { margin-top: var(--s-6); border: 0; padding: 0; }
@@ -333,6 +349,38 @@
           font: 700 var(--fs-data) var(--font-mono); text-decoration: underline; text-underline-offset: 4px;
           text-decoration-color: var(--decision); }
 
+  .image-style, .photo-label { display: block; margin: var(--s-3) 0; font: var(--fs-data) var(--font-mono); }
+  .image-style select { font: inherit; background: var(--surface); color: var(--text); padding: var(--s-2); border: 1px solid var(--rule-strong); }
+  .background input[type=file] { max-width: 100%; font: inherit; }
+  .upload-zone { position: relative; display: flex; flex-direction: column; align-items: center; gap: var(--s-2);
+    padding: var(--s-4); min-height: 192px; justify-content: center; border: 1px dashed var(--rule-strong);
+    background: var(--surface-sunk); text-align: center; cursor: pointer; box-sizing: border-box; }
+  .upload-zone:hover { border-color: var(--decision); }
+  .upload-zone:focus-within { outline: 3px solid var(--focus); outline-offset: 3px; }
+  .upload-input { position: absolute; width: 1px; height: 1px; padding: 0; clip-path: inset(50%); overflow: hidden; }
+  .upload-symbol { color: var(--decision); font: 2rem/1 var(--font-display); }
+  .upload-title { font: 400 1.375rem/1.2 var(--font-display); }
+  .upload-limits { color: var(--text-muted); font: .75rem/1.5 var(--font-mono); }
+  .upload-action { border: 1px solid var(--text); padding: 10px 18px; font: 700 .75rem/1.2 var(--font-mono); }
+  .upload-preview { width: 180px; height: 110px; object-fit: contain; }
+  .upload-preview[hidden], .upload-symbol[hidden] { display: none; }
+  .file-selection { min-height: 1.5em; margin: var(--s-3) 0 0; font: .8125rem/1.5 system-ui, sans-serif; color: var(--text-muted); overflow-wrap: anywhere; }
+  .background-actions { padding-top: var(--s-3); border-top: 1px solid var(--rule); }
+  .background-actions .hint { margin: 0; font: .8125rem/1.5 system-ui, sans-serif; }
+  .background-actions .btn:disabled { cursor: not-allowed; opacity: .7; }
+  .task-details { margin-top: var(--s-5); padding-top: var(--s-3); border-top: 1px solid var(--rule); font: .8125rem/1.55 system-ui, sans-serif; color: var(--text-muted); }
+  .task-details summary { cursor: pointer; padding-block: var(--s-2); }
+  .image-style { display: flex; align-items: center; gap: var(--s-3); }
+  .image-style select { min-height: 44px; min-width: 160px; }
+  .style-help { margin-top: 0; font: .8125rem/1.5 system-ui, sans-serif; }
+  .cutout-comparison { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-4); margin: var(--s-4) 0; }
+  .cutout-figure { margin: 0; min-width: 0; }
+  .cutout-photo { display: block; width: 100%; height: 300px; object-fit: contain; border: 1px solid var(--rule);
+    background: repeating-conic-gradient(#fff 0% 25%, #ddd 0% 50%) 50% / 20px 20px; }
+  .cutout-figure figcaption { margin-top: var(--s-2); font: var(--fs-data) var(--font-mono); }
+  .tabs { flex-wrap: wrap; }
+  @media (max-width: 700px) { .cutout-comparison { grid-template-columns: 1fr; } }
+
   /* Texto largo sin espacios (URLs, identificadores, respuestas del modelo): se parte en lugar de ensanchar la página. */
   .layout > * { min-width: 0; }
   .rc-warn li, .rc-sums, .live-steps li, .dibujo figcaption, .tl-l, .msg, .q, .hint, .callout, .effect, .data-h, .meta, .cmp, td, .order li, .note, .wait-txt { overflow-wrap: anywhere; }
@@ -347,14 +395,15 @@
     .trace .step-n { display: none; }   /* con la respuesta primero, "04, 02, 03" confundiría */
     /* 16 px: por debajo, Safari en iOS hace zoom al enfocar un campo y descoloca la página */
     .controls input[type=text], .model-pick input, .receipt textarea, .image textarea { font-size: 1rem; }
-    .tabs { gap: 0 var(--s-4); }
+    .tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-2); }
+    .tab { min-height: 100px; }
+    .task-intro h3 { font-size: 1.5rem; }
   }
   /* Encabezado en pantallas estrechas: el botón de tema cabe junto a los indicadores en lugar de ocupar una fila propia (144 px → menos). */
   @media (max-width: 420px) {
     .strip-in, .status { gap: var(--s-1) var(--s-3); }
     .status .btn-quiet { padding: 0 var(--s-2); }
-    .tabs { gap: 0 var(--s-3); }   /* las tres pestañas caben en una fila a 320 px */
-    .tab { letter-spacing: .04em; }
+    .tabs { gap: var(--s-2); }
   }
 
   @media (prefers-reduced-motion: reduce) {

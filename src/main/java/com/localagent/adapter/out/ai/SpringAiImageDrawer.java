@@ -2,6 +2,7 @@ package com.localagent.adapter.out.ai;
 
 import com.localagent.application.dto.AgentOptions;
 import com.localagent.application.dto.ModelReply;
+import com.localagent.application.dto.ImageStyle;
 import com.localagent.application.port.out.ImageDrawerPort;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.model.ChatResponse;
@@ -39,10 +40,15 @@ public class SpringAiImageDrawer implements ImageDrawerPort {
 
     @Override
     public ModelReply draw(String description, AgentOptions options) {
+        return draw(description, options, ImageStyle.ILLUSTRATION);
+    }
+
+    @Override
+    public ModelReply draw(String description, AgentOptions options, ImageStyle style) {
         String model = options.model() == null || options.model().isBlank() ? defaultModel : options.model();
         try {
             ChatResponse response = client.prompt()
-                    .system(SYSTEM.render())
+                    .system(SYSTEM.render() + "\n" + style.instruction())
                     .user(description)   // la descripción va como mensaje del usuario, nunca dentro de la plantilla
                     .options(OllamaChatOptions.builder().model(model).temperature(0.4).numPredict(MAX_TOKENS).disableThinking().build())
                     .call()

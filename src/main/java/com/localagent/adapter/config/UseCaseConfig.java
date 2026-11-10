@@ -24,6 +24,9 @@ import com.localagent.application.config.ModelGate;
 import com.localagent.application.port.in.CreateImageUseCase;
 import com.localagent.application.port.in.ImageJobUseCase;
 import com.localagent.application.usecase.ImageJobService;
+import com.localagent.application.port.in.RemoveBackgroundUseCase;
+import com.localagent.application.port.out.BackgroundRemovalPort;
+import com.localagent.application.usecase.RemoveBackgroundUseCaseImpl;
 import com.localagent.application.port.out.ImageDrawerPort;
 import com.localagent.application.usecase.CreateImageUseCaseImpl;
 import com.localagent.application.port.in.TranscribeAudioUseCase;
@@ -105,6 +108,11 @@ public class UseCaseConfig {
     @Bean
     ImageJobUseCase imageJobUseCase(CreateImageUseCase createImage) {
         return new ImageJobService(createImage, java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor(), 20);
+    }
+
+    @Bean
+    RemoveBackgroundUseCase removeBackgroundUseCase(BackgroundRemovalPort remover, ModelGate gate) {
+        return new RemoveBackgroundUseCaseImpl(remover, gate);
     }
 
     @Bean

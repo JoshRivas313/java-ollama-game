@@ -162,4 +162,24 @@ class ImageJobServiceTest {
     void unTopeInvalidoSeRechaza() {
         assertThrows(IllegalArgumentException.class, () -> new ImageJobService((d, o) -> IMAGE, executor, 0));
     }
+
+    @Test
+    void noAceptaMasTrabajosSiTodosLosHuecosEstanOcupados() {
+        var jobs = new ImageJobService((d, o) -> IMAGE, task -> { }, 2);
+        String first = jobs.start("a", AgentOptions.defaults());
+        String second = jobs.start("b", AgentOptions.defaults());
+        assertThrows(ModelBusyException.class, () -> jobs.start("c", AgentOptions.defaults()));
+        assertTrue(jobs.find(first).isPresent());
+        assertTrue(jobs.find(second).isPresent());
+    }
+
+    @Test
+    void unaTareaRechazadaPorElEjecutorNoConsumeLaCapacidad() {
+        AtomicInteger submitted = new AtomicInteger();
+        var jobs = new ImageJobService((d, o) -> IMAGE, task -> {
+            if (submitted.getAndIncrement() == 0) throw new java.util.concurrent.RejectedExecutionException();
+        }, 1);
+        assertThrows(java.util.concurrent.RejectedExecutionException.class, () -> jobs.start("a", AgentOptions.defaults()));
+        assertTrue(jobs.find(jobs.start("b", AgentOptions.defaults())).isPresent());
+    }
 }

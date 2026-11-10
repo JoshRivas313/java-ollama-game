@@ -3,6 +3,8 @@ package com.localagent.application.usecase;
 import com.localagent.application.dto.AgentOptions;
 import com.localagent.application.dto.CreatedImage;
 import com.localagent.application.dto.ImageJob;
+import com.localagent.application.dto.ImageStyle;
+import com.localagent.application.exception.ModelBusyException;
 import com.localagent.application.port.in.CreateImageUseCase;
 import com.localagent.application.port.in.ImageJobUseCase;
 
@@ -50,16 +52,27 @@ public class ImageJobService implements ImageJobUseCase {
 
     @Override
     public String start(String description, AgentOptions options) {
+        return start(description, options, ImageStyle.ILLUSTRATION);
+    }
+
+    @Override
+    public synchronized String start(String description, AgentOptions options, ImageStyle style) {
         evictFinishedIfFull();
+        if (jobs.size() >= maxJobs) throw new ModelBusyException();
         Job job = new Job();
         jobs.put(job.id, job);
-        executor.execute(() -> run(job, description, options));
+        try {
+            executor.execute(() -> run(job, description, options, style));
+        } catch (RuntimeException e) {
+            jobs.remove(job.id);
+            throw e;
+        }
         return job.id;
     }
 
-    private void run(Job job, String description, AgentOptions options) {
+    private void run(Job job, String description, AgentOptions options, ImageStyle style) {
         try {
-            CreatedImage made = create.create(description, options);
+            CreatedImage made = create.create(description, options, style);
             finish(job, ImageJob.Status.DONE, made, null);
         } catch (Exception e) {
             finish(job, ImageJob.Status.FAILED, null, e);

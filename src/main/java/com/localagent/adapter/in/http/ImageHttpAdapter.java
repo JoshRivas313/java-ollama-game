@@ -46,7 +46,9 @@ public class ImageHttpAdapter {
                     + "con ese mismo error dentro de `error`.")
     @PostMapping("/jobs")
     public ResponseEntity<ImageJobResponse> startJob(@Valid @RequestBody CreateImageRequest request) {
-        String id = jobs.start(request.prompt(), new AgentOptions(request.model(), false));
+        var options = new AgentOptions(request.model(), false);
+        String id = request.style() == null ? jobs.start(request.prompt(), options)
+                : jobs.start(request.prompt(), options, request.style());
         return ResponseEntity.accepted().body(new ImageJobResponse(id, ImageJob.Status.RUNNING.name(), 0, null, null));
     }
 
@@ -87,6 +89,8 @@ public class ImageHttpAdapter {
                     + "Solo crea el dibujo: no modifica datos.")
     @PostMapping("/create")
     public ImageResponse create(@Valid @RequestBody CreateImageRequest request) {
-        return ImageResponse.from(createImage.create(request.prompt(), new AgentOptions(request.model(), false)), costs);
+        var options = new AgentOptions(request.model(), false);
+        return ImageResponse.from(request.style() == null ? createImage.create(request.prompt(), options)
+                : createImage.create(request.prompt(), options, request.style()), costs);
     }
 }

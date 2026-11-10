@@ -325,6 +325,33 @@ Calienta el modelo con una pregunta antes de una demostración.
   se comparan con las primeras 100 filas del inventario.
 - **Ollama se actualiza solo** y reinicia su servidor sin la variable de CPU.
 
+## Quitar fondo de una foto (local, CPU)
+
+La pestaña **Quitar fondo** acepta PNG y JPEG de hasta 6 MB y 12 megapíxeles. Compara original y resultado y permite descargar un PNG transparente. Usa **U2NETP con ONNX Runtime**, un modelo de segmentación especializado, independiente de Gemma. Es una operación directa del panel: no es una herramienta elegida por el agente de inventario. No registra ventas ni modifica stock.
+
+Preparación, **una sola vez con internet**, desde la raíz del repositorio (Python 3.11 o superior):
+
+```powershell
+python -m venv .venv-background
+.venv-background\Scripts\python.exe -m pip install -r scripts/requirements-background.txt
+.venv-background\Scripts\python.exe scripts/prepare_background.py
+$env:BACKGROUND_PYTHON = "$PWD\.venv-background\Scripts\python.exe"
+$env:OLLAMA_MODEL = "gemma4:e2b"
+java -jar target/local-agent-0.1.0.jar
+```
+
+En macOS/Linux usa `.venv-background/bin/python` y `export BACKGROUND_PYTHON="$PWD/.venv-background/bin/python"`. Arranca desde la raíz del repo o configura `BACKGROUND_WORKER` y `BACKGROUND_MODEL` con rutas absolutas. El archivo del modelo está excluido de Git; cada instalación debe prepararlo. El descargador comprueba la suma publicada antes de guardarlo. La aplicación **nunca descarga modelos durante una petición** ni utiliza APIs cloud para el recorte.
+
+API: `POST /api/images/remove-background` con el archivo como cuerpo y `Content-Type: image/png` o `image/jpeg`, con `Content-Length`. Devuelve `pngBase64`, `model` y `executionTimeMs`. Si faltan Python, las dependencias o el modelo, devuelve 503 con instrucciones; los archivos demasiado grandes reciben 413. El proceso tiene un máximo de 60 s, usa CPU y comparte el turno de procesamiento con las otras tareas para no saturar la laptop. Las fotos temporales se eliminan al terminar; el resultado solo se devuelve al navegador.
+
+El modelo pequeño prioriza el uso local con poca memoria; cabello, cristales, sombras y fondos complejos pueden necesitar retoques. Ensaya con tus propias fotos antes de la charla. El runtime necesita Python además de Java: lleva el entorno instalado, el modelo y los scripts, junto con el JAR.
+
+### Estilos de dibujo
+
+**Crear imagen** incorpora Ilustración, Icono y Diagrama. Las instrucciones refuerzan márgenes, proporciones, jerarquía visual y texto breve. La API acepta `style: "ILLUSTRATION"`, `"ICON"` o `"DIAGRAM"` en `/api/images/create` y `/api/images/jobs`; omitirlo mantiene el estilo de ilustración. La galería solo se reutiliza para Ilustración; los demás estilos se generan con el modelo. Son mejoras de instrucciones, no un generador de fotografías ni una garantía de calidad en cada generación.
+
+Referencias: [U²-Net y licencia del modelo](https://github.com/xuebinqin/U-2-Net), [distribución ONNX de U2NETP y suma publicada](https://github.com/danielgatis/rembg/blob/main/rembg/sessions/u2netp.py). El preprocesamiento emplea RGB 320×320, normalización ImageNet y reescala la máscara a la resolución original. El PNG conserva la orientación EXIF y combina la transparencia original con la máscara; no conserva metadatos de la foto.
+
 ## Licencia
 
 MIT. Ver [LICENSE](LICENSE).

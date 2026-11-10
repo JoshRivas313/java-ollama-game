@@ -5,6 +5,7 @@ import com.localagent.application.config.ModelPolicy;
 import com.localagent.application.dto.AgentOptions;
 import com.localagent.application.dto.CreatedImage;
 import com.localagent.application.dto.ModelReply;
+import com.localagent.application.dto.ImageStyle;
 import com.localagent.application.dto.Stage;
 import com.localagent.application.port.in.CreateImageUseCase;
 import com.localagent.application.port.out.ImageDrawerPort;
@@ -33,6 +34,11 @@ public class CreateImageUseCaseImpl implements CreateImageUseCase {
 
     @Override
     public CreatedImage create(String description, AgentOptions options) {
+        return create(description, options, ImageStyle.ILLUSTRATION);
+    }
+
+    @Override
+    public CreatedImage create(String description, AgentOptions options, ImageStyle style) {
         if (description == null || description.isBlank()) {
             throw new InvalidImageException("Describe qué quieres dibujar.");
         }
@@ -42,7 +48,8 @@ public class CreateImageUseCaseImpl implements CreateImageUseCase {
         AgentOptions opts = options == null ? AgentOptions.defaults() : options;
         modelPolicy.ensureAllowed(opts.model());   // antes de tocar al modelo
         long start = System.nanoTime();
-        ModelReply reply = gate.run(() -> drawer.draw(description.strip(), opts));
+        ModelReply reply = gate.run(() -> drawer.draw(description.strip(), opts,
+                style == null ? ImageStyle.ILLUSTRATION : style));
         long modelEnd = System.nanoTime();
         SvgSanitizer.Result safe = SvgSanitizer.sanitize(reply.text());
         long end = System.nanoTime();

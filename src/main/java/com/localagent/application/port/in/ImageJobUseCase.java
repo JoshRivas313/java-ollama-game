@@ -2,6 +2,7 @@ package com.localagent.application.port.in;
 
 import com.localagent.application.dto.AgentOptions;
 import com.localagent.application.dto.ImageJob;
+import com.localagent.application.dto.ImageStyle;
 
 import java.util.Optional;
 
@@ -13,6 +14,10 @@ public interface ImageJobUseCase {
 
     /** Empieza un dibujo y devuelve su id sin esperar al modelo. */
     String start(String description, AgentOptions options);
+
+    default String start(String description, AgentOptions options, ImageStyle style) {
+        return start(description, options);
+    }
 
     Optional<ImageJob> find(String id);
 

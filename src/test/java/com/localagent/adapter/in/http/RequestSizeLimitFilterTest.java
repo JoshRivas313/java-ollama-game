@@ -66,4 +66,12 @@ class RequestSizeLimitFilterTest {
         assertFalse(r.getStatus() == 413);
         verify(chain).doFilter(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
     }
+
+    @Test
+    void elRecorteDeFotosTieneSuPropioLimiteAntesDeLeerElCuerpo() throws Exception {
+        MockHttpServletResponse r = run("/api/images/remove-background",
+                new byte[com.localagent.application.usecase.RemoveBackgroundUseCaseImpl.MAX_BYTES + 1]);
+        assertEquals(413, r.getStatus());
+        verifyNoInteractions(chain);
+    }
 }

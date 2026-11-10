@@ -53,6 +53,7 @@ class ApiContractHttpTest {
     @MockitoBean EvaluateAgentUseCase evaluateAgent;
     @MockitoBean com.localagent.application.port.in.CreateImageUseCase createImage;
     @MockitoBean com.localagent.application.port.in.ImageJobUseCase imageJobs;
+    @MockitoBean com.localagent.application.port.in.RemoveBackgroundUseCase removeBackground;
     @MockitoBean com.localagent.application.port.in.TranscribeAudioUseCase transcribeAudio;
     @MockitoBean com.localagent.application.port.in.ReadReceiptUseCase readReceipt;
     @MockitoBean GetProductUseCase getProduct;
@@ -63,6 +64,32 @@ class ApiContractHttpTest {
 
     private ResultActions postJson(String path, String json) throws Exception {
         return mvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content(json));
+    }
+
+    @Test
+    void elRecorteDevuelveUnPngYElModeloEspecializado() throws Exception {
+        when(removeBackground.remove(any())).thenReturn(new com.localagent.application.dto.RemovedBackground(new byte[]{1, 2}, 1200));
+        mvc.perform(post("/api/images/remove-background").contentType("image/png").content(new byte[]{1}))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.pngBase64").value("AQI="))
+                .andExpect(jsonPath("$.model").value("u2netp · CPU local"))
+                .andExpect(jsonPath("$.executionTimeMs").value(1200));
+    }
+
+    @Test
+    void elRecorteInformaModeloSinPrepararYRechazaFormatosNoAdmitidos() throws Exception {
+        when(removeBackground.remove(any())).thenThrow(new com.localagent.application.exception.ModelUnavailableException("Prepara el recorte local.", null));
+        assertError(mvc.perform(post("/api/images/remove-background").contentType("image/jpeg").content(new byte[]{1})), 503, "MODEL_UNAVAILABLE");
+        assertError(mvc.perform(post("/api/images/remove-background").contentType("image/svg+xml").content("<svg/>")), 415, "UNSUPPORTED_MEDIA_TYPE");
+    }
+
+    @Test
+    void elEstiloSeEnviaAlCasoDeUsoYUnEstiloDesconocidoSeRechaza() throws Exception {
+        when(imageJobs.start(any(), any(), any())).thenReturn("icon-job");
+        postJson("/api/images/jobs", "{\"prompt\":\"una laptop\",\"style\":\"ICON\"}")
+                .andExpect(status().isAccepted()).andExpect(jsonPath("$.id").value("icon-job"));
+        org.mockito.Mockito.verify(imageJobs).start(org.mockito.ArgumentMatchers.eq("una laptop"), any(),
+                org.mockito.ArgumentMatchers.eq(com.localagent.application.dto.ImageStyle.ICON));
+        assertError(postJson("/api/images/jobs", "{\"prompt\":\"una laptop\",\"style\":\"UNKNOWN\"}"), 400, "MALFORMED_REQUEST");
     }
 
     private static ResultActions assertError(ResultActions r, int status, String code) throws Exception {

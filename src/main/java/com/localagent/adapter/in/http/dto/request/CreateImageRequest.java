@@ -1,6 +1,7 @@
 package com.localagent.adapter.in.http.dto.request;
 
 import com.localagent.application.usecase.CreateImageUseCaseImpl;
+import com.localagent.application.dto.ImageStyle;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
@@ -14,5 +15,9 @@ public record CreateImageRequest(
 
         @Schema(description = "Modelo a usar; si se omite, el configurado", example = "gemma4:e2b", nullable = true)
         @Size(max = 64, message = "el nombre del modelo es demasiado largo")
-        @Pattern(regexp = AgentQueryRequest.MODEL_PATTERN, message = "el nombre del modelo tiene un formato inválido") String model) {
+        @Pattern(regexp = AgentQueryRequest.MODEL_PATTERN, message = "el nombre del modelo tiene un formato inválido") String model,
+        @Schema(description = "Estilo: ILLUSTRATION, ICON o DIAGRAM; por defecto ILLUSTRATION")
+        ImageStyle style) {
+
+    public CreateImageRequest(String prompt, String model) { this(prompt, model, null); }
 }
