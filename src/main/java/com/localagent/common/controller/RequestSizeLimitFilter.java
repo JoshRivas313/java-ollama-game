@@ -4,7 +4,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.localagent.common.controller.dto.ErrorCode;
 import com.localagent.common.controller.dto.ErrorResponse;
 import com.localagent.voice.service.TranscribeAudioUseCaseImpl;
-import com.localagent.image.service.RemoveBackgroundUseCaseImpl;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -20,7 +19,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
 /**
- * Rechaza antes de leerlo un cuerpo demasiado grande en las rutas de audio y fotos. Spring leería
+ * Rechaza antes de leerlo un cuerpo demasiado grande en las rutas de audio. Spring leería
  * el cuerpo entero a memoria para un {@code byte[]}: sin este tope, un cliente podría enviar cientos de megas a una
  * aplicación que corre en una laptop. Exige Content-Length: un cuerpo de tamaño desconocido no se puede acotar de antemano.
  */
@@ -39,10 +38,8 @@ public class RequestSizeLimitFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
-        boolean photo = request.getRequestURI().equals("/api/images/remove-background");
-        if (request.getRequestURI().startsWith(VOICE_PREFIX) || photo) {
-            int maximum = photo ? RemoveBackgroundUseCaseImpl.MAX_BYTES
-                    : TranscribeAudioUseCaseImpl.MAX_BYTES;
+        if (request.getRequestURI().startsWith(VOICE_PREFIX)) {
+            int maximum = TranscribeAudioUseCaseImpl.MAX_BYTES;
             long length = request.getContentLengthLong();
             if (length < 0 || length > maximum) {
                 response.setStatus(HttpStatus.PAYLOAD_TOO_LARGE.value());

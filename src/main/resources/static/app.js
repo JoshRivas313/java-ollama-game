@@ -1,7 +1,7 @@
 (() => {
   const $ = (id) => document.getElementById(id);
   const root = document.documentElement;
-  const TABS = ["ask", "receipt", "image", "background"];
+  const TABS = ["ask", "receipt", "image"];
   let activeTask = "ask", taskBusy = false;
   const taskResults = new Map();
   const SUGGESTIONS = [
@@ -492,8 +492,7 @@
   // El modelo atiende una cosa a la vez y hay un solo resultado: mientras una tarea corre, las demás no se pueden lanzar.
   function lockModel(locked) {
     taskBusy = locked;
-    ["send", "receipt-read", "image-draw", "background-file", "image-style", "model"].forEach((id) => { $(id).disabled = locked; });
-    $("background-remove").disabled = locked || !validPhoto(selectedPhoto());
+    ["send", "receipt-read", "image-draw", "image-style", "model"].forEach((id) => { $(id).disabled = locked; });
     TABS.forEach((t) => { $("tab-" + t).disabled = locked; });
     $("task-busy-note").hidden = !locked;
     $("rec").disabled = locked || !voiceSupported() || transcribing;
@@ -797,90 +796,12 @@
   $("image-ex2").onclick = () => { $("image-text").value = IMAGE_EXAMPLES.inventario; };
   $("image-ex3").onclick = () => { $("image-text").value = IMAGE_EXAMPLES.sinInternet; };
 
-  const photoData = (file) => new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result);
-    reader.onerror = () => reject(new Error("No se pudo leer la foto."));
-    reader.readAsDataURL(file);
-  });
-  const selectedPhoto = () => $("background-file").files && $("background-file").files[0];
-  const validPhoto = (file) => file && ["image/png", "image/jpeg"].includes(file.type) && file.size > 0 && file.size <= 6 * 1024 * 1024;
-  let photoRevision = 0;
-  $("background-file").onchange = async () => {
-    const revision = ++photoRevision;
-    const file = selectedPhoto();
-    const preview = $("background-preview");
-    preview.hidden = true; preview.src = "";
-    $("background-upload-symbol").hidden = false;
-    $("background-remove").disabled = true;
-    if (activeTask === "background") $("result").replaceChildren();
-    taskResults.delete("background");
-    if (!file) { $("background-selection").textContent = "Todavía no has seleccionado una foto."; return; }
-    if (!validPhoto(file)) {
-      $("background-selection").textContent = "Elige una foto PNG o JPEG de hasta 6 MB. Este archivo no se puede procesar.";
-      announce("El archivo seleccionado no se puede procesar."); return;
-    }
-    $("background-selection").textContent = file.name + " · " + (file.size / 1024 / 1024).toFixed(1) + " MB";
-    try {
-      const uri = await photoData(file);
-      if (revision !== photoRevision) return;
-      preview.src = uri; preview.hidden = false;
-      $("background-upload-symbol").hidden = true;
-      $("background-remove").disabled = taskBusy;
-      announce("Foto seleccionada. Ya puedes quitar el fondo.");
-    } catch (_) {
-      if (revision === photoRevision) $("background-selection").textContent = "No se pudo leer la foto. Elige otro archivo.";
-    }
-  };
   const STYLE_HELP = {
     ILLUSTRATION: "Una escena con un protagonista y un fondo sencillo.",
     ICON: "Un objeto centrado y sin texto, con una silueta fácil de reconocer.",
     DIAGRAM: "Hasta cuatro bloques conectados, con etiquetas breves."
   };
   $("image-style").onchange = () => { $("image-style-help").textContent = STYLE_HELP[$("image-style").value] || STYLE_HELP.ILLUSTRATION; };
-  let removingBackground = false;
-  $("background-remove").onclick = async () => {
-    if (removingBackground || taskBusy) return;
-    selectTab("background", false);
-    const out = $("result");
-    const file = selectedPhoto();
-    const warn = (message) => {
-      const box = el("p", "callout", message); box.setAttribute("role", "alert"); out.replaceChildren(box);
-      announce(message);
-    };
-    if (!file) { warn("Selecciona primero una foto PNG o JPEG."); return; }
-    if (!validPhoto(file)) {
-      warn("Selecciona una foto PNG o JPEG de hasta 6 MB."); return;
-    }
-    removingBackground = true; lockModel(true); out.setAttribute("aria-busy", "true");
-    out.replaceChildren(el("p", "waiting", "Quitando el fondo en tu laptop con un modelo especializado…"));
-    announce("Quitando el fondo. La foto se procesa en tu laptop.");
-    try {
-      const original = await photoData(file);
-      const r = await api("/api/images/remove-background", {
-        method: "POST", headers: { "Content-Type": file.type }, body: file
-      });
-      if (!r.pngBase64) throw new Error("No se recibió una imagen recortada.");
-      const uri = "data:image/png;base64," + r.pngBase64;
-      const picture = (title, src) => {
-        const img = el("img", "cutout-photo"); img.src = src; img.alt = title;
-        return el("figure", "cutout-figure", null, img, el("figcaption", "", title));
-      };
-      const download = el("a", "btn btn-primary", "Descargar PNG transparente");
-      download.href = uri; download.download = "foto-sin-fondo.png";
-      out.replaceChildren(el("section", "cutout-result", null,
-        el("h2", "", "Fondo eliminado"),
-        el("p", "meta", r.model + " · " + fmtSecs(r.executionTimeMs) + " · sin enviar la foto a internet"),
-        el("div", "cutout-comparison", null, picture("Original", original), picture("Sin fondo · transparencia", uri)),
-        el("p", "hint", "Revisa los bordes: cabello, cristales y fondos complejos pueden necesitar retoques."), download));
-      announce("Foto lista. Compara el resultado y descarga el PNG transparente.");
-    } catch (e) {
-      warn(e.code === "MODEL_UNAVAILABLE" ? e.message : "No se pudo quitar el fondo. " + (e.code ? describeError(e).title : e.message));
-    } finally {
-      removingBackground = false; lockModel(false); out.setAttribute("aria-busy", "false");
-      out.scrollIntoView({ block: "nearest" }); out.focus({ preventScroll: true });
-    }
-  };
 
   async function ask() {
     if (taskBusy) return;
@@ -966,7 +887,6 @@
       $("tab-" + t).tabIndex = on ? 0 : -1;
       $("panel-" + t).hidden = !on;
     });
-    $("model-options").hidden = name === "background";
     if (focus) $("tab-" + name).focus();
   }
   TABS.forEach((t, i) => {
@@ -980,7 +900,6 @@
   });
 
   selectTab("ask", false);
-  $("background-remove").disabled = !validPhoto(selectedPhoto());
 
   refreshNet();
   if (servedByBackend) {

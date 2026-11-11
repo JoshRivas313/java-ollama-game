@@ -76,48 +76,6 @@ function json(body, status = 200) {
 }
 const tick = () => new Promise((r) => setImmediate(r));
 
-test("quitar fondo requiere una foto válida antes de llamar al servidor", async () => {
-  const app = load();
-  await tick();
-  await dom(app, "background-remove").onclick();
-  assert.match(dom(app, "result").textContent, /Selecciona primero/);
-  dom(app, "background-file").files = [{ type: "image/svg+xml", size: 10 }];
-  await dom(app, "background-remove").onclick();
-  assert.match(dom(app, "result").textContent, /PNG o JPEG/);
-  assert.ok(!app.fetched.includes("/api/images/remove-background"));
-});
-
-test("quitar fondo muestra antes y después y descarga un PNG transparente sin sumar tokens", async () => {
-  const app = load({ fetchImpl: async (url, opts) => {
-    if (url === "/api/images/remove-background") {
-      assert.equal(opts.headers["Content-Type"], "image/png");
-      return json({ pngBase64: "resultado", model: "u2netp · CPU local", executionTimeMs: 1200 });
-    }
-    return json({ status: "READY", content: [] });
-  } });
-  await tick();
-  dom(app, "background-file").files = [{ type: "image/png", size: 10 }];
-  await dom(app, "background-remove").onclick();
-  const result = dom(app, "result");
-  assert.match(result.textContent, /Fondo eliminado.*Original.*Sin fondo/s);
-  const download = all(result).find((n) => n.download === "foto-sin-fondo.png");
-  assert.equal(download.href, "data:image/png;base64,resultado");
-  assert.equal(dom(app, "send").disabled, false);
-  assert.equal(result.getAttribute("aria-busy"), "false");
-  assert.doesNotMatch(result.textContent, /tokens/);
-});
-
-test("un recorte sin modelo preparado informa el paso necesario y libera los controles", async () => {
-  const app = load({ fetchImpl: async (url) => url === "/api/images/remove-background"
-    ? json({ error: "MODEL_UNAVAILABLE", message: "Prepara el modelo local siguiendo README." }, 503)
-    : json({ status: "READY", content: [] }) });
-  await tick();
-  dom(app, "background-file").files = [{ type: "image/jpeg", size: 10 }];
-  await dom(app, "background-remove").onclick();
-  assert.match(dom(app, "result").textContent, /Prepara el modelo local/);
-  assert.equal(dom(app, "background-remove").disabled, false);
-});
-
 test("servida por el backend consulta el estado, los productos y las órdenes", async () => {
   const app = load({
     fetchImpl: async (url) => String(url).includes("/status") ? json({ status: "READY", model: "gemma4:e4b" })
@@ -1201,7 +1159,7 @@ test("los tres ejemplos cargan una descripción sobre el tema de la charla y de 
 });
 
 // ---------- una sola pantalla de resultado para las tres tareas: pestañas + pasos con tokens ----------
-const TABS = ["ask", "receipt", "image", "background"];
+const TABS = ["ask", "receipt", "image"];
 const shown = (app) => TABS.filter((t) => !dom(app, "panel-" + t).hidden);
 const selected = (app) => TABS.filter((t) => dom(app, "tab-" + t).getAttribute("aria-selected") === "true");
 const stepTitles = (app) => all(dom(app, "result")).filter((n) => n.tagName === "h3").map((n) => n.textContent);
@@ -1224,27 +1182,10 @@ test("cada pestaña conserva su resultado sin mostrarlo en otra tarea", async ()
   await tick();
   await ask(app, "una pregunta");
   const original = dom(app, "result").children[0];
-  dom(app, "tab-background").onclick();
-  assert.equal(dom(app, "result").children.length, 0, "no aparece la respuesta del chat en Quitar fondo");
-  assert.equal(dom(app, "model-options").hidden, true, "Gemma no es una opción del recorte");
+  dom(app, "tab-receipt").onclick();
+  assert.equal(dom(app, "result").children.length, 0, "no aparece la respuesta del chat en Leer boleta");
   dom(app, "tab-ask").onclick();
   assert.equal(dom(app, "result").children[0], original, "se conserva la respuesta al volver");
-  assert.equal(dom(app, "model-options").hidden, false);
-});
-
-test("seleccionar una foto muestra la vista previa y habilita el recorte; un archivo inválido lo deshabilita", async () => {
-  const app = load();
-  await tick();
-  assert.equal(dom(app, "background-remove").disabled, true);
-  dom(app, "background-file").files = [{ name: "producto.png", type: "image/png", size: 1024 }];
-  await dom(app, "background-file").onchange();
-  assert.equal(dom(app, "background-preview").hidden, false);
-  assert.match(dom(app, "background-selection").textContent, /producto.png/);
-  assert.equal(dom(app, "background-remove").disabled, false);
-  dom(app, "background-file").files = [{ name: "documento.svg", type: "image/svg+xml", size: 1024 }];
-  await dom(app, "background-file").onchange();
-  assert.equal(dom(app, "background-preview").hidden, true);
-  assert.equal(dom(app, "background-remove").disabled, true);
 });
 
 test("una tarea en curso impide cambiar a otra pestaña y recupera las opciones al terminar", async () => {
@@ -1256,13 +1197,13 @@ test("una tarea en curso impide cambiar a otra pestaña y recupera las opciones 
   await tick();
   dom(app, "msg").value = "consulta lenta";
   const pending = dom(app, "send").onclick();
-  assert.equal(dom(app, "tab-background").disabled, true);
-  dom(app, "tab-background").onclick();
+  assert.equal(dom(app, "tab-receipt").disabled, true);
+  dom(app, "tab-receipt").onclick();
   assert.deepEqual(selected(app), ["ask"]);
   release(); await pending;
-  assert.equal(dom(app, "tab-background").disabled, false);
-  dom(app, "tab-background").onclick();
-  assert.deepEqual(selected(app), ["background"]);
+  assert.equal(dom(app, "tab-receipt").disabled, false);
+  dom(app, "tab-receipt").onclick();
+  assert.deepEqual(selected(app), ["receipt"]);
 });
 
 test("las flechas, Inicio y Fin cambian de pestaña y llevan el foco; otra tecla no hace nada", async () => {
@@ -1275,17 +1216,15 @@ test("las flechas, Inicio y Fin cambian de pestaña y llevan el foco; otra tecla
   key(app, "receipt", "ArrowRight");
   assert.deepEqual(shown(app), ["image"]);
   key(app, "image", "ArrowRight");
-  assert.deepEqual(shown(app), ["background"]);
-  key(app, "background", "ArrowRight");
   assert.deepEqual(shown(app), ["ask"], "da la vuelta al final");
   key(app, "ask", "ArrowLeft");
-  assert.deepEqual(shown(app), ["background"], "y al principio");
+  assert.deepEqual(shown(app), ["image"], "y al principio");
   key(app, "image", "Home");
   assert.deepEqual(shown(app), ["ask"]);
   key(app, "ask", "End");
-  assert.deepEqual(shown(app), ["background"]);
-  assert.equal(key(app, "background", "a"), false, "las demás teclas siguen funcionando con normalidad");
-  assert.deepEqual(shown(app), ["background"]);
+  assert.deepEqual(shown(app), ["image"]);
+  assert.equal(key(app, "image", "a"), false, "las demás teclas siguen funcionando con normalidad");
+  assert.deepEqual(shown(app), ["image"]);
 });
 
 test("la boleta se muestra con los mismos pasos que una pregunta: lectura, verificación, resultado y consumo", async () => {

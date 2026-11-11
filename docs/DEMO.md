@@ -14,7 +14,7 @@ tamaños de modelo y el Wi-Fi apagado. Todo lo demás es extra: si algo falla en
 | Salida estructurada | «Leer boleta»: texto desordenado a objetos tipados verificados por el servidor | Pestaña Leer boleta |
 | Cuando el agente falla | `POST /api/agent/evaluate` con `runs` y el caso «repón hasta 2 unidades» (ver abajo) | Swagger o `curl` |
 | Tamaños de modelo | Tabla e2b frente a e4b de `docs/LATENCIA.md` y la diapositiva 2 | Diapositivas |
-| Extras (solo si sobra tiempo) | Voz, dibujo SVG y quitar fondo | Pestañas respectivas |
+| Extras (solo si sobra tiempo) | Voz y dibujo SVG | Pestañas respectivas |
 
 Regla para el escenario: los extras se muestran **ya generados** (dibujo descargado, foto procesada antes) y no se esperan en vivo.
 
@@ -117,18 +117,6 @@ espera.
   salir de la laptop.
 - Cancelar no libera al modelo al instante: hasta que termine el dibujo, las preguntas recibirán "el modelo está ocupado".
 - Evita pedir logos con texto: sale pisado.
-
-## Quitar fondo (opcional, demostración visual)
-
-Antes de la charla prepara Python, las dependencias y `models/u2netp.onnx` siguiendo README. Lleva los scripts y el entorno junto con el JAR; la aplicación no descarga nada al procesar una foto.
-
-1. Abre **Quitar fondo** y selecciona una foto PNG o JPEG (hasta 6 MB y 12 megapíxeles).
-2. Pulsa **Quitar fondo**, compara Original / Sin fondo y descarga el PNG transparente.
-3. Repite con internet desconectado. Comprueba que el PNG conserva las dimensiones y tiene transparencia real.
-
-En una prueba del 30 de octubre de 2026, una foto de 1280×720 tardó entre 1,9 y 2,4 s en esta laptop (tres procesamientos). No es una garantía para otras fotos. U2NETP es un modelo pequeño: ensaya bordes y objetos complicados antes de mostrarlo.
-
-Qué explicar: **este botón ejecuta un modelo especializado de segmentación en CPU; no usa Gemma ni demuestra selección automática de herramientas**. La selección de herramientas se demuestra en Preguntar con el inventario. Así se distingue un agente de una tarea de visión local.
 
 Los dibujos ahora ofrecen Ilustración, Icono y Diagrama. Solo Ilustración reutiliza la galería. Un icono nuevo de una laptop con candado se generó correctamente con Gemma en 47,8 s en la prueba del mismo día; sigue siendo un SVG geométrico, no una foto. Cambiar las instrucciones no garantiza calidad en todos los casos.
 

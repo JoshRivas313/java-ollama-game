@@ -55,7 +55,6 @@ class AgentStreamHttpTest {
     @MockitoBean EvaluateAgentUseCase evaluateAgent;
     @MockitoBean CreateImageUseCase createImage;
     @MockitoBean com.localagent.image.service.ImageJobUseCase imageJobs;
-    @MockitoBean com.localagent.image.service.RemoveBackgroundUseCase removeBackground;
     @MockitoBean TranscribeAudioUseCase transcribeAudio;
     @MockitoBean ReadReceiptUseCase readReceipt;
     @MockitoBean GetProductUseCase getProduct;

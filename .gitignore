@@ -5,6 +5,3 @@ target/
 .idea/
 .vscode/
 *.iml
-models/*.onnx
-scripts/__pycache__/
-.venv-background/
