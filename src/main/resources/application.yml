@@ -64,10 +64,6 @@ spring:
           keep-alive: ${OLLAMA_KEEP_ALIVE:30m}
 
 agent:
-  background:
-    python: ${BACKGROUND_PYTHON:python}
-    worker: ${BACKGROUND_WORKER:scripts/remove_background.py}
-    model: ${BACKGROUND_MODEL:models/u2netp.onnx}
   warmup:
     # Al arrancar, una llamada mínima carga el modelo en memoria para que ninguna persona pague esa carga en su primera pregunta.
     enabled: ${AGENT_WARMUP:true}

@@ -26,7 +26,7 @@ corrida**, en este equipo; no son percentiles ni una garantía.
 | Evaluación | `runs=2` con «repón hasta 2 unidades»; `runs=9` se rechaza con 400 | veredicto `UNNECESSARY_TOOL` ×2 |
 | Boleta | la que cuadra: 3 líneas, sin avisos (8,8 s). La del delivery: avisa «suman 1200, dice 1215» (5,9 s) | correcto |
 | Voz | un WAV de 16 kHz con voz sintética de Windows se transcribe exacto (0,7 s); un audio inválido da 422 | correcto |
-| Quitar fondo | PNG RGBA del mismo tamaño, 81 % de los píxeles transparentes y el objeto central opaco (0,9–1,0 s) | correcto |
+| Quitar fondo | (función retirada después de esta prueba: dependía de Python y no está en el alcance de la charla) | retirada |
 | Errores | modelo no permitido 422, mensaje vacío 400, producto inexistente 404 | correcto |
 | Dibujo | trabajo en segundo plano: 202 en 14 ms, terminado en 27 s, SVG sin `script`, eventos ni recursos externos | correcto |
 

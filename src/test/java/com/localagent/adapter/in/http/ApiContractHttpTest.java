@@ -53,7 +53,6 @@ class ApiContractHttpTest {
     @MockitoBean EvaluateAgentUseCase evaluateAgent;
     @MockitoBean com.localagent.image.service.CreateImageUseCase createImage;
     @MockitoBean com.localagent.image.service.ImageJobUseCase imageJobs;
-    @MockitoBean com.localagent.image.service.RemoveBackgroundUseCase removeBackground;
     @MockitoBean com.localagent.voice.service.TranscribeAudioUseCase transcribeAudio;
     @MockitoBean com.localagent.receipt.service.ReadReceiptUseCase readReceipt;
     @MockitoBean GetProductUseCase getProduct;
@@ -64,22 +63,6 @@ class ApiContractHttpTest {
 
     private ResultActions postJson(String path, String json) throws Exception {
         return mvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content(json));
-    }
-
-    @Test
-    void elRecorteDevuelveUnPngYElModeloEspecializado() throws Exception {
-        when(removeBackground.remove(any())).thenReturn(new com.localagent.image.service.RemovedBackground(new byte[]{1, 2}, 1200));
-        mvc.perform(post("/api/images/remove-background").contentType("image/png").content(new byte[]{1}))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.pngBase64").value("AQI="))
-                .andExpect(jsonPath("$.model").value("u2netp · CPU local"))
-                .andExpect(jsonPath("$.executionTimeMs").value(1200));
-    }
-
-    @Test
-    void elRecorteInformaModeloSinPrepararYRechazaFormatosNoAdmitidos() throws Exception {
-        when(removeBackground.remove(any())).thenThrow(new com.localagent.common.service.ModelUnavailableException("Prepara el recorte local.", null));
-        assertError(mvc.perform(post("/api/images/remove-background").contentType("image/jpeg").content(new byte[]{1})), 503, "MODEL_UNAVAILABLE");
-        assertError(mvc.perform(post("/api/images/remove-background").contentType("image/svg+xml").content("<svg/>")), 415, "UNSUPPORTED_MEDIA_TYPE");
     }
 
     @Test
