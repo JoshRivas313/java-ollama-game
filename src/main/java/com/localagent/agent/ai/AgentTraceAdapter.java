@@ -29,6 +29,7 @@ public class AgentTraceAdapter implements AgentTracePort {
         boolean attemptedWrite;
         final long startNanos = System.nanoTime();
         final List<AgentTrace.ToolCall> calls = new ArrayList<>();
+        final List<com.localagent.agent.service.ToolDetail> details = new ArrayList<>();
         final ProgressListener listener;
 
         State(ProgressListener listener) {
@@ -79,6 +80,15 @@ public class AgentTraceAdapter implements AgentTracePort {
     }
 
     @Override
+    public void toolDetail(String tool, java.util.Map<String, Object> arguments, Object result, boolean failed) {
+        State s = current.get();
+        if (s != null) {
+            s.details.add(new com.localagent.agent.service.ToolDetail(tool, arguments == null ? java.util.Map.of() : arguments, result, failed,
+                    (System.nanoTime() - s.startNanos) / 1_000_000));
+        }
+    }
+
+    @Override
     public AgentTrace end() {
         State s = current.get();
         current.remove();
@@ -87,6 +97,6 @@ public class AgentTraceAdapter implements AgentTracePort {
         }
         log.info("Consulta finalizada. Tools usadas: {}", s.tools);
         return new AgentTrace(List.copyOf(s.tools), new LinkedHashMap<>(s.results), List.copyOf(s.errors), s.attemptedWrite,
-                List.copyOf(s.calls));
+                List.copyOf(s.calls), List.copyOf(s.details));
     }
 }

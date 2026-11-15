@@ -44,6 +44,16 @@ public class BattleUseCaseImpl implements BattleUseCase {
     }
 
     @Override
+    public BattleView playerItem(String item) {
+        Battle battle = store.current().orElseThrow(BattleNotFoundException::new);
+        com.localagent.arena.model.Item parsed = com.localagent.arena.model.Item.parse(item).orElseThrow(() -> new IllegalMoveException(
+                "Objeto desconocido «%s». Los objetos son: botiquin y batido".formatted(item)));
+        battle.useItem(Side.PLAYER, parsed);
+        store.save(battle);
+        return BattleView.of(battle);
+    }
+
+    @Override
     public Scoreboard scoreboard() {
         return results.scoreboard();
     }

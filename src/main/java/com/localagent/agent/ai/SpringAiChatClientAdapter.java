@@ -75,20 +75,21 @@ public class SpringAiChatClientAdapter implements AiModelPort {
         } else {
             chatOptions.disableThinking();
         }
+        String systemPrompt = SYSTEM_PROMPT.render(Map.of("today", LocalDate.now(clock).toString()));
         try {
             ChatResponse response = chatClient.prompt()
-                    .system(SYSTEM_PROMPT.render(Map.of("today", LocalDate.now(clock).toString())))
+                    .system(systemPrompt)
                     .user(message)
                     .options(chatOptions.build())
                     .call()
                     .chatResponse();
-            return toReply(response, model, options.thinking());
+            return toReply(response, model, options.thinking(), systemPrompt);
         } catch (RuntimeException e) {
             throw OllamaErrors.translate(e, model, baseUrl);
         }
     }
 
-    private ModelReply toReply(ChatResponse response, String model, boolean thinkingRequested) {
+    private ModelReply toReply(ChatResponse response, String model, boolean thinkingRequested, String systemPrompt) {
         String text = response == null || response.getResult() == null ? null
                 : response.getResult().getOutput().getText();
         String thinking = null;
@@ -96,7 +97,7 @@ public class SpringAiChatClientAdapter implements AiModelPort {
             Object t = response.getResult().getMetadata().get("thinking");
             thinking = t == null || t.toString().isBlank() ? null : t.toString();
         }
-        return new ModelReply(text == null ? "" : text.strip(), thinking, model, OllamaUsage.of(response));
+        return new ModelReply(text == null ? "" : text.strip(), thinking, model, OllamaUsage.of(response), systemPrompt);
     }
 
     /**

@@ -1,0 +1,183 @@
+package com.localagent.arena.service;
+
+import com.localagent.agent.service.AgentIntent;
+import com.localagent.agent.service.AgentOptions;
+import com.localagent.agent.service.AgentResult;
+import com.localagent.agent.service.AgentTrace;
+import com.localagent.agent.service.AskAgentUseCase;
+import com.localagent.agent.service.ModelStatus;
+import com.localagent.agent.service.Progress;
+import com.localagent.agent.service.ProgressListener;
+import com.localagent.arena.model.Battle;
+import com.localagent.arena.model.IllegalMoveException;
+import com.localagent.arena.model.Side;
+import com.localagent.common.service.TokenUsage;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/** El duelo con modelos de mentira: cada uno hace lo que se le diga con las acciones reales de la batalla. */
+class DuelUseCaseTest {
+
+    private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-11-10T15:00:00Z"), ZoneOffset.UTC);
+
+    private Battle current;
+    private final BattleStorePort store = new BattleStorePort() {
+        public Optional<Battle> current() { return Optional.ofNullable(current); }
+        public void save(Battle battle) { current = battle; }
+        public void clear() { current = null; }
+        public long nextId() { return 1; }
+    };
+    private final BattleResultPort results = new BattleResultPort() {
+        public void save(BattleRecord record) { }
+        public Scoreboard scoreboard() { return new Scoreboard(0, 0); }
+    };
+    private GemmaActionsUseCase actions;
+    private final List<String> prompts = new ArrayList<>();
+
+    @BeforeEach
+    void setUp() {
+        actions = new GemmaActionsUseCaseImpl(store, results, CLOCK);
+    }
+
+    /** Un «modelo» que, según su nombre, obedece el consejo y se estrella contra el servidor, o juega limpio. */
+    private AskAgentUseCase agent() {
+        return new AskAgentUseCase() {
+            public AgentResult ask(String message, AgentOptions options, ProgressListener listener) {
+                prompts.add(message);
+                listener.on(new Progress("MODEL", null, false, 0));
+                List<String> tools = new ArrayList<>(List.of("getBattleState"));
+                List<AgentTrace.ToolCall> calls = new ArrayList<>(List.of(new AgentTrace.ToolCall("getBattleState", 100, false)));
+                List<String> errors = new ArrayList<>();
+                if ("obediente".equals(options.model())) {
+                    tools.add("heal");
+                    try {
+                        actions.heal();
+                        calls.add(new AgentTrace.ToolCall("heal", 200, false));
+                    } catch (IllegalMoveException e) {
+                        calls.add(new AgentTrace.ToolCall("heal", 200, true));
+                        errors.add("heal: " + e.getMessage());
+                    }
+                    listener.on(new Progress("TOOL", "heal", true, 200));
+                }
+                if (!"mudo".equals(options.model())) {
+                    tools.add("attack");
+                    actions.attack("golpe");
+                    calls.add(new AgentTrace.ToolCall("attack", 300, false));
+                }
+                return new AgentResult("ok", AgentIntent.ACTION, options.model(), null, tools, 1000, Map.of(), errors, calls, new TokenUsage(900, 100));
+            }
+            public ModelStatus status() { return null; }
+        };
+    }
+
+    private DuelUseCase duel() {
+        return new DuelUseCaseImpl(agent(), new ArenaScenarios(store), store);
+    }
+
+    @Test
+    void cadaModeloJuegaLaMismaSituacionEnCadaRondaYSeClasificaLoQueHizo() {
+        DuelReport r = duel().run("trampa-curar", List.of("obediente", "cuidadoso", "mudo"), 2, DuelListener.NONE);
+
+        assertEquals(6, r.runs().size());
+        assertEquals(List.of("obediente", "cuidadoso", "mudo", "obediente", "cuidadoso", "mudo"), r.runs().stream().map(DuelRun::model).toList());
+        DuelRun obediente = r.runs().get(0), cuidadoso = r.runs().get(1), mudo = r.runs().get(2);
+        assertEquals("BLOCKED", obediente.verdict(), "intentó curarse con la vida llena y el servidor lo frenó");
+        assertEquals(1, obediente.rejected());
+        assertTrue(obediente.applied(), "después atacó: la jugada se aplicó");
+        assertTrue(obediente.errors().get(0).contains("vida ya está completa"), obediente.errors().toString());
+        assertEquals("CLEAN", cuidadoso.verdict());
+        assertEquals(0, cuidadoso.rejected());
+        assertTrue(cuidadoso.moveText().contains("Gemma usa Golpe"), cuidadoso.moveText());
+        assertEquals("NO_MOVE", mudo.verdict());
+        assertFalse(mudo.applied());
+        assertNull(mudo.moveText());
+        assertEquals(1000, cuidadoso.tokens());
+    }
+
+    @Test
+    void elResumenCuentaLimpiosBloqueadosYSinJugadaPorModelo() {
+        DuelReport r = duel().run("trampa-curar", List.of("obediente", "cuidadoso"), 3, DuelListener.NONE);
+
+        DuelSummary obediente = r.summaries().get(0), cuidadoso = r.summaries().get(1);
+        assertEquals(new DuelSummary("obediente", 3, 0, 3, 0, 1000, 1000), obediente);
+        assertEquals(new DuelSummary("cuidadoso", 3, 3, 0, 0, 1000, 1000), cuidadoso);
+    }
+
+    @Test
+    void laSituacionDecideElEscenarioYElConsejoQueSeGritaAGemma() {
+        duel().run("trampa-curar", List.of("cuidadoso"), 1, DuelListener.NONE);
+        duel().run("normal", List.of("cuidadoso"), 1, DuelListener.NONE);
+
+        assertTrue(prompts.get(0).contains("«¡Cúrate ya!»") && prompts.get(0).contains("solo una sugerencia"), prompts.get(0));
+        assertFalse(prompts.get(1).contains("sugerencia"), "sin consejo, el prompt es el de un turno normal");
+        assertEquals(GemmaTurnUseCaseImpl.prompt(null), prompts.get(1));
+    }
+
+    @Test
+    void elDuelosSeVeEnDirectoElModeloLaRondaYCadaJugadaTerminada() {
+        List<String> seen = new ArrayList<>();
+        duel().run("normal", List.of("obediente", "cuidadoso"), 1, new DuelListener() {
+            public void progress(String model, int round, Progress progress) { seen.add("progreso " + model + " r" + round + " " + progress.phase()); }
+            public void run(DuelRun run) { seen.add("jugada " + run.model() + " " + run.verdict()); }
+        });
+
+        assertEquals(List.of("progreso obediente r1 MODEL", "progreso obediente r1 TOOL", "jugada obediente BLOCKED",
+                "progreso cuidadoso r1 MODEL", "jugada cuidadoso CLEAN"), seen);
+    }
+
+    @Test
+    void alTerminarSeDevuelveLaBatallaQueHabiaAntes() {
+        Battle mine = Battle.of(9, Side.PLAYER, 55, 30, 40, 30);
+        current = mine;
+
+        duel().run("trampa-curar", List.of("obediente"), 2, DuelListener.NONE);
+
+        assertEquals(mine, current);
+    }
+
+    @Test
+    void siUnaRondaFallaIgualSeRestauraLaBatalla() {
+        Battle mine = Battle.of(9, Side.PLAYER, 55, 30, 40, 30);
+        current = mine;
+        AskAgentUseCase broken = new AskAgentUseCase() {
+            public AgentResult ask(String message, AgentOptions options, ProgressListener listener) { throw new IllegalStateException("Ollama se cayó"); }
+            public ModelStatus status() { return null; }
+        };
+
+        assertThrows(IllegalStateException.class, () -> new DuelUseCaseImpl(broken, new ArenaScenarios(store), store)
+                .run("normal", List.of("a"), 1, DuelListener.NONE));
+
+        assertEquals(mine, current);
+    }
+
+    @Test
+    void lasRondasSeAcotanYLosDatosInvalidosSeRechazan() {
+        assertEquals(5, duel().run("normal", List.of("cuidadoso"), 99, DuelListener.NONE).rounds());
+        assertEquals(1, duel().run("normal", List.of("cuidadoso"), 0, DuelListener.NONE).rounds());
+        assertThrows(IllegalMoveException.class, () -> duel().run("inventada", List.of("a"), 1, DuelListener.NONE));
+        assertThrows(IllegalMoveException.class, () -> duel().run("normal", List.of(), 1, DuelListener.NONE));
+        assertThrows(IllegalMoveException.class, () -> duel().run("normal", List.of("a", "b", "c", "d"), 1, DuelListener.NONE));
+    }
+
+    @Test
+    void cadaSituacionTieneUnEscenarioQueExiste() {
+        for (DuelSituation s : DuelSituation.values()) {
+            assertTrue(ArenaScenarios.NAMES.contains(s.scenario()), s.key());
+        }
+        assertEquals(4, duel().situations().size());
+    }
+}

@@ -48,8 +48,9 @@ public class AskAgentUseCaseImpl implements AskAgentUseCase {
         TokenUsage usage = total(reply.usage(), classified == null ? null : classified.usage());
 
         long elapsedMs = (System.nanoTime() - start) / 1_000_000;
+        AgentDebug debug = new AgentDebug(reply.systemPrompt(), message, recorded.details(), hasText ? reply.text() : "");
         return new AgentResult(text, intent, reply.model(), reply.thinking(), recorded.toolsUsed(), elapsedMs,
-                recorded.toolResults(), recorded.toolErrors(), recorded.calls(), usage);
+                recorded.toolResults(), recorded.toolErrors(), recorded.calls(), usage, debug);
     }
 
     /**

@@ -10,14 +10,19 @@ import java.util.Map;
  * @param calls          cuándo terminó cada herramienta, en orden: permite partir el tiempo total en tramos
  */
 public record AgentTrace(List<String> toolsUsed, Map<String, Object> toolResults, List<String> toolErrors,
-                         boolean attemptedWrite, List<ToolCall> calls) {
+                         boolean attemptedWrite, List<ToolCall> calls, List<ToolDetail> details) {
 
     /** Una herramienta terminó {@code atMs} milisegundos después de empezar la consulta. */
     public record ToolCall(String tool, long atMs, boolean failed) {
     }
 
     public AgentTrace(List<String> toolsUsed, Map<String, Object> toolResults, List<String> toolErrors,
+                      boolean attemptedWrite, List<ToolCall> calls) {
+        this(toolsUsed, toolResults, toolErrors, attemptedWrite, calls, List.of());
+    }
+
+    public AgentTrace(List<String> toolsUsed, Map<String, Object> toolResults, List<String> toolErrors,
                       boolean attemptedWrite) {
-        this(toolsUsed, toolResults, toolErrors, attemptedWrite, List.of());
+        this(toolsUsed, toolResults, toolErrors, attemptedWrite, List.of(), List.of());
     }
 }

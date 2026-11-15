@@ -10,9 +10,13 @@ import com.localagent.common.service.TokenUsage;
  * @param model    modelo que realmente respondió
  * @param usage    tokens consumidos por la consulta; null si el modelo no los informó
  */
-public record ModelReply(String text, String thinking, String model, TokenUsage usage) {
+public record ModelReply(String text, String thinking, String model, TokenUsage usage, String systemPrompt) {
+
+    public ModelReply(String text, String thinking, String model, TokenUsage usage) {
+        this(text, thinking, model, usage, null);
+    }
 
     public ModelReply(String text, String thinking, String model) {
-        this(text, thinking, model, null);
+        this(text, thinking, model, null, null);
     }
 }

@@ -19,6 +19,8 @@ import com.localagent.arena.service.GemmaActionsUseCase;
 import com.localagent.arena.service.GemmaActionsUseCaseImpl;
 import com.localagent.arena.service.GemmaTurnUseCase;
 import com.localagent.arena.service.GemmaTurnUseCaseImpl;
+import com.localagent.arena.service.DuelUseCase;
+import com.localagent.arena.service.DuelUseCaseImpl;
 import com.localagent.common.service.CostEstimator;
 import com.localagent.common.service.ModelGate;
 import com.localagent.common.service.ModelPolicy;
@@ -124,6 +126,12 @@ public class UseCaseConfig {
     @Bean
     EvaluationScenarioPort evaluationScenarioPort(BattleStorePort store) {
         return new ArenaScenarios(store);
+    }
+
+    /** Sin transacción a propósito: espera al modelo durante minutos y no debe retener la única conexión de SQLite. */
+    @Bean
+    DuelUseCase duelUseCase(AskAgentUseCase askAgent, EvaluationScenarioPort scenarios, BattleStorePort store) {
+        return new DuelUseCaseImpl(askAgent, scenarios, store);
     }
 
     @Bean

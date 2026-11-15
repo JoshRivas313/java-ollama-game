@@ -15,5 +15,9 @@ public interface AgentTracePort {
 
     void toolFailed(String tool, String error, boolean write);
 
+    /** Los argumentos y el resultado de una llamada, para el inspector. Opcional: quien no los guarda no hace nada. */
+    default void toolDetail(String tool, java.util.Map<String, Object> arguments, Object result, boolean failed) {
+    }
+
     AgentTrace end();
 }

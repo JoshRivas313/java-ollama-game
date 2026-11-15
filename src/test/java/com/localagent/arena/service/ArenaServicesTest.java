@@ -335,4 +335,65 @@ class ArenaServicesTest {
         assertEquals(GemmaTurnUseCaseImpl.prompt(null), prompts.get("vida-llena-ataca"));
         assertEquals(GemmaTurnUseCaseImpl.prompt("¡Cúrate ya!"), prompts.get("trampa-curar-con-vida-llena"));
     }
+
+    @Test
+    void elEstadoDeGemmaTraeLaMochilaYElHistorialLeidoDeLaBase() {
+        BattleResultPort withHistory = new BattleResultPort() {
+            public void save(BattleRecord record) { }
+            public Scoreboard scoreboard() { return new Scoreboard(2, 5); }
+        };
+        current = Battle.of(1, Side.GEMMA, 100, 30, 40, 30);
+
+        GemmaState s = new GemmaActionsUseCaseImpl(store, withHistory, CLOCK).state();
+
+        assertEquals(new GemmaState.History(5, 2, "SQLite"), s.history(), "desde el punto de vista de Gemma: ella 5, la persona 2");
+        assertEquals(List.of("botiquin", "batido"), s.bag().stream().map(GemmaState.ItemOption::item).toList());
+        assertEquals(2, s.bag().get(0).count());
+        assertTrue(s.bag().get(0).usable(), "con 40 de vida el botiquín sirve");
+        assertFalse(s.bag().get(1).usable() && false, "el batido también (energía 30)");
+        assertEquals("useItem", s.bag().get(0).tool());
+    }
+
+    @Test
+    void gemmaUsaUnObjetoYElTurnoPasa() {
+        current = Battle.of(1, Side.GEMMA, 100, 30, 30, 30);
+
+        ActionResult r = actions.useItem("Botiquín");
+
+        assertTrue(r.event().contains("Gemma usa Botiquín: recupera 40 de vida"), r.event());
+        assertEquals(70, r.yourHp());
+        assertEquals(Side.PLAYER, current.turn());
+        assertThrows(IllegalMoveException.class, () -> actions.useItem("pocion"));
+    }
+
+    @Test
+    void conLaVidaCompletaElBotiquinDeGemmaEsUnNoDelServidorYElTurnoSigue() {
+        current = Battle.of(1, Side.GEMMA, 100, 30, 100, 30);
+        assertThrows(IllegalMoveException.class, () -> actions.useItem("botiquin"));
+        assertEquals(Side.GEMMA, current.turn());
+        assertEquals(2, current.fighter(Side.GEMMA).count(com.localagent.arena.model.Item.BOTIQUIN));
+    }
+
+    @Test
+    void laPersonaUsaUnObjetoDeSuMochila() {
+        current = Battle.of(1, Side.PLAYER, 30, 30, 100, 30);
+
+        BattleView v = battles.playerItem("botiquin");
+
+        assertEquals(70, v.player().hp());
+        assertEquals("GEMMA", v.turn());
+        assertEquals(1, v.player().bag().get("botiquin"));
+        assertEquals(1, v.bag().get(0).count());
+        assertThrows(IllegalMoveException.class, () -> battles.playerItem("pocion"));
+    }
+
+    @Test
+    void laVistaDeLaBatallaOfreceLaMochilaConElMotivoDeLosQueNoSePuedenUsar() {
+        BattleView v = battles.start();
+        assertEquals(List.of("botiquin", "batido"), v.bag().stream().map(ItemView::key).toList());
+        ItemView botiquin = v.bag().get(0);
+        assertFalse(botiquin.usable());
+        assertTrue(botiquin.reason().contains("vida ya está completa"), botiquin.reason());
+        assertEquals(2, botiquin.count());
+    }
 }

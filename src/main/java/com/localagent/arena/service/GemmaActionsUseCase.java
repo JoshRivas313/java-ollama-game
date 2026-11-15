@@ -15,4 +15,7 @@ public interface GemmaActionsUseCase {
     ActionResult heal();
 
     ActionResult guard();
+
+    /** Usa un objeto de la mochila: «botiquin» o «batido». Gasta el turno. */
+    ActionResult useItem(String item);
 }

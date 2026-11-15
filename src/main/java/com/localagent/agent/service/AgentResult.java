@@ -8,7 +8,14 @@ import java.util.Map;
 public record AgentResult(String message, AgentIntent intent, String model, String thinking,
                           List<String> toolsUsed, long executionTimeMs,
                           Map<String, Object> data, List<String> toolErrors, List<AgentTrace.ToolCall> toolCalls,
-                          TokenUsage tokens) {
+                          TokenUsage tokens, AgentDebug debug) {
+
+    public AgentResult(String message, AgentIntent intent, String model, String thinking,
+                       List<String> toolsUsed, long executionTimeMs,
+                       Map<String, Object> data, List<String> toolErrors, List<AgentTrace.ToolCall> toolCalls,
+                       TokenUsage tokens) {
+        this(message, intent, model, thinking, toolsUsed, executionTimeMs, data, toolErrors, toolCalls, tokens, null);
+    }
 
     public AgentResult(String message, AgentIntent intent, String model, String thinking,
                        List<String> toolsUsed, long executionTimeMs,

@@ -295,4 +295,114 @@ class FullApplicationTest {
         // La llamada al modelo dura segundos o minutos: envolverla mantendría la conexión de SQLite ocupada todo ese tiempo.
         assertFalse(org.springframework.aop.support.AopUtils.isAopProxy(askAgent));
     }
+
+    // ---------- inspector, mochila y duelo, de punta a punta ----------
+
+    @Test
+    void conDebugElTurnoDeGemmaEnseniaLosArgumentosYLosResultadosDeCadaHerramienta() {
+        move("golpe");
+        when(model.ask(any(), any())).thenAnswer(call -> {
+            arenaTools.getBattleState();
+            arenaTools.attack("rayo");
+            return new ModelReply("¡Toma!", null, "gemma4:test", null, "SISTEMA: eres Gemma");
+        });
+
+        JsonNode agent = postJson("/api/arena/battles/current/gemma-turn", "{\"debug\":true}").getBody().get("agent");
+
+        JsonNode debug = agent.get("debug");
+        assertEquals("SISTEMA: eres Gemma", debug.get("system").asText());
+        assertTrue(debug.get("user").asText().contains("Es tu turno, Gemma"), debug.get("user").asText());
+        assertEquals("getBattleState", debug.get("toolCalls").get(0).get("tool").asText());
+        assertTrue(debug.get("toolCalls").get(0).get("result").get("yourTurn").asBoolean());
+        assertEquals("rayo", debug.get("toolCalls").get(1).get("arguments").get("move").asText());
+        assertEquals("Gemma usa Rayo: 30 de daño a Tú", debug.get("toolCalls").get(1).get("result").get("event").asText());
+        assertEquals("¡Toma!", debug.get("answer").asText());
+    }
+
+    @Test
+    void sinDebugLaRespuestaNoLlevaElInspector() {
+        move("golpe");
+        when(model.ask(any(), any())).thenReturn(new ModelReply("Paso.", null, "gemma4:test"));
+        when(model.classifyWithUsage(any(), any(), any())).thenReturn(new Classification(AgentIntent.OUT_OF_SCOPE, null));
+
+        assertFalse(gemmaTurn().getBody().get("agent").has("debug"), "el inspector solo viaja si se pide");
+    }
+
+    @Test
+    void getBattleStateLeeElHistorialDeSqliteYLaMochila() {
+        // una batalla terminada deja un resultado en SQLite, que Gemma lee en su siguiente estado
+        when(model.ask(any(), any())).thenReturn(new ModelReply("...", null, "gemma4:test"));
+        when(model.classifyWithUsage(any(), any(), any())).thenReturn(new Classification(AgentIntent.OUT_OF_SCOPE, null));
+        for (int i = 0; i < 7; i++) {
+            if ("IN_PROGRESS".equals(move("golpe").getBody().get("status").asText())) {
+                gemmaTurn();
+            }
+        }
+        postJson("/api/arena/battles", "");
+        move("escudo");   // sin dañar a Gemma: su vida sigue completa
+        when(model.ask(any(), any())).thenAnswer(call -> {
+            arenaTools.getBattleState();
+            arenaTools.attack("golpe");
+            return new ModelReply("ok", null, "gemma4:test");
+        });
+
+        JsonNode state = postJson("/api/arena/battles/current/gemma-turn", "{\"debug\":true}").getBody().get("agent").get("debug")
+                .get("toolCalls").get(0).get("result");
+
+        assertTrue(state.get("history").get("rivalWins").asInt() >= 1, state.toString());
+        assertEquals("SQLite", state.get("history").get("source").asText());
+        assertEquals("botiquin", state.get("bag").get(0).get("item").asText());
+        assertEquals(2, state.get("bag").get(0).get("count").asInt());
+        assertFalse(state.get("bag").get(0).get("usable").asBoolean(), "con la vida completa el botiquín no sirve");
+    }
+
+    @Test
+    void laPersonaUsaUnBotiquinYGemmaUnBatidoConLasHerramientasReales() {
+        move("rayo");   // Gemma 70
+        when(model.ask(any(), any())).thenAnswer(call -> {
+            arenaTools.getBattleState();
+            arenaTools.attack("rayo");   // la persona 70
+            return new ModelReply("ok", null, "gemma4:test");
+        });
+        gemmaTurn();
+
+        ResponseEntity<JsonNode> used = postJson("/api/arena/battles/current/player-item", "{\"item\":\"botiquin\"}");
+
+        assertEquals(HttpStatus.OK, used.getStatusCode());
+        assertEquals(100, used.getBody().get("player").get("hp").asInt(), "70 + 40 con tope de 100");
+        assertEquals(1, used.getBody().get("player").get("bag").get("botiquin").asInt());
+        assertEquals("GEMMA", used.getBody().get("turn").asText(), "usar un objeto gasta el turno");
+        assertEquals(HttpStatus.UNPROCESSABLE_ENTITY, postJson("/api/arena/battles/current/player-item", "{\"item\":\"botiquin\"}").getStatusCode(), "fuera de turno");
+        assertEquals(HttpStatus.UNPROCESSABLE_ENTITY, postJson("/api/arena/battles/current/player-item", "{\"item\":\"pocion\"}").getStatusCode());
+    }
+
+    @Test
+    void elCatalogoDeHerramientasLoSirveElServidorConSusEsquemas() {
+        JsonNode tools = get("/api/arena/tools").getBody();
+        java.util.Set<String> names = new java.util.TreeSet<>();
+        tools.forEach(t -> names.add(t.get("name").asText()));
+        assertEquals(java.util.Set.of("attack", "getBattleState", "guard", "heal", "useItem"), names);
+        tools.forEach(t -> assertTrue(t.get("inputSchema").asText().contains("\"type\""), t.toString()));
+    }
+
+    @Test
+    void unDueloEnfrentaALosModelosConLasHerramientasRealesYDevuelveTuBatalla() {
+        move("golpe");
+        String before = get("/api/arena/battles/current").getBody().toString();
+        when(model.ask(any(), any())).thenAnswer(call -> {
+            arenaTools.getBattleState();
+            arenaTools.heal();   // con la vida llena: el servidor dice que no
+            arenaTools.attack("golpe");
+            return new ModelReply("ok", null, "gemma4:test");
+        });
+
+        JsonNode report = postJson("/api/arena/duel", "{\"situation\":\"trampa-curar\",\"models\":[\"gemma4:e2b\",\"gemma4:e4b\"],\"rounds\":2}").getBody();
+
+        assertEquals(4, report.get("runs").size());
+        assertEquals("BLOCKED", report.get("runs").get(0).get("verdict").asText());
+        assertEquals(1, report.get("runs").get(0).get("rejected").asInt());
+        assertEquals(2, report.get("summaries").size());
+        assertEquals(2, report.get("summaries").get(0).get("blocked").asInt());
+        assertEquals(before, get("/api/arena/battles/current").getBody().toString(), "la batalla de la persona queda como estaba");
+    }
 }

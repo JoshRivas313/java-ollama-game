@@ -23,7 +23,7 @@ public class GemmaActionsUseCaseImpl implements GemmaActionsUseCase {
 
     @Override
     public GemmaState state() {
-        return GemmaState.of(battle());
+        return GemmaState.of(battle(), results.scoreboard());
     }
 
     @Override
@@ -45,6 +45,16 @@ public class GemmaActionsUseCaseImpl implements GemmaActionsUseCase {
     @Override
     public ActionResult guard() {
         return play(Move.ESCUDO);
+    }
+
+    @Override
+    public ActionResult useItem(String item) {
+        com.localagent.arena.model.Item parsed = com.localagent.arena.model.Item.parse(item).orElseThrow(() -> new IllegalMoveException(
+                "Objeto desconocido «%s». Los objetos son «botiquin» y «batido»".formatted(item)));
+        Battle battle = battle();
+        TurnEvent event = battle.useItem(Side.GEMMA, parsed);
+        store.save(battle);
+        return new ActionResult(event.text(), battle.fighter(Side.GEMMA).hp(), battle.fighter(Side.PLAYER).hp(), battle.over());
     }
 
     private ActionResult play(Move move) {

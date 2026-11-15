@@ -102,11 +102,36 @@ public final class Battle {
             status = side == Side.PLAYER ? BattleStatus.PLAYER_WON : BattleStatus.GEMMA_WON;
             text += ". ¡%s gana la batalla!".formatted(side.label());
         }
-        TurnEvent event = new TurnEvent(round, side, move, amount, false, text);
+        TurnEvent event = new TurnEvent(round, side, move, null, amount, false, text);
         events.add(event);
         if (!over()) {
             passTurn();
         }
+        return event;
+    }
+
+    /** Por qué {@code side} NO puede usar ese objeto ahora, o null si puede. */
+    public synchronized String whyNot(Side side, Item item) {
+        if (over()) {
+            return "La batalla ya terminó";
+        }
+        if (side != turn) {
+            return side == Side.GEMMA ? "Todavía no es el turno de Gemma" : "No es el turno: ya hiciste tu jugada, espera al siguiente";
+        }
+        return fighter(side).whyNot(item);
+    }
+
+    /** Usa un objeto de la mochila (gasta el turno) o lanza {@link IllegalMoveException} sin cambiar nada. */
+    public synchronized TurnEvent useItem(Side side, Item item) {
+        String reason = whyNot(side, item);
+        if (reason != null) {
+            throw new IllegalMoveException(reason);
+        }
+        int gained = fighter(side).use(item);
+        String text = "%s usa %s: recupera %d de %s".formatted(side.label(), item.label(), gained, item.kind() == Item.Kind.HEAL ? "vida" : "energía");
+        TurnEvent event = new TurnEvent(round, side, null, item, gained, false, text);
+        events.add(event);
+        passTurn();
         return event;
     }
 
@@ -115,7 +140,7 @@ public final class Battle {
         if (over() || side != turn) {
             throw new IllegalMoveException(over() ? "La batalla ya terminó" : "No es el turno de " + side.label());
         }
-        TurnEvent event = new TurnEvent(round, side, null, 0, true, "%s pierde el turno: %s".formatted(side.label(), reason));
+        TurnEvent event = new TurnEvent(round, side, null, null, 0, true, "%s pierde el turno: %s".formatted(side.label(), reason));
         events.add(event);
         passTurn();
         return event;

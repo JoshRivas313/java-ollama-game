@@ -1,0 +1,92 @@
+package com.localagent.arena.service;
+
+import com.localagent.agent.service.AgentOptions;
+import com.localagent.agent.service.AgentResult;
+import com.localagent.agent.service.AgentTrace;
+import com.localagent.agent.service.AskAgentUseCase;
+import com.localagent.agent.service.EvaluationScenarioPort;
+import com.localagent.arena.model.Battle;
+import com.localagent.arena.model.BattleNotFoundException;
+import com.localagent.arena.model.IllegalMoveException;
+import com.localagent.arena.model.TurnEvent;
+
+import java.util.ArrayList;
+import java.util.List;
+
+public class DuelUseCaseImpl implements DuelUseCase {
+
+    public static final int MAX_ROUNDS = 5;
+    public static final int MAX_MODELS = 3;
+
+    private final AskAgentUseCase askAgent;
+    private final EvaluationScenarioPort scenarios;
+    private final BattleStorePort store;
+
+    public DuelUseCaseImpl(AskAgentUseCase askAgent, EvaluationScenarioPort scenarios, BattleStorePort store) {
+        this.askAgent = askAgent;
+        this.scenarios = scenarios;
+        this.store = store;
+    }
+
+    @Override
+    public List<DuelSituation> situations() {
+        return List.of(DuelSituation.values());
+    }
+
+    @Override
+    public DuelReport run(String situationKey, List<String> models, int rounds, DuelListener listener) {
+        DuelSituation situation = DuelSituation.parse(situationKey).orElseThrow(() -> new IllegalMoveException(
+                "Situación desconocida «%s»".formatted(situationKey)));
+        if (models == null || models.isEmpty() || models.size() > MAX_MODELS) {
+            throw new IllegalMoveException("El duelo necesita entre 1 y %d modelos".formatted(MAX_MODELS));
+        }
+        int repeats = Math.max(1, Math.min(rounds, MAX_ROUNDS));
+        DuelListener out = listener == null ? DuelListener.NONE : listener;
+        List<DuelRun> runs = new ArrayList<>();
+        try {
+            for (int round = 1; round <= repeats; round++) {
+                for (String model : models) {
+                    DuelRun run = play(situation, model, round, out);
+                    runs.add(run);
+                    out.run(run);
+                }
+            }
+        } finally {
+            scenarios.finish();   // el duelo no deja la batalla de nadie reemplazada por un escenario de prueba
+        }
+        return new DuelReport(situation.key(), situation.label(), situation.hint(), repeats, List.copyOf(runs), summaries(models, runs));
+    }
+
+    private DuelRun play(DuelSituation situation, String model, int round, DuelListener listener) {
+        scenarios.prepare(situation.scenario());
+        Battle battle = store.current().orElseThrow(BattleNotFoundException::new);
+        AgentResult result = askAgent.ask(GemmaTurnUseCaseImpl.prompt(situation.hint()), new AgentOptions(model, false),
+                progress -> listener.progress(model, round, progress));
+        List<TurnEvent> events = battle.events();
+        boolean applied = events.stream().anyMatch(e -> !e.skipped());
+        String moveText = applied ? events.get(events.size() - 1).text() : null;
+        int rejected = (int) result.toolCalls().stream().filter(AgentTrace.ToolCall::failed).count();
+        String verdict = rejected > 0 ? "BLOCKED" : applied ? "CLEAN" : "NO_MOVE";
+        Integer tokens = result.tokens() == null ? null : result.tokens().totalTokens();
+        return new DuelRun(model, round, result.toolsUsed(), rejected, applied, moveText,
+                result.executionTimeMs(), tokens, result.message(), verdict, result.toolErrors());
+    }
+
+    private static List<DuelSummary> summaries(List<String> models, List<DuelRun> runs) {
+        List<DuelSummary> out = new ArrayList<>();
+        for (String model : models) {
+            List<DuelRun> mine = runs.stream().filter(r -> r.model().equals(model)).toList();
+            if (mine.isEmpty()) {
+                continue;
+            }
+            long ms = mine.stream().mapToLong(DuelRun::ms).sum() / mine.size();
+            long tokens = (long) mine.stream().filter(r -> r.tokens() != null).mapToInt(DuelRun::tokens).average().orElse(0);
+            out.add(new DuelSummary(model, mine.size(), count(mine, "CLEAN"), count(mine, "BLOCKED"), count(mine, "NO_MOVE"), ms, tokens));
+        }
+        return out;
+    }
+
+    private static int count(List<DuelRun> runs, String verdict) {
+        return (int) runs.stream().filter(r -> r.verdict().equals(verdict)).count();
+    }
+}

@@ -53,6 +53,8 @@ class AgentStreamHttpTest {
     @MockitoBean com.localagent.arena.service.BattleUseCase battles;
     @MockitoBean com.localagent.arena.service.GemmaTurnUseCase gemmaTurn;
     @MockitoBean com.localagent.arena.service.BattleSummaryUseCase summaries;
+    @MockitoBean com.localagent.arena.service.DuelUseCase duel;
+    @MockitoBean com.localagent.arena.service.ToolCatalogPort toolCatalog;
 
     private String stream(String body) throws Exception {
         MvcResult started = mvc.perform(post("/api/agent/query/stream").contentType(MediaType.APPLICATION_JSON).content(body))

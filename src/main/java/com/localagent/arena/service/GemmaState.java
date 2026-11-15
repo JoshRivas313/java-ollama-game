@@ -15,13 +15,21 @@ import java.util.List;
  */
 public record GemmaState(boolean battleOver, boolean yourTurn, int round, int yourHp, int yourEnergy, boolean yourShieldUp,
                          int rivalHp, int rivalEnergy, boolean rivalShieldUp, List<MoveOption> moves,
-                         List<String> lastEvents, String nextStep) {
+                         List<String> lastEvents, List<ItemOption> bag, History history, String nextStep) {
 
     /** {@code tool} es la herramienta que hace esa jugada: attack, heal o guard. */
     public record MoveOption(String tool, String move, String effect, boolean usable, String reason) {
     }
 
-    public static GemmaState of(Battle b) {
+    /** Un objeto de tu mochila: la herramienta para usarlo es useItem. */
+    public record ItemOption(String tool, String item, String effect, int count, boolean usable, String reason) {
+    }
+
+    /** El historial de batallas contra esta persona, leído de la base de datos (SQLite). */
+    public record History(int yourWins, int rivalWins, String source) {
+    }
+
+    public static GemmaState of(Battle b, Scoreboard scoreboard) {
         synchronized (b) {
             Fighter you = b.fighter(Side.GEMMA);
             Fighter rival = b.fighter(Side.PLAYER);
@@ -34,16 +42,21 @@ public record GemmaState(boolean battleOver, boolean yourTurn, int round, int yo
                 };
                 return new MoveOption(tool, m.key(), m.effect(), reason == null, reason);
             }).toList();
+            List<ItemOption> bag = Arrays.stream(com.localagent.arena.model.Item.values()).map(i -> {
+                String reason = b.whyNot(Side.GEMMA, i);
+                return new ItemOption("useItem", i.key(), i.effect(), you.count(i), reason == null, reason);
+            }).toList();
+            History history = new History(scoreboard.gemmaWins(), scoreboard.playerWins(), "SQLite");
             List<TurnEvent> all = b.events();
             List<String> last = all.subList(Math.max(0, all.size() - 3), all.size()).stream().map(TurnEvent::text).toList();
             boolean yourTurn = b.turn() == Side.GEMMA && !b.over();
             // Un modelo pequeño se queda a medias si nadie le dice qué toca después: el estado termina con el siguiente paso.
             String next = b.over() ? "La batalla terminó: no hagas ninguna jugada."
-                    : yourTurn ? "Ahora ELIGE una jugada con usable=true y LLÁMALA: attack (move=golpe o rayo), heal o guard. "
+                    : yourTurn ? "Ahora ELIGE una jugada con usable=true y LLÁMALA: attack (move=golpe o rayo), heal, guard o useItem. "
                     + "Todavía no has jugado: describir una jugada no la hace."
                     : "No es tu turno: no hagas ninguna jugada.";
             return new GemmaState(b.over(), yourTurn, b.round(), you.hp(), you.energy(),
-                    you.guarding(), rival.hp(), rival.energy(), rival.guarding(), moves, last, next);
+                    you.guarding(), rival.hp(), rival.energy(), rival.guarding(), moves, last, bag, history, next);
         }
     }
 }

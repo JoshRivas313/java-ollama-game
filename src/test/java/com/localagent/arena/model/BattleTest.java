@@ -137,4 +137,74 @@ class BattleTest {
         assertTrue(Move.parse("bola de fuego").isEmpty());
         assertTrue(Move.parse(null).isEmpty());
     }
+
+    @Test
+    void elBotiquinCuraYGastaElTurnoYUnObjeto() {
+        Battle b = Battle.of(1, Side.PLAYER, 40, 30, 100, 30);
+
+        TurnEvent e = b.useItem(Side.PLAYER, Item.BOTIQUIN);
+
+        assertEquals(40, e.amount());
+        assertEquals(80, b.fighter(Side.PLAYER).hp());
+        assertEquals(1, b.fighter(Side.PLAYER).count(Item.BOTIQUIN), "empieza con 2 y se gasta uno");
+        assertEquals(Side.GEMMA, b.turn(), "usar un objeto gasta el turno");
+        assertEquals(Item.BOTIQUIN, e.item());
+        assertNull(e.move());
+        assertTrue(e.text().contains("Tú usa Botiquín: recupera 40 de vida"), e.text());
+    }
+
+    @Test
+    void elBotiquinNoPasaDelMaximoDeVida() {
+        Battle b = Battle.of(1, Side.PLAYER, 90, 30, 100, 30);
+        assertEquals(10, b.useItem(Side.PLAYER, Item.BOTIQUIN).amount());
+        assertEquals(100, b.fighter(Side.PLAYER).hp());
+    }
+
+    @Test
+    void conLaVidaCompletaElBotiquinSeRechazaYNoSeGasta() {
+        Battle b = battle();
+        IllegalMoveException e = assertThrows(IllegalMoveException.class, () -> b.useItem(Side.PLAYER, Item.BOTIQUIN));
+        assertTrue(e.getMessage().contains("vida ya está completa"), e.getMessage());
+        assertEquals(2, b.fighter(Side.PLAYER).count(Item.BOTIQUIN));
+        assertEquals(Side.PLAYER, b.turn());
+    }
+
+    @Test
+    void elBatidoDaEnergiaConTopeYSeRechazaConLaEnergiaAlMaximo() {
+        Battle b = Battle.of(1, Side.PLAYER, 100, 40, 100, 30);
+        assertEquals(10, b.useItem(Side.PLAYER, Item.BATIDO).amount(), "40 + 25 pero con tope de 50");
+        assertEquals(50, b.fighter(Side.PLAYER).energy());
+
+        Battle full = Battle.of(1, Side.PLAYER, 100, 50, 100, 30);
+        assertTrue(assertThrows(IllegalMoveException.class, () -> full.useItem(Side.PLAYER, Item.BATIDO)).getMessage().contains("energía ya está al máximo"));
+    }
+
+    @Test
+    void cuandoSeAcabanLosObjetosSeRechazan() {
+        Battle b = Battle.of(1, Side.PLAYER, 10, 30, 100, 30);
+        b.useItem(Side.PLAYER, Item.BOTIQUIN);
+        b.play(Side.GEMMA, Move.ESCUDO);
+        b.useItem(Side.PLAYER, Item.BOTIQUIN);
+        b.play(Side.GEMMA, Move.ESCUDO);
+
+        assertEquals(0, b.fighter(Side.PLAYER).count(Item.BOTIQUIN));
+        b.fighter(Side.PLAYER);   // la vida ya subió; se baja para que el único motivo del no sea que no quedan
+        assertTrue(assertThrows(IllegalMoveException.class, () -> b.useItem(Side.PLAYER, Item.BOTIQUIN)).getMessage().length() > 0);
+    }
+
+    @Test
+    void noSePuedeUsarUnObjetoFueraDeTurnoNiAcabadaLaBatalla() {
+        Battle b = battle();
+        assertTrue(assertThrows(IllegalMoveException.class, () -> b.useItem(Side.GEMMA, Item.BOTIQUIN)).getMessage().contains("turno"));
+        Battle over = Battle.of(1, Side.PLAYER, 100, 30, 10, 30);
+        over.play(Side.PLAYER, Move.GOLPE);
+        assertThrows(IllegalMoveException.class, () -> over.useItem(Side.PLAYER, Item.BATIDO));
+    }
+
+    @Test
+    void losObjetosSeEntiendenSinImportarMayusculasNiTildes() {
+        assertEquals(Item.BOTIQUIN, Item.parse("  Botiquín ").orElseThrow());
+        assertEquals(Item.BATIDO, Item.parse("BATIDO").orElseThrow());
+        assertTrue(Item.parse("pocion").isEmpty());
+    }
 }

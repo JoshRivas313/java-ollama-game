@@ -50,6 +50,8 @@ class ApiContractHttpTest {
     @MockitoBean com.localagent.arena.service.BattleUseCase battles;
     @MockitoBean com.localagent.arena.service.GemmaTurnUseCase gemmaTurn;
     @MockitoBean com.localagent.arena.service.BattleSummaryUseCase summaries;
+    @MockitoBean com.localagent.arena.service.DuelUseCase duel;
+    @MockitoBean com.localagent.arena.service.ToolCatalogPort toolCatalog;
 
     private ResultActions postJson(String path, String json) throws Exception {
         return mvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content(json));

@@ -16,5 +16,8 @@ public record GemmaTurnRequest(
         @Pattern(regexp = AgentQueryRequest.MODEL_PATTERN, message = "el nombre del modelo tiene un formato inválido") String model,
 
         @Schema(description = "true para ver cómo razona Gemma (más lento)", example = "false", nullable = true)
-        Boolean thinking) {
+        Boolean thinking,
+
+        @Schema(description = "true para incluir lo que entró y salió del modelo (prompt, argumentos y resultados de las herramientas)", example = "false", nullable = true)
+        Boolean debug) {
 }

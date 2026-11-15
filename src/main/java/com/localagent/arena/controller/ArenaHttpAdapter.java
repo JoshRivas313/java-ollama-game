@@ -80,13 +80,20 @@ public class ArenaHttpAdapter {
         return battles.playerMove(request.move());
     }
 
+    @Operation(summary = "Usar un objeto de tu mochila",
+            description = "botiquin (+40 de vida) o batido (+25 de energía). Gasta tu turno. Si no se puede (sin objetos, vida completa, fuera de turno) responde 422 y no cambia nada.")
+    @PostMapping("/battles/current/player-item")
+    public BattleView playerItem(@Valid @RequestBody com.localagent.arena.controller.dto.PlayerItemRequest request) {
+        return battles.playerItem(request.item());
+    }
+
     @Operation(summary = "Turno de Gemma",
             description = "El agente consulta la batalla y elige una jugada con sus herramientas (getBattleState, attack, heal, guard). "
                     + "Si no logra una jugada válida, pierde el turno. Con un modelo local puede tardar de segundos a minutos.")
     @PostMapping("/battles/current/gemma-turn")
     public GemmaTurnResponse gemmaTurn(@Valid @RequestBody(required = false) GemmaTurnRequest request) {
-        GemmaTurnRequest r = request == null ? new GemmaTurnRequest(null, null, null) : request;
-        return toResponse(gemmaTurn.play(r.message(), options(r), com.localagent.agent.service.ProgressListener.NONE));
+        GemmaTurnRequest r = request == null ? new GemmaTurnRequest(null, null, null, null) : request;
+        return toResponse(gemmaTurn.play(r.message(), options(r), com.localagent.agent.service.ProgressListener.NONE), Boolean.TRUE.equals(r.debug()));
     }
 
     @Operation(summary = "Turno de Gemma viendo el avance en directo (SSE)",
@@ -94,12 +101,12 @@ public class ArenaHttpAdapter {
                     + "termina una herramienta, y al final `result` (o `error`). Así se ve a Gemma decidir mientras piensa.")
     @PostMapping(value = "/battles/current/gemma-turn/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter gemmaTurnStream(@Valid @RequestBody(required = false) GemmaTurnRequest request) {
-        GemmaTurnRequest r = request == null ? new GemmaTurnRequest(null, null, null) : request;
+        GemmaTurnRequest r = request == null ? new GemmaTurnRequest(null, null, null, null) : request;
         SseEmitter emitter = new SseEmitter(STREAM_TIMEOUT_MS);
         streams.execute(() -> {
             try {
                 GemmaTurn turn = gemmaTurn.play(r.message(), options(r), progress -> send(emitter, "progress", progress));
-                send(emitter, "result", toResponse(turn));
+                send(emitter, "result", toResponse(turn, Boolean.TRUE.equals(r.debug())));
             } catch (Exception e) {
                 ResponseEntity<ErrorResponse> failure = errors.translate(e);
                 send(emitter, "error", new ApiFailure(failure.getStatusCode().value(), failure.getBody()));
@@ -128,8 +135,8 @@ public class ArenaHttpAdapter {
         return new AgentOptions(r.model(), Boolean.TRUE.equals(r.thinking()));
     }
 
-    private GemmaTurnResponse toResponse(GemmaTurn turn) {
-        return new GemmaTurnResponse(turn.battle(), turn.skipped(), AgentResponse.from(turn.agent(), costs));
+    private GemmaTurnResponse toResponse(GemmaTurn turn, boolean debug) {
+        return new GemmaTurnResponse(turn.battle(), turn.skipped(), AgentResponse.from(turn.agent(), costs, debug));
     }
 
     /** Un cliente que se fue no debe romper el turno: el modelo termina igual, solo se deja de avisar. */

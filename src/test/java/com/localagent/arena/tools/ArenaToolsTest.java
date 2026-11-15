@@ -25,8 +25,13 @@ class ArenaToolsTest {
     private final List<String> failed = new ArrayList<>();
     private final List<String> calls = new ArrayList<>();
 
+    private final List<String> details = new ArrayList<>();
+
     private final AgentTracePort trace = new AgentTracePort() {
         public void begin() { }
+        public void toolDetail(String tool, Map<String, Object> arguments, Object result, boolean failed) {
+            details.add(tool + arguments + (failed ? " FALLÓ" : ""));
+        }
         public void toolExecuted(String tool, Object result, boolean write) { ok.add(tool + (write ? " (escritura)" : "")); }
         public void toolFailed(String tool, String error, boolean write) { failed.add(tool + ": " + error); }
         public AgentTrace end() { return null; }
@@ -39,6 +44,7 @@ class ArenaToolsTest {
         public ActionResult attack(String move) { calls.add("attack:" + move); return result; }
         public ActionResult heal() { calls.add("heal"); throw new IllegalMoveException("La vida ya está completa (100/100): curar no sirve de nada"); }
         public ActionResult guard() { calls.add("guard"); return result; }
+        public ActionResult useItem(String item) { calls.add("item:" + item); return result; }
     };
 
     private final ArenaTools tools = new ArenaTools(actions, new ToolRunner(trace));
@@ -69,5 +75,21 @@ class ArenaToolsTest {
     void protegerseTambienEsUnaEscritura() {
         tools.guard();
         assertEquals(List.of("guard (escritura)"), ok);
+    }
+
+    @Test
+    void usarUnObjetoPasaElArgumentoYSeRegistraComoEscritura() {
+        tools.useItem("botiquin");
+
+        assertEquals(List.of("item:botiquin"), calls);
+        assertEquals(List.of("useItem (escritura)"), ok);
+    }
+
+    @Test
+    void elInspectorRecibeLosArgumentosQueMandoElModeloYElResultado() {
+        tools.attack("rayo");
+        tools.heal();   // el servidor dice que no
+
+        assertEquals(List.of("attack{move=rayo}", "heal{} FALLÓ"), details);
     }
 }

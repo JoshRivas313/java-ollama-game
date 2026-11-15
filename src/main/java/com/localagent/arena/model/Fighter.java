@@ -12,9 +12,13 @@ public final class Fighter {
     private int hp;
     private int energy;
     private boolean guarding;
+    private final java.util.Map<Item, Integer> bag = new java.util.EnumMap<>(Item.class);
 
     public Fighter(String name, int hp, int energy) {
         this.name = name;
+        for (Item item : Item.values()) {
+            bag.put(item, Item.STARTING_COUNT);
+        }
         this.hp = Math.max(0, Math.min(MAX_HP, hp));
         this.energy = Math.max(0, Math.min(MAX_ENERGY, energy));
     }
@@ -24,6 +28,32 @@ public final class Fighter {
     public int energy() { return energy; }
     public boolean guarding() { return guarding; }
     public boolean defeated() { return hp <= 0; }
+    public int count(Item item) { return bag.get(item); }
+
+    /** Por qué NO se puede usar el objeto ahora, o null si se puede. */
+    public String whyNot(Item item) {
+        if (bag.get(item) <= 0) {
+            return "No quedan %s en la mochila".formatted(item.label());
+        }
+        if (item.kind() == Item.Kind.HEAL && hp >= MAX_HP) {
+            return "La vida ya está completa (%d/%d): el %s no sirve de nada".formatted(hp, MAX_HP, item.label().toLowerCase());
+        }
+        if (item.kind() == Item.Kind.ENERGY && energy >= MAX_ENERGY) {
+            return "La energía ya está al máximo (%d/%d): el %s no sirve de nada".formatted(energy, MAX_ENERGY, item.label().toLowerCase());
+        }
+        return null;
+    }
+
+    /** Gasta el objeto y devuelve cuánto recuperó. */
+    int use(Item item) {
+        bag.merge(item, -1, Integer::sum);
+        if (item.kind() == Item.Kind.HEAL) {
+            return heal(item.power());
+        }
+        int before = energy;
+        energy = Math.min(MAX_ENERGY, energy + item.power());
+        return energy - before;
+    }
 
     /** Por qué NO se puede usar la jugada ahora, o null si se puede. */
     public String whyNot(Move move) {

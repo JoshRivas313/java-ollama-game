@@ -50,6 +50,8 @@ class ArenaHttpTest {
     @MockitoBean BattleUseCase battles;
     @MockitoBean GemmaTurnUseCase gemmaTurn;
     @MockitoBean BattleSummaryUseCase summaries;
+    @MockitoBean com.localagent.arena.service.DuelUseCase duel;
+    @MockitoBean com.localagent.arena.service.ToolCatalogPort toolCatalog;
     @MockitoBean CostEstimator costEstimator;
     @MockitoBean AskAgentUseCase askAgent;
     @MockitoBean EvaluateAgentUseCase evaluateAgent;
@@ -58,8 +60,8 @@ class ArenaHttpTest {
     @MockitoBean com.localagent.voice.service.TranscribeAudioUseCase transcribeAudio;
 
     private static BattleView view(String turn, int playerHp, int gemmaHp) {
-        return new BattleView(1, "IN_PROGRESS", turn, 1, new FighterView("Tú", playerHp, 100, 30, 50, false),
-                new FighterView("Gemma", gemmaHp, 100, 30, 50, false), List.of(), List.of(), null);
+        return new BattleView(1, "IN_PROGRESS", turn, 1, new FighterView("Tú", playerHp, 100, 30, 50, false, java.util.Map.of()),
+                new FighterView("Gemma", gemmaHp, 100, 30, 50, false, java.util.Map.of()), List.of(), List.of(), List.of(), null);
     }
 
     private static AgentResult agentResult() {
