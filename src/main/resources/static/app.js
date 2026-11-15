@@ -501,33 +501,34 @@
 
   /* ---------- lo que hace Gemma ---------- */
   function renderGemma(r) {
-    const a = r.agent;
-    const kids = [el("p", "say", "«" + (a.message || "(sin texto)") + "»")];
-
-    const calls = a.toolCalls || [];
-    if (calls.length) {
-      kids.push(el("ul", "chips", null, ...calls.map((c) =>
-        el("li", "chip " + (WRITE_TOOLS.has(c.tool) ? "write" : "read") + (c.failed ? " failed" : ""),
-          c.tool + "()" + (c.failed ? " ✗" : " ✓")))));
-    } else {
-      kids.push(el("p", "meta", "No llamó a ninguna herramienta."));
-    }
-    const tl = timeline(a);
-    if (tl) kids.push(tl);
+    const a = r.agent, dbg = a.debug || {};
+    const calls = a.toolCalls || [], detail = dbg.toolCalls || [];
+    const kids = [el("p", "tline dim", "$ gemma.turn()  # " + (a.model || "modelo local"))];
+    calls.forEach((c, i) => {
+      const d = detail[i] || {};
+      const args = d.arguments && Object.keys(d.arguments).length ? JSON.stringify(d.arguments) : "";
+      const row = el("details", "tcall " + (c.failed ? "failed" : WRITE_TOOLS.has(c.tool) ? "write" : "read"), null,
+        el("summary", "", "→ " + c.tool + "(" + args + ")  " + (c.failed ? "✗ el servidor dijo no" : "✓") + " · " + fmtSecs(c.atMs)));
+      row.append(d.result === undefined ? el("p", "meta", "Activa el inspector para ver la respuesta.")
+        : jsonView(typeof d.result === "string" ? parseJson(d.result) : d.result));
+      kids.push(row);
+    });
+    if (!calls.length) kids.push(el("p", "tline dim", "# no llamó a ninguna herramienta"));
+    kids.push(el("p", "tline say", "« " + (a.message || "(sin texto)") + " »"));
     renderToolbox(a);
+    const tl = timeline(a);
+    $("time-card").replaceChildren(...(tl ? [tl] : [el("p", "empty", "Sin datos de tiempo.")]));
     // Cada «no» del servidor, con su razón: es lo que impide que una jugada inventada o ilegal llegue a la batalla.
-    (a.errors || []).forEach((e) => kids.push(el("p", "callout", "El servidor dijo no: " + e.replace(/^\w+:\s*/, ""))));
+    (a.errors || []).forEach((e) => kids.push(el("p", "tline bad", "# servidor: " + e.replace(/^\w+:\s*/, ""))));
     if (r.skipped) {
-      kids.push(el("p", "callout", "Gemma no logró hacer ninguna jugada válida y perdió el turno. "
-        + "Decir que jugó no cuenta: solo cuenta lo que el servidor aplicó."));
+      kids.push(el("p", "tline bad", "# Gemma no logró una jugada válida y perdió el turno. Decir que jugó no cuenta: solo cuenta lo que el servidor aplicó."));
     }
     if (a.thinking) {
       kids.push(el("details", "thinking", null, el("summary", "", "Cómo pensó"), el("pre", "", a.thinking)));
     }
     const meta = [fmtSecs(a.executionTimeMs)];
     if (a.tokens) meta.push(a.tokens.total + " tokens");
-    if (a.model) meta.push(a.model);
-    kids.push(el("p", "meta", meta.join(" · ")));
+    kids.push(el("p", "tline dim", "# " + meta.join(" · ")));
     $("gemma-panel").replaceChildren(...kids);
   }
 
@@ -549,9 +550,9 @@
 
   async function gemmaTurn() {
     const clock = el("div", "clock", "00:00");
-    const hint = el("p", "wait-txt", "Gemma está leyendo la batalla…");
+    const hint = el("p", "tline dim", "# Gemma está leyendo la batalla…");
     const live = el("ul", "live-steps");
-    $("gemma-panel").replaceChildren(el("div", "waiting", null, clock, el("div", "wait-bar"), hint, live));
+    $("gemma-panel").replaceChildren(el("div", "waiting", null, el("p", "tline dim", "$ gemma.turn()"), clock, el("div", "wait-bar"), hint, live));
     $("banner").textContent = "Gemma está pensando…";
     $("f-gemma").className = "fighter rival active";
     announce("Turno de Gemma. Está decidiendo su jugada.");
@@ -567,11 +568,11 @@
       // Cada avance es real: el modelo empezó, o terminó una herramienta (con lo que tardó hasta ese momento).
       const r = await stream("/api/arena/battles/current/gemma-turn/stream", body, controller.signal, (p) => {
         if (p.phase === "MODEL") {
-          hint.textContent = "Gemma decide qué herramienta llamar…";
+          hint.textContent = "# Gemma decide qué herramienta llamar…";
         } else if (p.phase === "TOOL") {
-          live.append(el("li", p.failed ? "fail" : "ok", (p.failed ? "✗ " : "✓ ") + p.detail + "()"
+          live.append(el("li", p.failed ? "fail" : "ok", "→ " + p.detail + "()  " + (p.failed ? "✗" : "✓")
             + (p.failed ? " · el servidor dijo no" : "") + " · " + fmtSecs(p.atMs)));
-          hint.textContent = p.failed ? "El servidor rechazó esa jugada…" : "Datos listos: Gemma sigue decidiendo…";
+          hint.textContent = p.failed ? "# el servidor rechazó esa jugada…" : "# datos listos: Gemma sigue decidiendo…";
         }
       });
       render(r.battle);
@@ -674,11 +675,30 @@
     }
   }
 
+  /* ---------- menú de batalla: Luchar o Mochila ---------- */
+  function setMenu(name) {
+    const bag = name === "bag";
+    $("moves").hidden = bag;
+    $("bag").hidden = !bag;
+    $("menu-fight").setAttribute("aria-pressed", String(!bag));
+    $("menu-bag").setAttribute("aria-pressed", String(bag));
+  }
+  $("menu-fight").onclick = () => setMenu("fight");
+  $("menu-bag").onclick = () => setMenu("bag");
+
+  /* ---------- opciones tras el engranaje ---------- */
+  $("settings-toggle").onclick = () => {
+    const open = $("settings").hidden;
+    $("settings").hidden = !open;
+    $("settings-toggle").setAttribute("aria-expanded", String(open));
+  };
+
   /* ---------- usar un objeto de la mochila ---------- */
   async function useItem(key) {
     if (busy || !myTurn(battle)) return;
     hideNotice();
     busy = true; renderMoves();
+    setMenu("fight");
     try {
       render(await post("/api/arena/battles/current/player-item", { item: key }));
       showEvent(lastEventObj(battle));

@@ -189,9 +189,10 @@ test("jugar manda tu jugada y después le da el turno a Gemma viendo cada paso",
   assert.match(app.$("events").textContent, /Gemma usa Rayo/);
   const panel = app.$("gemma-panel");
   assert.match(panel.textContent, /¡Toma esto!/);
-  assert.match(panel.textContent, /getBattleState\(\) ✓/);
-  assert.match(panel.textContent, /attack\(\) ✓/);
-  assert.match(panel.textContent, /9\.0 s · 1700 tokens · gemma4:e2b/);
+  assert.match(panel.textContent, /→ getBattleState\(\)\s+✓/);
+  assert.match(panel.textContent, /→ attack\(\)\s+✓/);
+  assert.match(panel.textContent, /gemma4:e2b/);
+  assert.match(panel.textContent, /9\.0 s · 1700 tokens/);
   assert.ok(buttons(app).some((b) => !b.disabled), "al volver a ser tu turno, las jugadas se vuelven a encender");
 });
 
@@ -225,10 +226,10 @@ test("cada «no» del servidor a Gemma se ve con su razón y la herramienta tach
   await buttons(app)[2].onclick();
 
   const panel = app.$("gemma-panel");
-  assert.match(panel.textContent, /El servidor dijo no: La vida ya está completa/);
-  assert.doesNotMatch(panel.textContent, /El servidor dijo no: heal:/, "se quita el nombre de la herramienta delante del motivo");
-  assert.match(panel.textContent, /heal\(\) ✗/);
-  assert.ok(all(panel).some((n) => n.className === "chip write failed"), "la herramienta rechazada se marca");
+  assert.match(panel.textContent, /servidor: La vida ya está completa/);
+  assert.doesNotMatch(panel.textContent, /servidor: heal:/, "se quita el nombre de la herramienta delante del motivo");
+  assert.match(panel.textContent, /→ heal\(\)\s+✗/);
+  assert.ok(all(panel).some((n) => n.className === "tcall failed"), "la herramienta rechazada se marca");
   assert.match(panel.textContent, /perdió el turno/);
   assert.match(app.$("events").textContent, /pierde el turno/);
   assert.ok(all(app.$("events")).some((n) => n.className === "gemma skipped"));
@@ -527,8 +528,7 @@ test("el tiempo se reparte entre lo que decide Gemma, cada herramienta y la resp
 
   await buttons(app)[0].onclick();
 
-  const panel = app.$("gemma-panel");
-  assert.match(panel.textContent, /Dónde se fue el tiempo/);
+  const panel = app.$("time-card");
   const segs = all(panel).filter((n) => n.className.startsWith("tl-seg"));
   assert.deepEqual(segs.map((n) => n.style.width), ["30%", "50%", "20%"]);
   assert.deepEqual(segs.map((n) => n.className), ["tl-seg read", "tl-seg write", "tl-seg wrap"]);
@@ -927,4 +927,36 @@ test("si el servidor nunca termina, la página lo cuenta y deja reintentar", asy
   assert.match(app.$("notice").textContent, /ocupado/);
   assert.equal(app.$("gemma-go").hidden, false, "se puede volver a intentar");
   assert.equal(app.$("new").disabled, false);
+});
+
+// ---------- menú de batalla y opciones ----------
+
+test("el menú alterna entre Luchar y Mochila, y tras usar un objeto vuelve a Luchar", async () => {
+  const used = battle({ turn: "GEMMA" });
+  const app = load({ fetchImpl: backend({
+    "GET /api/arena/battles/current": json(battle()),
+    "POST /api/arena/battles/current/player-item": json(used),
+    "POST /api/arena/battles/current/gemma-turn/stream": sse([["result", turnResult(battle())]]),
+  }) });
+  await tick();
+  app.$("menu-bag").onclick();
+  assert.equal(app.$("bag").hidden, false);
+  assert.equal(app.$("moves").hidden, true);
+  assert.equal(app.$("menu-bag").getAttribute("aria-pressed"), "true");
+
+  await app.$("bag").children[0].onclick();
+
+  assert.equal(app.$("moves").hidden, false, "después de usar un objeto vuelve el menú de jugadas");
+  assert.equal(app.$("bag").hidden, true);
+});
+
+test("las opciones quedan tras el engranaje y se abren y cierran", async () => {
+  const app = load({ fetchImpl: backend() });
+  await tick();
+  app.$("settings").hidden = true;
+  app.$("settings-toggle").onclick();
+  assert.equal(app.$("settings").hidden, false);
+  assert.equal(app.$("settings-toggle").getAttribute("aria-expanded"), "true");
+  app.$("settings-toggle").onclick();
+  assert.equal(app.$("settings").hidden, true);
 });

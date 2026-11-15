@@ -32,9 +32,9 @@ Pensada para una charla en vivo con el Wi-Fi apagado. Todo lo medido es en CPU d
 
 ### 3. El código en vivo: JSON de entrada y salida (1 min)
 - Mira la franja de arriba: **Sin internet ✓ · Razonó · Eligió herramienta ✓ · Datos reales ✓** (se enciende sola con lo que pasó en el turno).
-- No cambias de pantalla: el panel de la derecha ya lo muestra. Bloque 1: lo que manda el navegador. Bloque 2: lo que Java le manda al modelo (prompt y herramientas con su esquema).
+- No cambias de pantalla: la terminal de la derecha ya lo muestra: cada llamada es una línea y al hacer clic se despliega su JSON. Bloque 1: lo que manda el navegador. Bloque 2: lo que Java le manda al modelo (prompt y herramientas con su esquema).
   Bloque 3: cada llamada de Gemma con los argumentos que **escribió el modelo** y la respuesta del servidor.
-- En «Más detalle» (desplegable) está **«Datos reales (SQLite)»**: el historial que Gemma leyó en `getBattleState`. Lo lee Java de la base, no lo inventa el modelo.
+- En «Más detalle» (desplegable; ahí está también el JSON completo de la petición y el prompt) está **«Datos reales (SQLite)»**: el historial que Gemma leyó en `getBattleState`. Lo lee Java de la base, no lo inventa el modelo.
 - Frase: *«Estos son los métodos Java de `ArenaTools`. Gemma solo puede pedir lo que está en esta lista.»*
 
 ### 4. El duelo de modelos (2–3 min) — el momento fuerte
@@ -47,7 +47,7 @@ Pensada para una charla en vivo con el Wi-Fi apagado. Todo lo medido es en CPU d
 
 ### 4b. Que juegue el público (opcional)
 - En **Jugar**, activa **Modo público**: cada mano alzada suma un voto a la jugada (o tú pulsas 1–4); **Jugar la más votada** la ejecuta.
-- La **mochila** (botiquín, batido) también la usan los dos: gasta el turno.
+- La **mochila** está en el menú **Luchar / Mochila**; las opciones (modelo, «Ver cómo piensa», modo público) están tras el engranaje **⚙ Opciones**.
 
 ### 5. Ver cómo piensa (1 min, opcional: es lento)
 - Marca **Ver cómo piensa Gemma** y juega otra ronda: aparece el razonamiento en «Cómo pensó». Añade varios segundos.

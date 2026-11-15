@@ -6,7 +6,7 @@
 <title>Arena · Gemma local</title>
 <meta name="description" content="Una batalla por turnos contra Gemma, un modelo de IA que corre en tu laptop sin internet: ella elige su jugada con herramientas Java y el servidor decide si se puede.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2314121f'/%3E%3Cpath d='M16 4 6 8v8c0 6 4 10 10 12 6-2 10-6 10-12V8z' fill='%23ffb23e'/%3E%3Cpath d='M16 9v14M10 14h12' stroke='%2314121f' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="app.css?v=13">
+<link rel="stylesheet" href="app.css?v=15">
 </head>
 <body>
 <a class="skip" href="#main">Saltar al contenido</a>
@@ -15,6 +15,12 @@
   <div class="bar-in">
     <h1 class="brand"><span class="brand-mark" aria-hidden="true"></span>Arena <span class="brand-sub">tú contra Gemma, sin internet</span></h1>
     <div class="status">
+  <ul class="proof" id="proof" aria-label="Qué demuestra esta demostración">
+    <li class="proof-item" tabindex="0" id="p-local"><span class="p-dot" aria-hidden="true"></span><span class="p-title">Sin internet</span><span class="p-text" id="p-local-text">comprobando…</span></li>
+    <li class="proof-item" tabindex="0" id="p-reason"><span class="p-dot" aria-hidden="true"></span><span class="p-title">Razonó</span><span class="p-text" id="p-reason-text">activa «Ver cómo piensa»</span></li>
+    <li class="proof-item" tabindex="0" id="p-tool"><span class="p-dot" aria-hidden="true"></span><span class="p-title">Eligió herramienta</span><span class="p-text" id="p-tool-text">aún no jugó</span></li>
+    <li class="proof-item" tabindex="0" id="p-data"><span class="p-dot" aria-hidden="true"></span><span class="p-title">Datos reales</span><span class="p-text" id="p-data-text">aún no consultó SQLite</span></li>
+  </ul>
       <span id="score" class="stat score" title="Batallas terminadas, guardadas en SQLite"><span class="mk" aria-hidden="true"></span><span>marcador 0 – 0</span></span>
       <span id="b-model" class="stat"><span class="mk" aria-hidden="true"></span><span>comprobando modelo…</span></span>
       <span id="b-net" class="stat"><span class="mk" aria-hidden="true"></span><span>red</span></span>
@@ -25,17 +31,10 @@
 
 <main id="main" class="views">
   <nav class="tabs" role="tablist" aria-label="Vistas de la demostración">
-    <button class="tab" role="tab" id="tab-play" type="button" aria-selected="true" aria-controls="view-play"><span class="tab-name">Jugar</span><span class="tab-desc">La batalla y el código, en vivo</span></button>
-    <button class="tab" role="tab" id="tab-duel" type="button" aria-selected="false" aria-controls="view-duel" tabindex="-1"><span class="tab-name">Duelo de modelos</span><span class="tab-desc">e2b frente a e4b, en vivo</span></button>
+    <button class="tab" role="tab" id="tab-play" type="button" aria-selected="true" aria-controls="view-play"><span class="tab-name">Jugar</span></button>
+    <button class="tab" role="tab" id="tab-duel" type="button" aria-selected="false" aria-controls="view-duel" tabindex="-1"><span class="tab-name">Duelo de modelos</span></button>
   </nav>
 
-  <!-- Lo que promete la charla, encendido por lo que pasa de verdad -->
-  <ul class="proof" id="proof" aria-label="Qué demuestra esta demostración">
-    <li class="proof-item" id="p-local"><span class="p-dot" aria-hidden="true"></span><span class="p-title">Sin internet</span><span class="p-text" id="p-local-text">comprobando…</span></li>
-    <li class="proof-item" id="p-reason"><span class="p-dot" aria-hidden="true"></span><span class="p-title">Razonó</span><span class="p-text" id="p-reason-text">activa «Ver cómo piensa»</span></li>
-    <li class="proof-item" id="p-tool"><span class="p-dot" aria-hidden="true"></span><span class="p-title">Eligió herramienta</span><span class="p-text" id="p-tool-text">aún no jugó</span></li>
-    <li class="proof-item" id="p-data"><span class="p-dot" aria-hidden="true"></span><span class="p-title">Datos reales</span><span class="p-text" id="p-data-text">aún no consultó SQLite</span></li>
-  </ul>
 
   <!-- ============ 1 · JUGAR ============ -->
   <section class="view" id="view-play" role="tabpanel" aria-labelledby="tab-play">
@@ -126,8 +125,15 @@
 
 
         <section class="moves" aria-labelledby="h-moves">
-          <h2 id="h-moves" class="label">¿Qué harás?</h2>
+          <div class="menu-head">
+            <h2 id="h-moves" class="label">¿Qué harás?</h2>
+            <div class="menu-tabs" role="group" aria-label="Menú de batalla">
+              <button class="menu-tab" id="menu-fight" type="button" aria-pressed="true">Luchar</button>
+              <button class="menu-tab" id="menu-bag" type="button" aria-pressed="false">Mochila</button>
+            </div>
+          </div>
           <div id="moves" class="move-list"></div>
+          <div id="bag" class="bag-list" hidden></div>
           <div id="vote-bar" class="vote-bar" hidden>
             <p class="vote-help">Modo público: cada mano alzada suma un voto a la jugada (o pulsa 1, 2, 3, 4).</p>
             <button class="btn btn-primary" id="vote-play" type="button">Jugar la más votada</button>
@@ -135,15 +141,14 @@
           </div>
         </section>
 
-        <section class="panel play-options" aria-labelledby="h-opts">
-          <h2 id="h-opts" class="label">Partida y mochila</h2>
-          <div class="controls">
-            <button class="btn btn-primary" id="new" type="button">Nueva batalla</button>
-            <button class="btn" id="summary" type="button" hidden>Resumen de Gemma</button>
-            <button class="btn btn-quiet" id="public-toggle" type="button" aria-pressed="false">Modo público (mano alzada)</button>
-          </div>
-          <div id="bag" class="bag-list bag-row"></div>
+        <div class="controls game-controls">
+          <button class="btn btn-primary" id="new" type="button">Nueva batalla</button>
+          <button class="btn" id="summary" type="button" hidden>Resumen de Gemma</button>
+          <button class="btn btn-quiet" id="settings-toggle" type="button" aria-expanded="false" aria-controls="settings">⚙ Opciones</button>
+        </div>
+        <section class="panel settings" id="settings" aria-label="Opciones de la partida" hidden>
           <label class="check"><input type="checkbox" id="thinking"> Ver cómo piensa Gemma <span class="option-hint">· más lento</span></label>
+          <button class="btn btn-quiet" id="public-toggle" type="button" aria-pressed="false">Modo público (mano alzada)</button>
           <fieldset class="models" id="model-picker">
             <legend>Modelo de Gemma</legend>
             <div class="model-chips">
@@ -156,17 +161,21 @@
 
       <aside class="code-side" aria-label="Lo que pasa en el código, en vivo">
         <section class="panel live-panel" aria-labelledby="h-gemma">
-          <h2 id="h-gemma" class="label">En vivo · lo que pasa en el código</h2>
-          <div id="gemma-panel">
-            <p class="empty">Cuando sea el turno de Gemma verás aquí, en directo, qué herramientas Java llama y si el servidor la deja.</p>
+          <h2 id="h-gemma" class="label">En vivo · el código</h2>
+          <div id="gemma-panel" class="term">
+            <p class="term-empty">$ esperando el turno de Gemma…</p>
           </div>
         </section>
-        <section class="panel" aria-labelledby="h-io">
-          <h2 id="h-io" class="label">Entrada y salida (JSON)</h2>
-          <div id="io"><p class="empty">Tras cada turno de Gemma: la petición, lo que Java le manda al modelo, cada herramienta con sus argumentos y la respuesta.</p></div>
-        </section>
         <details class="panel more">
-          <summary class="label">Más detalle: herramientas, datos y modelos</summary>
+          <summary class="label">Más detalle: JSON completo, herramientas y datos</summary>
+          <section class="panel" aria-labelledby="h-io">
+            <h2 id="h-io" class="label">Entrada y salida (JSON)</h2>
+            <div id="io"><p class="empty">Tras cada turno de Gemma: la petición, lo que Java le manda al modelo, cada herramienta con sus argumentos y la respuesta.</p></div>
+          </section>
+          <section class="panel" aria-labelledby="h-time">
+            <h2 id="h-time" class="label">Dónde se fue el tiempo</h2>
+            <div id="time-card"><p class="empty">Aparece tras el primer turno de Gemma.</p></div>
+          </section>
           <section class="panel" aria-labelledby="h-tools">
         <h2 id="h-tools" class="label">Sus herramientas (métodos Java)</h2>
         <ul id="toolbox" class="toolbox"></ul>
@@ -227,6 +236,6 @@
 </main>
 
 <div id="live" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
-<script src="app.js?v=15" defer></script>
+<script src="app.js?v=16" defer></script>
 </body>
 </html>
