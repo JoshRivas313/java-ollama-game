@@ -375,3 +375,83 @@ test("el botón de tema alterna y recuerda la elección", async () => {
   button.onclick();
   assert.equal(memory.get("theme"), "light");
 });
+
+// ---------- la escena: personajes, golpes y avisos ----------
+
+const ev = (actor, move, amount, text, skipped = false) => ({ round: 1, actor, move, amount, skipped, text });
+
+test("el escudo se ve alrededor del personaje que lo tiene levantado", async () => {
+  const app = load({ fetchImpl: backend({ "GET /api/arena/battles/current": json(battle({ player: fighter("Tú", 100, 20, true) })) }) });
+  await tick();
+  assert.equal(app.$("ring-player").hidden, false);
+  assert.equal(app.$("ring-gemma").hidden, true);
+});
+
+test("un golpe mueve a quien ataca, sacude a quien lo recibe y muestra el daño", async () => {
+  const after = battle({ turn: "GEMMA", gemma: fighter("Gemma", 85), events: [ev("PLAYER", "GOLPE", 15, "Tú usa Golpe: 15 de daño a Gemma")] });
+  const app = load({ fetchImpl: backend({
+    "GET /api/arena/battles/current": json(battle()),
+    "POST /api/arena/battles/current/player-move": json(after),
+    "POST /api/arena/battles/current/gemma-turn/stream": sse([["result", turnResult(after)]]),
+  }) });
+  await tick();
+
+  await buttons(app)[0].onclick();
+
+  assert.match(app.$("s-player").className, /\blunge\b/, "quien ataca avanza");
+  assert.match(app.$("s-gemma").className, /\bhit\b/, "quien recibe se sacude");
+  assert.equal(app.$("fx-gemma").textContent, "-15");
+  assert.equal(app.$("said").textContent, "Tú usa Golpe: 15 de daño a Gemma", "el diálogo cuenta lo último que pasó");
+});
+
+test("curarse enciende al personaje y muestra la vida recuperada", async () => {
+  const healed = battle({ events: [ev("PLAYER", "CURAR", 25, "Tú usa Curar: recupera 25 de vida")] });
+  const app = load({ fetchImpl: backend({
+    "GET /api/arena/battles/current": json(battle()),
+    "POST /api/arena/battles/current/player-move": json(battle({ turn: "GEMMA", events: healed.events })),
+    "POST /api/arena/battles/current/gemma-turn/stream": sse([["result", turnResult(healed)]]),
+  }) });
+  await tick();
+
+  await buttons(app)[2].onclick();
+
+  assert.equal(app.$("fx-player").textContent, "+25");
+});
+
+test("cuando el servidor le quita el turno a Gemma, ella niega con la cabeza y sale «¡No!»", async () => {
+  const skipped = battle({ events: [ev("GEMMA", null, 0, "Gemma pierde el turno: no logró elegir una jugada válida", true)] });
+  const app = load({ fetchImpl: backend({
+    "GET /api/arena/battles/current": json(battle()),
+    "POST /api/arena/battles/current/player-move": json(battle({ turn: "GEMMA" })),
+    "POST /api/arena/battles/current/gemma-turn/stream": sse([["result", turnResult(skipped, { success: false, errors: ["heal: La vida ya está completa"] }, true)]]),
+  }) });
+  await tick();
+
+  await buttons(app)[0].onclick();
+
+  assert.match(app.$("s-gemma").className, /\brefuse\b/);
+  assert.equal(app.$("fx-gemma").textContent, "¡No!");
+});
+
+test("quien pierde la batalla cae y el ganador sigue de pie", async () => {
+  const app = load({ fetchImpl: backend({ "GET /api/arena/battles/current": json(battle({ status: "PLAYER_WON", winner: "PLAYER", gemma: fighter("Gemma", 0) })) }) });
+  await tick();
+  assert.match(app.$("s-gemma").className, /\bfainted\b/);
+  assert.doesNotMatch(app.$("s-player").className, /fainted/);
+
+  const lost = load({ fetchImpl: backend({ "GET /api/arena/battles/current": json(battle({ status: "GEMMA_WON", winner: "GEMMA", player: fighter("Tú", 0) })) }) });
+  await tick();
+  assert.match(lost.$("s-player").className, /\bfainted\b/);
+  assert.doesNotMatch(lost.$("s-gemma").className, /fainted/);
+});
+
+test("una batalla nueva levanta a los dos personajes", async () => {
+  const app = load({ fetchImpl: backend({
+    "GET /api/arena/battles/current": json(battle({ status: "PLAYER_WON", winner: "PLAYER", gemma: fighter("Gemma", 0) })),
+    "POST /api/arena/battles": json(battle({ id: 2 }), 201),
+  }) });
+  await tick();
+  await app.$("new").onclick();
+  assert.doesNotMatch(app.$("s-gemma").className, /fainted/);
+  assert.equal(app.$("s-gemma").className, "sprite-wrap s-gemma");
+});

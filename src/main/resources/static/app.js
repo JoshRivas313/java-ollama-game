@@ -138,10 +138,41 @@
     $("en-" + who + "-n").textContent = f.energy + " / " + f.maxEnergy;
     $("en-" + who + "-meter").setAttribute("aria-label", "Energía: " + f.energy + " de " + f.maxEnergy);
     $("shield-" + who).hidden = !f.shieldUp;
+    $("ring-" + who).hidden = !f.shieldUp;   // el escudo también se ve alrededor del personaje
   }
 
   // Lo último que pasó en la batalla, para anunciarlo (una batalla recién empezada no tiene nada todavía).
   const lastEvent = (b) => (b && b.events && b.events.length ? b.events[b.events.length - 1].text : "");
+
+  const lastEventObj = (b) => (b && b.events && b.events.length ? b.events[b.events.length - 1] : null);
+
+  /* ---------- la escena: personajes, golpes y avisos flotantes ---------- */
+  const anim = { player: "", gemma: "" };   // la animación puntual de cada personaje (lunge, hit, heal, refuse)
+  const spriteClass = (who) => {
+    const lost = battle && ((who === "gemma" && battle.status === "PLAYER_WON") || (who === "player" && battle.status === "GEMMA_WON"));
+    return "sprite-wrap s-" + who + (lost ? " fainted" : "") + (anim[who] ? " " + anim[who] : "");
+  };
+  const paintSprites = () => { $("s-player").className = spriteClass("player"); $("s-gemma").className = spriteClass("gemma"); };
+  // Pone una animación y la quita al terminar; si llega otra antes, la nueva manda.
+  function cue(who, name, ms) {
+    anim[who] = name; paintSprites();
+    setTimeout(() => { if (anim[who] === name) { anim[who] = ""; paintSprites(); } }, ms);
+  }
+  function pop(who, text, kind) {
+    const box = $("fx-" + who);
+    const n = el("span", "dmg" + (kind ? " " + kind : ""), text);
+    box.append(n);
+    setTimeout(() => { if (box.children) box.replaceChildren(); }, 1000);
+  }
+  // Traduce lo que pasó (golpe, cura, turno perdido) a lo que se ve: quien actúa se mueve y quien recibe se sacude.
+  function showEvent(e) {
+    if (!e) return;
+    const who = e.actor === "GEMMA" ? "gemma" : "player";
+    const other = who === "gemma" ? "player" : "gemma";
+    if (e.skipped) { cue(who, "refuse", 560); pop(who, "¡No!", "no"); return; }
+    if (e.move === "GOLPE" || e.move === "RAYO") { cue(who, "lunge", 420); cue(other, "hit", 540); pop(other, "-" + e.amount); }
+    else if (e.move === "CURAR") { cue(who, "heal", 1200); pop(who, "+" + e.amount, "heal"); }
+  }
 
   const myTurn = (b) => !!b && b.status === "IN_PROGRESS" && b.turn === "PLAYER";
 
@@ -155,7 +186,8 @@
   function renderMoves() {
     const mine = myTurn(battle) && !busy;
     const list = battle ? battle.moves : [];
-    $("moves").replaceChildren(...list.map((m) => {
+    if (!battle) { $("moves").replaceChildren(el("p", "empty", "Pulsa «Nueva batalla» para empezar.")); }
+    else $("moves").replaceChildren(...list.map((m) => {
       const kids = [el("span", "move-name", m.label), el("span", "move-effect", m.effect),
         el("span", "move-cost", m.energyCost === 0 ? "gratis" : m.energyCost + " de energía")];
       // El motivo del «no» se ve solo cuando es tu turno: fuera de turno todas están apagadas por la misma razón.
@@ -185,6 +217,8 @@
     renderFighter("player", b.player);
     renderFighter("gemma", b.gemma);
     $("banner").textContent = bannerText(b);
+    $("said").textContent = lastEvent(b);
+    paintSprites();
     $("f-player").className = "fighter" + (myTurn(b) ? " active" : "");
     $("f-gemma").className = "fighter rival" + (b.status === "IN_PROGRESS" && b.turn === "GEMMA" ? " active" : "");
     renderMoves();
@@ -254,6 +288,8 @@
         }
       });
       render(r.battle);
+      const gemmaEvent = lastEventObj(r.battle);
+      if (gemmaEvent && gemmaEvent.actor === "GEMMA") showEvent(gemmaEvent);   // si no hubo jugada suya, no se repite la tuya
       renderGemma(r);
       $("hint").value = "";
       announce(r.skipped ? "Gemma perdió el turno." : lastEvent(r.battle));
@@ -273,6 +309,7 @@
     busy = true; renderMoves();
     try {
       render(await post("/api/arena/battles/current/player-move", { move: key }));
+      showEvent(lastEventObj(battle));
       announce(lastEvent(battle));
       if (battle.status === "IN_PROGRESS") await gemmaTurn();
       else await refreshScore();

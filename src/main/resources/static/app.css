@@ -1,8 +1,8 @@
   /* ==========================================================================
-     ARENA · sistema de diseño
-     Idea: un cuadro de mando de juego retro (carbón + ámbar + turquesa). Cada color tiene UNA función:
-     ámbar = lo que hace o decide Gemma · turquesa = tu lado y lo que el servidor confirmó · rojo = el «no» del servidor.
-     Sin fuentes ni recursos externos: la página funciona con el Wi-Fi apagado.
+     ARENA · sistema de diseño (estilo arcade / batalla por turnos)
+     Cada color tiene UNA función: ámbar = lo que hace o decide Gemma · turquesa = tu lado y lo que el servidor confirmó ·
+     rojo = el «no» del servidor o la vida baja. Sin fuentes ni recursos externos: funciona con el Wi-Fi apagado.
+     Los personajes son SVG propios dibujados en index.html; las animaciones usan solo transform y opacity.
      ========================================================================== */
 
   /* 1 · Primitivos (tema oscuro por defecto: se ve mejor en un proyector) */
@@ -12,6 +12,8 @@
     --p-amber: #ffb23e;    --p-on-amber: #1b1200;
     --p-teal: #4fd8c4;     --p-red: #ff7a70;
     --p-rule: #3a3556;     --p-rule-strong: #8a82b3;
+    --p-sky-1: #2b2a5e;    --p-sky-2: #4a3f86;   --p-ground-1: #2d6a5a;  --p-ground-2: #1f4a40;
+    --p-platform: #3b8a73; --p-platform-edge: #1b1230;
   }
   /* Tema claro: mismos roles, valores distintos (verificados ≥4,5:1 en texto y ≥3:1 en bordes). */
   @media (prefers-color-scheme: light) {
@@ -21,6 +23,8 @@
       --p-amber: #a35a00;  --p-on-amber: #ffffff;
       --p-teal: #0a6b60;   --p-red: #a3261b;
       --p-rule: #c6bde8;   --p-rule-strong: #6f6699;
+      --p-sky-1: #9ad7ff;  --p-sky-2: #d6f0ff;   --p-ground-1: #8fd18a;  --p-ground-2: #62b36a;
+      --p-platform: #b6e3a6; --p-platform-edge: #1b1230;
     }
   }
   :root[data-theme="light"] {
@@ -29,6 +33,8 @@
     --p-amber: #a35a00;    --p-on-amber: #ffffff;
     --p-teal: #0a6b60;     --p-red: #a3261b;
     --p-rule: #c6bde8;     --p-rule-strong: #6f6699;
+    --p-sky-1: #9ad7ff;    --p-sky-2: #d6f0ff;   --p-ground-1: #8fd18a;    --p-ground-2: #62b36a;
+    --p-platform: #b6e3a6; --p-platform-edge: #1b1230;
   }
 
   /* 2 · Semánticos */
@@ -44,6 +50,8 @@
     --r: 10px;
     --font-display: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
     --font-mono: "Cascadia Mono", "Cascadia Code", ui-monospace, "SF Mono", Consolas, "Liberation Mono", monospace;
+    /* Movimiento: un solo ritmo para todo el juego (rápido para golpes, más lento para barras). */
+    --t-hit: 380ms; --t-bar: 500ms;
   }
 
   /* 3 · Base */
@@ -64,9 +72,9 @@
   /* 4 · Barra superior */
   .bar { border-bottom: 1px solid var(--rule); background: var(--surface-2); }
   .bar-in { max-width: 1180px; margin: 0 auto; padding: var(--s-3) var(--s-4); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-3); }
-  .brand { font-size: 1.375rem; font-weight: 800; letter-spacing: .02em; display: flex; align-items: center; gap: var(--s-2); }
+  .brand { font: 800 1.375rem/1.2 var(--font-mono); letter-spacing: .04em; text-transform: uppercase; display: flex; align-items: center; gap: var(--s-2); }
   .brand-mark { width: 22px; height: 24px; background: var(--gemma); clip-path: polygon(50% 0, 100% 18%, 100% 55%, 50% 100%, 0 55%, 0 18%); }
-  .brand-sub { font-size: .8125rem; font-weight: 400; color: var(--text-muted); }
+  .brand-sub { font: 400 .8125rem/1.2 var(--font-display); letter-spacing: 0; text-transform: none; color: var(--text-muted); }
   .status { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); }
   .stat { display: inline-flex; align-items: center; gap: var(--s-2); font: .75rem/1.2 var(--font-mono); color: var(--text-muted); }
   .stat .mk { width: 10px; height: 10px; border-radius: 50%; background: var(--rule-strong); }
@@ -88,34 +96,81 @@
   .layout > * { min-width: 0; }
   @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
 
-  /* 6 · Luchadores */
-  .fighters { display: grid; grid-template-columns: 1fr auto 1fr; gap: var(--s-3); align-items: stretch; }
-  .versus { align-self: center; font: 800 1.25rem/1 var(--font-mono); color: var(--text-muted); }
-  .fighter { background: var(--surface-2); border: 2px solid var(--rule); border-radius: var(--r); padding: var(--s-4); transition: border-color 160ms, transform 160ms; }
+  /* 6 · La escena de batalla */
+  .scene { position: relative; aspect-ratio: 16 / 10; min-height: 300px; border: 4px solid var(--p-platform-edge); border-radius: var(--r); overflow: hidden;
+    background: linear-gradient(to bottom, var(--p-sky-1) 0%, var(--p-sky-2) 55%, var(--p-ground-1) 55%, var(--p-ground-2) 100%); }
+  .ground { position: absolute; inset: 55% 0 0 0; background: repeating-linear-gradient(to bottom, transparent 0 18px, rgba(0, 0, 0, .06) 18px 20px); }
+  .platform { position: absolute; border-radius: 50%; background: var(--p-platform); border: 4px solid var(--p-platform-edge); box-shadow: inset 0 -10px 0 rgba(0, 0, 0, .18); }
+  .p-gemma { width: 34%; height: 11%; right: 4%; top: 37%; }
+  .p-player { width: 42%; height: 13%; left: 2%; bottom: 8%; }
+
+  .sprite-wrap { position: absolute; z-index: 2; }
+  .s-gemma { width: 25%; aspect-ratio: 1; right: 8.5%; top: 11%; }
+  .s-player { width: 32%; aspect-ratio: 1; left: 7%; bottom: 13%; }
+  .sprite { display: block; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 4px 0 rgba(0, 0, 0, .25)); }
+  .s-gemma .sprite, .s-player .sprite { animation: bob 2.6s ease-in-out infinite; }
+  .s-player .sprite { animation-delay: -1.3s; transform: scaleX(-1); }
+  .s-player .sprite { animation-name: bob-flip; }
+
+  .ring { position: absolute; inset: -6%; border: 4px solid var(--you); border-radius: 50%; background: rgba(79, 216, 196, .18); z-index: 3; animation: ring 1.6s ease-in-out infinite; }
+  .fx { position: absolute; inset: 0; pointer-events: none; z-index: 4; }
+  .dmg { position: absolute; left: 50%; top: 10%; font: 800 1.5rem/1 var(--font-mono); color: #fff; background: var(--p-platform-edge); border-radius: 6px; padding: 2px 8px; transform: translateX(-50%); animation: float 900ms ease-out forwards; }
+  .dmg.heal { color: #8ef0b0; }
+  .dmg.no { color: #ffb0a8; }
+
+  /* Las placas de nombre: sólidas y con borde, como en los juegos de batalla */
+  .fighter { position: absolute; z-index: 5; width: 47%; background: var(--surface-2); color: var(--text); border: 3px solid var(--p-platform-edge); border-radius: 8px; padding: var(--s-2) var(--s-3); box-shadow: 4px 4px 0 var(--p-platform-edge); }
+  .fighter.rival { left: 3%; top: 6%; }
+  #f-player { right: 3%; bottom: 6%; }
   .fighter.active { border-color: var(--you); }
   .fighter.rival.active { border-color: var(--gemma); }
-  .fname { font-size: 1.375rem; font-weight: 800; margin-bottom: var(--s-3); display: flex; align-items: baseline; gap: var(--s-2); flex-wrap: wrap; }
-  .tag { font: 700 .6875rem/1 var(--font-mono); text-transform: uppercase; letter-spacing: .06em; color: var(--gemma); border: 1px solid var(--gemma); border-radius: 999px; padding: 3px 8px; }
-  .meter { height: 18px; background: var(--surface-3); border-radius: 999px; overflow: hidden; border: 1px solid var(--rule); }
-  .meter.en { height: 10px; margin-top: var(--s-3); }
-  .fill { height: 100%; width: 100%; background: var(--you); border-radius: 999px; transition: width 400ms ease; }
+  .fname { font: 800 1.0625rem/1.2 var(--font-mono); text-transform: uppercase; margin-bottom: var(--s-2); display: flex; align-items: baseline; gap: var(--s-2); flex-wrap: wrap; }
+  .tag { font: 700 .625rem/1 var(--font-mono); letter-spacing: .06em; color: var(--gemma); border: 1px solid var(--gemma); border-radius: 999px; padding: 3px 7px; }
+  .meter { height: 14px; background: var(--surface-3); border-radius: 4px; overflow: hidden; border: 2px solid var(--p-platform-edge); }
+  .meter.en { height: 8px; margin-top: var(--s-2); }
+  .fill { height: 100%; width: 100%; background: var(--you); transition: width var(--t-bar) steps(12, end); }
   .rival .hp .fill { background: var(--gemma); }
   .hp .fill.low { background: var(--error); }
   .en .fill { background: var(--text-muted); }
-  .nums { font: .8125rem/1.4 var(--font-mono); color: var(--text-muted); margin-top: var(--s-1); }
+  .nums { font: .75rem/1.4 var(--font-mono); color: var(--text-muted); margin-top: 2px; }
   .nums span:first-child { color: var(--text); font-weight: 700; }
-  .shield { margin-left: var(--s-2); font-weight: 700; color: var(--you); border: 1px solid var(--you); border-radius: 999px; padding: 1px 8px; }
-  @media (max-width: 520px) { .fighters { grid-template-columns: 1fr; } .versus { display: none; } }
+  .shield { margin-left: var(--s-2); font-weight: 700; color: var(--you); border: 1px solid var(--you); border-radius: 999px; padding: 0 7px; }
 
-  .banner { margin: var(--s-4) 0 var(--s-3); font-size: 1.5rem; font-weight: 800; }
+  /* Animaciones de la escena: solo transform y opacity, y un solo elemento se mueve a la vez */
+  @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+  @keyframes bob-flip { 0%, 100% { transform: scaleX(-1) translateY(0); } 50% { transform: scaleX(-1) translateY(-4px); } }
+  @keyframes ring { 0%, 100% { opacity: .75; transform: scale(1); } 50% { opacity: 1; transform: scale(1.04); } }
+  @keyframes float { 0% { opacity: 0; transform: translate(-50%, 8px); } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -46px); } }
+  @keyframes lunge-gemma { 0%, 100% { transform: translate(0, 0); } 40% { transform: translate(-60px, 44px); } }
+  @keyframes lunge-player { 0%, 100% { transform: translate(0, 0); } 40% { transform: translate(60px, -44px); } }
+  @keyframes hit { 0%, 100% { transform: translateX(0); opacity: 1; } 15%, 55% { transform: translateX(-9px); opacity: .55; } 35%, 75% { transform: translateX(9px); opacity: 1; } }
+  @keyframes refuse { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(-9deg); } 50% { transform: rotate(9deg); } 80% { transform: rotate(-5deg); } }
+  @keyframes glow { 0%, 100% { filter: none; } 50% { filter: brightness(1.35) saturate(1.2); } }
+  .s-gemma.lunge { animation: lunge-gemma var(--t-hit) ease-out; }
+  .s-player.lunge { animation: lunge-player var(--t-hit) ease-out; }
+  .sprite-wrap.hit { animation: hit var(--t-hit) linear 120ms both; }
+  .sprite-wrap.refuse { animation: refuse 520ms ease-in-out; }
+  .sprite-wrap.heal { animation: glow 600ms ease-in-out 2; }
+  .sprite-wrap.fainted { transform: translateY(26%) rotate(-12deg); opacity: .5; transition: transform 600ms ease-in, opacity 600ms ease-in; }
+  .sprite-wrap.fainted .sprite { animation: none; }
+
+  /* 7 · Caja de diálogo y jugadas */
+  .dialog { margin-top: var(--s-3); background: var(--surface-2); border: 4px solid var(--rule-strong); border-radius: var(--r); padding: var(--s-3) var(--s-4); min-height: 5.25rem; position: relative; box-shadow: inset 0 0 0 3px var(--surface); }
+  .said { font: .9375rem/1.4 var(--font-mono); min-height: 1.4em; }
+  .banner { font: 800 1.25rem/1.3 var(--font-mono); margin-top: var(--s-1); }
+  .dialog::after { content: "▼"; position: absolute; right: var(--s-4); bottom: var(--s-2); color: var(--gemma); animation: blink 1s steps(2, start) infinite; }
+  @keyframes blink { to { visibility: hidden; } }
   .callout { border: 2px solid var(--error); border-radius: var(--r); padding: var(--s-3) var(--s-4); margin: var(--s-2) 0; background: var(--surface-2); }
 
-  /* 7 · Jugadas */
-  .move-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--s-3); }
-  .move { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-1); text-align: left; background: var(--surface-2); border: 2px solid var(--you); border-radius: var(--r); padding: var(--s-3) var(--s-4); min-height: 96px; cursor: pointer; }
+  .moves { margin-top: var(--s-4); }
+  .move-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-3); }
+  .move { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-1); text-align: left; background: var(--surface-2); border: 3px solid var(--you); border-radius: var(--r); padding: var(--s-3) var(--s-4) var(--s-3) var(--s-5); min-height: 96px; cursor: pointer; box-shadow: 3px 3px 0 var(--p-platform-edge); }
+  .move::before { content: "▶"; position: absolute; left: var(--s-2); top: var(--s-3); font-size: .75rem; color: var(--you); opacity: 0; }
+  .move:hover:not(:disabled)::before, .move:focus-visible::before { opacity: 1; }
   .move:hover:not(:disabled) { background: var(--surface-3); }
-  .move:disabled { border-color: var(--rule); color: var(--text-muted); cursor: not-allowed; }
-  .move-name { font-size: 1.125rem; font-weight: 800; }
+  .move:active:not(:disabled) { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--p-platform-edge); }
+  .move:disabled { border-color: var(--rule); color: var(--text-muted); cursor: not-allowed; box-shadow: none; }
+  .move-name { font: 800 1.0625rem/1.2 var(--font-mono); text-transform: uppercase; }
   .move-effect, .move-cost { font-size: .8125rem; color: var(--text-muted); }
   .move-cost { font-family: var(--font-mono); }
   .move-why { font-size: .75rem; color: var(--error); }
@@ -165,4 +220,24 @@
   .ok-tag { color: var(--you); font-weight: 700; }
   .bad-tag { color: var(--error); font-weight: 700; }
 
-  @media (prefers-reduced-motion: reduce) { .fill, .fighter { transition: none; } .wait-bar::after { animation: none; width: 100%; } }
+  /* 9 · Pantallas estrechas: la escena se hace más alta y las placas ocupan casi todo el ancho */
+  @media (max-width: 560px) {
+    .scene { aspect-ratio: 4 / 5; }
+    .fighter { width: 62%; }
+    .p-gemma { width: 40%; right: 2%; top: 33%; }
+    .p-player { width: 50%; left: 0; bottom: 24%; }
+    .s-gemma { width: 34%; right: 4%; top: 17%; }
+    .s-player { width: 42%; left: 4%; bottom: 28%; }
+    #f-player { right: 3%; bottom: 3%; }
+    .move-list { grid-template-columns: 1fr; }
+  }
+
+  /* Quien pide menos movimiento recibe la escena quieta: los cambios siguen viéndose (barras y texto), sin animar. */
+  @media (prefers-reduced-motion: reduce) {
+    .s-gemma .sprite, .s-player .sprite, .ring, .dialog::after, .wait-bar::after { animation: none; }
+    .s-player .sprite { transform: scaleX(-1); }
+    .wait-bar::after { width: 100%; }
+    .sprite-wrap.lunge, .sprite-wrap.hit, .sprite-wrap.refuse, .sprite-wrap.heal { animation: none; }
+    .dmg { animation: none; opacity: 1; transform: translateX(-50%); }
+    .fill, .sprite-wrap.fainted { transition: none; }
+  }

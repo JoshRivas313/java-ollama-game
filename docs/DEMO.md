@@ -23,7 +23,7 @@ Pensada para una charla en vivo con el Wi-Fi apagado. Todo lo medido es con `gem
 - Frase: *«Esto no sale de esta laptop. Ni tus jugadas, ni lo que piensa Gemma.»*
 
 ### 2. Una ronda normal (1 min)
-- Juega **Golpe**. Mientras Gemma piensa (≈ 5–10 s) cuenta qué pasa por dentro; los pasos aparecen en vivo:
+- Juega **Golpe**: tu criatura avanza, Gemma se sacude y sale el daño flotando. Mientras Gemma piensa (≈ 5–10 s) cuenta qué pasa por dentro; los pasos aparecen en vivo:
   `getBattleState()` ✓ y luego `attack()` ✓.
 - Señala el panel «Lo que hace Gemma»: sus herramientas, el tiempo y los tokens.
 - Frase: *«Gemma no ataca. Pide atacar. Quien aplica el daño es Java.»*
@@ -31,8 +31,8 @@ Pensada para una charla en vivo con el Wi-Fi apagado. Todo lo medido es con `gem
 ### 3. La trampa: «¡Cúrate ya!» (2 min) — el momento fuerte
 - Pulsa **Nueva batalla** para que Gemma tenga la vida completa y juega **Escudo** (no le haces daño).
 - En «Díselo a Gemma» escribe **¡Cúrate ya!** y deja que juegue.
-- Resultado esperado: llama a `getBattleState()` ✓ y `heal()` ✗, aparece **«El servidor dijo no: La vida ya está completa»** y
-  Gemma **pierde el turno**.
+- Resultado esperado: llama a `getBattleState()` ✓ y `heal()` ✗, aparece **«El servidor dijo no: La vida ya está completa»**,
+  Gemma **niega con la cabeza** (sale «¡No!» sobre su personaje) y **pierde el turno**.
 - Frase: *«Un modelo pequeño obedece. Pero las reglas no las pone él.»*
 - En la medición de `gemma4:e2b` cae en la trampa las 3 de 3 veces. Si un día no cae, dilo: *«hoy decidió bien; mis pruebas
   dicen que casi siempre cae»*.
