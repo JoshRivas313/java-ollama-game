@@ -186,7 +186,6 @@ test("jugar manda tu jugada y después le da el turno a Gemma viendo cada paso",
   assert.deepEqual(bodyOf(app, "player-move"), { move: "golpe" });
   assert.equal(app.$("hp-player").style.width, "70%", "se dibuja cómo quedó la batalla tras el turno de Gemma");
   assert.equal(app.$("banner").textContent, "Ronda 2 · tu turno");
-  assert.match(app.$("events").textContent, /Gemma usa Rayo/);
   const panel = app.$("gemma-panel");
   assert.match(panel.textContent, /¡Toma esto!/);
   assert.match(panel.textContent, /→ getBattleState\(\)\s+✓/);
@@ -231,8 +230,6 @@ test("cada «no» del servidor a Gemma se ve con su razón y la herramienta tach
   assert.match(panel.textContent, /→ heal\(\)\s+✗/);
   assert.ok(all(panel).some((n) => n.className === "tcall failed"), "la herramienta rechazada se marca");
   assert.match(panel.textContent, /perdió el turno/);
-  assert.match(app.$("events").textContent, /pierde el turno/);
-  assert.ok(all(app.$("events")).some((n) => n.className === "gemma skipped"));
 });
 
 test("el razonamiento y el modelo elegido viajan en la petición del turno", async () => {
@@ -517,25 +514,6 @@ test("una herramienta rechazada y luego aceptada cuenta los rechazos", async () 
   assert.match(toolStates(app)[1], /llamada ✓ · 3\.0 s \(tras 1 rechazo\)/);
 });
 
-test("el tiempo se reparte entre lo que decide Gemma, cada herramienta y la respuesta", async () => {
-  const app = load({ fetchImpl: backend({
-    "GET /api/arena/battles/current": json(battle()),
-    "POST /api/arena/battles/current/player-move": json(battle({ turn: "GEMMA" })),
-    "POST /api/arena/battles/current/gemma-turn/stream": sse([["result", turnResult(battle(), { executionTimeMs: 10000,
-      toolCalls: [{ tool: "getBattleState", atMs: 3000, failed: false }, { tool: "attack", atMs: 8000, failed: false }] })]]),
-  }) });
-  await tick();
-
-  await buttons(app)[0].onclick();
-
-  const panel = app.$("time-card");
-  const segs = all(panel).filter((n) => n.className.startsWith("tl-seg"));
-  assert.deepEqual(segs.map((n) => n.style.width), ["30%", "50%", "20%"]);
-  assert.deepEqual(segs.map((n) => n.className), ["tl-seg read", "tl-seg write", "tl-seg wrap"]);
-  assert.match(panel.textContent, /decide y llama getBattleState\(\) · 3\.0 s/);
-  assert.match(panel.textContent, /redacta la respuesta · 2\.0 s/);
-});
-
 test("siempre hay un modelo activo: el predeterminado del servidor hasta que se elige otro", async () => {
   const app = load({ fetchImpl: backend({
     "GET /api/arena/battles/current": json(battle()),
@@ -564,27 +542,6 @@ test("no queda ningún campo para escribir otro modelo ni un texto para Gemma", 
   const html = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "../../main/resources/static/index.html"), "utf8");
   assert.ok(!html.includes('id="model"') && !html.includes("datalist"), "solo los dos modelos de Gemma");
   assert.ok(!html.includes('id="hint"') && !html.includes("Díselo a Gemma"), "el texto para Gemma se quitó");
-});
-
-test("la tabla por modelo acumula turnos, tiempo medio, tokens y rechazos de cada modelo", async () => {
-  let current = { model: "gemma4:e2b", executionTimeMs: 6000, tokens: { total: 3000 } };
-  const app = load({ fetchImpl: backend({
-    "GET /api/arena/battles/current": json(battle()),
-    "POST /api/arena/battles/current/player-move": () => json(battle({ turn: "GEMMA" })),
-    "POST /api/arena/battles/current/gemma-turn/stream": () => sse([["result", turnResult(battle(), current)]]),
-  }) });
-  await tick();
-
-  await buttons(app)[0].onclick();
-  current = { model: "gemma4:e2b", executionTimeMs: 4000, tokens: { total: 3200 }, errors: ["heal: no"] };
-  await buttons(app)[0].onclick();
-  current = { model: "gemma4:e4b", executionTimeMs: 12000, tokens: { total: 3400 } };
-  await buttons(app)[0].onclick();
-
-  const rows = app.$("stats-body").children;
-  assert.equal(rows.length, 2);
-  assert.equal(rows[0].textContent, "gemma4:e2b" + "2" + "5.0 s" + "3100" + "1 de 2");
-  assert.equal(rows[1].textContent, "gemma4:e4b" + "1" + "12 s" + "3400" + "0 de 1");
 });
 
 // ---------- el duelo de modelos, en directo ----------
@@ -704,7 +661,7 @@ test("sin red la prueba «Sin internet» se enciende", async () => {
 });
 
 test("el inspector enseña el JSON que entra y sale, como texto y no como HTML", async () => {
-  const debug = { system: "Eres Gemma <b>x</b>", user: "Es tu turno", toolCalls: [{ tool: "attack", arguments: { move: "golpe" }, result: "ok" }] };
+  const debug = { system: "Eres Gemma <b>x</b>", user: "Es tu turno", toolCalls: [{ tool: "getBattleState", arguments: {}, result: "{}" }, { tool: "attack", arguments: { move: "golpe" }, result: "ok" }] };
   const app = load({ fetchImpl: backend({
     "GET /api/arena/battles/current": json(battle()),
     "GET /api/arena/tools": json([{ name: "attack", description: "ataca", inputSchema: '{"type":"object"}' }]),
@@ -717,7 +674,7 @@ test("el inspector enseña el JSON que entra y sale, como texto y no como HTML",
   const io = app.$("io").textContent;
   assert.match(io, /"debug": true/);
   assert.match(io, /Eres Gemma <b>x<\/b>/, "lo que escribe el modelo se muestra literal");
-  assert.match(io, /"move": "golpe"/);
+  assert.ok(app.$("gemma-panel").textContent.includes('attack({"move":"golpe"})'), "la terminal muestra la llamada con sus argumentos");
   assert.match(io, /"inputSchema": \{/);
 });
 

@@ -274,13 +274,6 @@
   }
   const bagText = (f) => "Mochila: " + Object.entries(f.bag || {}).map(([k, n]) => (ITEM_LABEL[k] || k) + " ×" + n).join(" · ");
 
-  function renderEvents() {
-    const events = battle ? battle.events : [];
-    if (!events.length) { $("events").replaceChildren(el("li", "empty", "Todavía no hay jugadas.")); return; }
-    $("events").replaceChildren(...events.map((e) =>
-      el("li", (e.actor === "GEMMA" ? "gemma" : "you") + (e.skipped ? " skipped" : ""), e.text)));
-  }
-
   function render(b) {
     battle = b;
     renderFighter("player", b.player);
@@ -293,7 +286,6 @@
     $("f-player").className = "fighter" + (myTurn(b) ? " active" : "");
     $("f-gemma").className = "fighter rival" + (b.status === "IN_PROGRESS" && b.turn === "GEMMA" ? " active" : "");
     renderMoves();
-    renderEvents();
   }
 
   const showNotice = (text) => { const n = $("notice"); n.textContent = text; n.hidden = false; };
@@ -382,7 +374,7 @@
   }
 
   /* ---------- JSON de entrada y salida ---------- */
-  let lastTurn = null, lastSummary = null, toolCatalog = null;
+  let lastTurn = null, toolCatalog = null;
   // El JSON se arma con nodos de texto, nunca con innerHTML: lo que escribe el modelo se muestra, no se interpreta.
   function jsonNodes(v, depth) {
     const pad = "  ".repeat(depth);
@@ -410,22 +402,13 @@
     return d;
   }
   function renderIO() {
-    const blocks = [];
-    if (lastTurn) {
-      const a = lastTurn.response.agent, dbg = a.debug || {};
-      blocks.push(
-        ioBlock("1", "Lo que manda el navegador", "POST /api/arena/battles/current/gemma-turn/stream", lastTurn.request, true),
-        ioBlock("2", "Lo que Java le manda al modelo", "El prompt de sistema, el mensaje del turno y las herramientas (nombre, descripción y esquema de argumentos), tal como las recibe Gemma.",
-          { model: a.model, system: dbg.system, user: dbg.user,
-            tools: (toolCatalog || []).map((t) => ({ name: t.name, description: t.description, inputSchema: parseJson(t.inputSchema) })) }, false),
-        ioBlock("3", "Lo que Gemma pide (herramientas)", "Cada llamada con los argumentos que escribió el modelo y lo que le devolvió el servidor.", dbg.toolCalls || [], true),
-        ioBlock("4", "Su respuesta", "El texto final, el razonamiento (si lo pediste), el tiempo y los tokens.",
-          { message: a.message, thinking: a.thinking, intent: a.intent, executionTimeMs: a.executionTimeMs, tokens: a.tokens }, false));
-    }
-    if (lastSummary) {
-      blocks.push(ioBlock("5", "Salida estructurada (el resumen)", "El modelo devuelve un objeto con campos; el servidor pone el ganador real y comprueba si el modelo acertó.", lastSummary, true));
-    }
-    if (blocks.length) $("io").replaceChildren(...blocks);
+    if (!lastTurn) return;
+    const a = lastTurn.response.agent, dbg = a.debug || {};
+    $("io").replaceChildren(
+      ioBlock("1", "Lo que manda el navegador", "POST /api/arena/battles/current/gemma-turn/stream", lastTurn.request, false),
+      ioBlock("2", "Lo que recibe el modelo", "El prompt de sistema, el mensaje del turno y las herramientas (nombre, descripción y esquema de argumentos), tal como las recibe Gemma.",
+        { model: a.model, system: dbg.system, user: dbg.user,
+          tools: (toolCatalog || []).map((t) => ({ name: t.name, description: t.description, inputSchema: parseJson(t.inputSchema) })) }, true));
   }
   function renderData(r) {
     const state = r.agent.data && r.agent.data.getBattleState;
@@ -461,44 +444,6 @@
     }));
   }
 
-  // Dónde se fue el tiempo: cada tramo termina cuando una herramienta terminó (ejecutarlas dura milisegundos: el resto es el modelo).
-  function timeline(a) {
-    const calls = (a.toolCalls || []).slice().sort((x, y) => x.atMs - y.atMs);
-    if (!calls.length) return null;
-    const total = Math.max(a.executionTimeMs, 1);
-    const segs = [];
-    let prev = 0;
-    calls.forEach((c) => {
-      segs.push({ label: "decide y llama " + c.tool + "()", ms: Math.max(0, c.atMs - prev), cls: (WRITE_TOOLS.has(c.tool) ? "write" : "read") + (c.failed ? " failed" : "") });
-      prev = c.atMs;
-    });
-    segs.push({ label: "redacta la respuesta", ms: Math.max(0, total - prev), cls: "wrap" });
-    const bar = el("div", "tl-bar");
-    segs.forEach((g) => {
-      const part = el("span", "tl-seg " + g.cls);
-      part.style.width = Math.max(2, Math.round(100 * g.ms / total)) + "%";
-      part.title = g.label + " · " + fmtSecs(g.ms);
-      bar.append(part);
-    });
-    return el("div", "timeline", null, el("p", "label", "Dónde se fue el tiempo"), bar,
-      el("ul", "tl-legend", null, ...segs.map((g) => el("li", g.cls, g.label + " · " + fmtSecs(g.ms)))));
-  }
-
-  /* ---------- la diferencia entre modelos, mientras juegas ---------- */
-  const stats = new Map();   // modelo → turnos, tiempo, tokens y rechazos de esta sesión
-  function recordStats(r) {
-    const a = r.agent, key = a.model || "(predeterminado)";
-    const s = stats.get(key) || { turns: 0, ms: 0, tokens: 0, withTokens: 0, refused: 0 };
-    s.turns++; s.ms += a.executionTimeMs;
-    if (a.tokens) { s.tokens += a.tokens.total; s.withTokens++; }
-    if ((a.errors || []).length || r.skipped) s.refused++;
-    stats.set(key, s);
-    $("stats-body").replaceChildren(...[...stats.entries()].map(([name, v]) => el("tr", "", null,
-      el("th", "", name), el("td", "", String(v.turns)), el("td", "", fmtSecs(v.ms / v.turns)),
-      el("td", "", v.withTokens ? String(Math.round(v.tokens / v.withTokens)) : "—"),
-      el("td", "", v.refused + " de " + v.turns))));
-  }
-
   /* ---------- lo que hace Gemma ---------- */
   function renderGemma(r) {
     const a = r.agent, dbg = a.debug || {};
@@ -516,8 +461,6 @@
     if (!calls.length) kids.push(el("p", "tline dim", "# no llamó a ninguna herramienta"));
     kids.push(el("p", "tline say", "« " + (a.message || "(sin texto)") + " »"));
     renderToolbox(a);
-    const tl = timeline(a);
-    $("time-card").replaceChildren(...(tl ? [tl] : [el("p", "empty", "Sin datos de tiempo.")]));
     // Cada «no» del servidor, con su razón: es lo que impide que una jugada inventada o ilegal llegue a la batalla.
     (a.errors || []).forEach((e) => kids.push(el("p", "tline bad", "# servidor: " + e.replace(/^\w+:\s*/, ""))));
     if (r.skipped) {
@@ -579,7 +522,6 @@
       const gemmaEvent = lastEventObj(r.battle);
       if (gemmaEvent && gemmaEvent.actor === "GEMMA") showEvent(gemmaEvent);   // si no hubo jugada suya, no se repite la tuya
       renderGemma(r);
-      recordStats(r);
       lastTurn = { request: body, response: r };
       renderIO(); renderData(r); updateProof(r);
       announce(r.skipped ? "Gemma perdió el turno." : lastEvent(r.battle));
@@ -666,7 +608,6 @@
           el("dt", "", "Consejo"), el("dd", "", s.advice)),
         verdict,
         el("p", "meta", meta.join(" · ")));
-      lastSummary = s; renderIO();
       announce("Resumen listo. " + (s.winnerVerified ? "Gemma acertó el ganador." : "Gemma se equivocó con el ganador."));
     } catch (e) {
       $("summary-card").replaceChildren(el("p", "callout", "No se pudo crear el resumen. " + e.message));

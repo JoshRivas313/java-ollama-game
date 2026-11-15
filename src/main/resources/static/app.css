@@ -227,12 +227,6 @@
   .live-steps .ok { color: var(--you); }
   .live-steps .fail { color: var(--error); }
 
-  .events { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-2); font-size: .9375rem; }
-  .events li { padding-left: var(--s-3); border-left: 3px solid var(--rule); }
-  .events .you { border-left-color: var(--you); }
-  .events .gemma { border-left-color: var(--gemma); }
-  .events .skipped { color: var(--text-muted); font-style: italic; }
-  .events .empty { border-left-color: transparent; }
 
   .facts { display: grid; grid-template-columns: auto 1fr; gap: var(--s-1) var(--s-3); margin: 0 0 var(--s-3); font-size: .9375rem; }
   .facts dt { color: var(--text-muted); }

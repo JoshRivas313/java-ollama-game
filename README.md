@@ -20,8 +20,8 @@ Es el repositorio de la charla *Agentes de IA locales con Gemma y Spring*.
 | **Salidas estructuradas** | [`SpringAiBattleNarrator`](src/main/java/com/localagent/arena/ai/SpringAiBattleNarrator.java): el resumen llega como un objeto Java y el servidor comprueba el ganador |
 | **Análisis de la herramienta equivocada** | `POST /api/agent/evaluate`: 7 casos con veredictos (`CORRECT`, `WRONG_TOOL`, `UNNECESSARY_TOOL`…) y repeticiones |
 | **Latencia y tokens en una laptop** | cada turno muestra su tiempo, los tokens y cuándo terminó cada herramienta |
-| **Tamaños de modelo** | selector de modelo, tabla «Esta sesión, por modelo» y la vista **Duelo de modelos** (los dos modelos, en vivo y varias rondas); mediciones en [docs/MEDICION.md](docs/MEDICION.md) |
-| **Qué métodos llama el modelo** | panel «Sus herramientas»: cada método Java, si lee o escribe, y si el servidor lo rechazó; más «Dónde se fue el tiempo» |
+| **Tamaños de modelo** | selector de modelo y la vista **Duelo de modelos** (los dos modelos, en vivo y varias rondas); mediciones en [docs/MEDICION.md](docs/MEDICION.md) |
+| **Qué métodos llama el modelo** | panel «Sus herramientas»: cada método Java, si lee o escribe, y si el servidor lo rechazó |
 | **JSON de entrada y salida** | panel «En vivo» junto al juego: la petición, el prompt y las herramientas que Java le manda al modelo, cada llamada con sus argumentos y la salida estructurada |
 | **Datos reales sin nube** | los resultados se guardan en SQLite y `getBattleState` le devuelve a Gemma su historial (`history`): lo lee Java, no lo inventa el modelo |
 | **Público** | **Modo público**: voto a mano alzada (1–4) y «Jugar la más votada»; no necesita red |

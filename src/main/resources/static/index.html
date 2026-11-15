@@ -6,7 +6,7 @@
 <title>Arena · Gemma local</title>
 <meta name="description" content="Una batalla por turnos contra Gemma, un modelo de IA que corre en tu laptop sin internet: ella elige su jugada con herramientas Java y el servidor decide si se puede.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2314121f'/%3E%3Cpath d='M16 4 6 8v8c0 6 4 10 10 12 6-2 10-6 10-12V8z' fill='%23ffb23e'/%3E%3Cpath d='M16 9v14M10 14h12' stroke='%2314121f' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="app.css?v=15">
+<link rel="stylesheet" href="app.css?v=16">
 </head>
 <body>
 <a class="skip" href="#main">Saltar al contenido</a>
@@ -166,39 +166,24 @@
             <p class="term-empty">$ esperando el turno de Gemma…</p>
           </div>
         </section>
+        <section class="panel" id="summary-panel" aria-labelledby="h-sum" hidden>
+          <h2 id="h-sum" class="label">Resumen (salida estructurada)</h2>
+          <div id="summary-card"></div>
+        </section>
         <details class="panel more">
-          <summary class="label">Más detalle: JSON completo, herramientas y datos</summary>
+          <summary class="label">Más detalle: prompt, herramientas y datos</summary>
           <section class="panel" aria-labelledby="h-io">
-            <h2 id="h-io" class="label">Entrada y salida (JSON)</h2>
-            <div id="io"><p class="empty">Tras cada turno de Gemma: la petición, lo que Java le manda al modelo, cada herramienta con sus argumentos y la respuesta.</p></div>
-          </section>
-          <section class="panel" aria-labelledby="h-time">
-            <h2 id="h-time" class="label">Dónde se fue el tiempo</h2>
-            <div id="time-card"><p class="empty">Aparece tras el primer turno de Gemma.</p></div>
+            <h2 id="h-io" class="label">Lo que Java le manda al modelo</h2>
+            <div id="io"><p class="empty">Tras el primer turno de Gemma: la petición, el prompt de sistema y las herramientas con su esquema.</p></div>
           </section>
           <section class="panel" aria-labelledby="h-tools">
-        <h2 id="h-tools" class="label">Sus herramientas (métodos Java)</h2>
-        <ul id="toolbox" class="toolbox"></ul>
-      </section>
+            <h2 id="h-tools" class="label">Sus herramientas (métodos Java)</h2>
+            <ul id="toolbox" class="toolbox"></ul>
+          </section>
           <section class="panel" aria-labelledby="h-data">
-        <h2 id="h-data" class="label">Datos reales (SQLite)</h2>
-        <div id="data-card"><p class="empty">Gemma lee el historial de batallas de la base de datos en cada turno.</p></div>
-      </section>
-          <section class="panel" aria-labelledby="h-stats">
-        <h2 id="h-stats" class="label">Esta sesión, por modelo</h2>
-        <table class="stats">
-          <thead><tr><th scope="col">Modelo</th><th scope="col">Turnos</th><th scope="col">Tiempo medio</th><th scope="col">Tokens</th><th scope="col">Rechazos</th></tr></thead>
-          <tbody id="stats-body"><tr class="empty"><td colspan="5">Juega con un modelo y luego con el otro: aquí verás la diferencia.</td></tr></tbody>
-        </table>
-      </section>
-          <section class="panel" aria-labelledby="h-log">
-        <h2 id="h-log" class="label">Registro de la batalla</h2>
-        <ol id="events" class="events"><li class="empty">Todavía no hay jugadas.</li></ol>
-      </section>
-          <section class="panel wide" id="summary-panel" aria-labelledby="h-sum" hidden>
-        <h2 id="h-sum" class="label">Resumen (salida estructurada)</h2>
-        <div id="summary-card"></div>
-      </section>
+            <h2 id="h-data" class="label">Datos reales (SQLite)</h2>
+            <div id="data-card"><p class="empty">Gemma lee el historial de batallas de la base de datos en cada turno.</p></div>
+          </section>
         </details>
       </aside>
     </div>
@@ -236,6 +221,6 @@
 </main>
 
 <div id="live" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
-<script src="app.js?v=16" defer></script>
+<script src="app.js?v=17" defer></script>
 </body>
 </html>
