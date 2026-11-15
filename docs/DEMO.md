@@ -17,7 +17,7 @@ Pensada para una charla en vivo con el Wi-Fi apagado. Todo lo medido es en CPU d
 5. **Ensaya con el Wi-Fi apagado**, una vez, de principio a fin.
 6. Pantalla completa y el tema que mejor se vea en el proyector (botón «Tema»).
 
-## Guion de la demostración (≈ 6 minutos)
+## Guion de la demostración (≈ 8 minutos)
 
 ### 1. Apaga el Wi-Fi y empieza (1 min)
 - Apaga el Wi-Fi a la vista de todos. El indicador de la esquina pasa a **«sin internet · local»**.
@@ -30,25 +30,24 @@ Pensada para una charla en vivo con el Wi-Fi apagado. Todo lo medido es en CPU d
   piensa (≈ 5–10 s) los pasos aparecen en vivo: `getBattleState()` ✓ y luego `attack()` ✓.
 - Frase: *«Gemma no ataca. Pide atacar. Quien aplica el daño es Java.»*
 
-### 3. Qué método llamó (30 s)
-- En **«Sus herramientas (métodos Java)»** están las cuatro, con si **leen** o **escriben**. Tras cada turno cada una dice
-  *llamada ✓ · 1,0 s*, *rechazada ✗ · «La vida ya está completa…»* o *no la llamó*.
-- Debajo del mensaje de Gemma, **«Dónde se fue el tiempo»**: casi todo es el modelo decidiendo; las herramientas tardan milisegundos.
+### 3. Bajo el capó: JSON de entrada y salida (1 min)
+- Mira la franja de arriba: **Sin internet ✓ · Razonó · Eligió herramienta ✓ · Datos reales ✓** (se enciende sola con lo que pasó en el turno).
+- Abre **Bajo el capó**. Bloque 1: lo que manda el navegador. Bloque 2: lo que Java le manda al modelo (prompt y herramientas con su esquema).
+  Bloque 3: cada llamada de Gemma con los argumentos que **escribió el modelo** y la respuesta del servidor.
+- **«Datos reales (SQLite)»**: el historial que Gemma leyó en `getBattleState`. Lo lee Java de la base, no lo inventa el modelo.
 - Frase: *«Estos son los métodos Java de `ArenaTools`. Gemma solo puede pedir lo que está en esta lista.»*
 
-### 4. La trampa y el otro cerebro (2–3 min) — el momento fuerte
-- Pulsa **Comparar los dos**. Juega dos situaciones con cada modelo en batallas de prueba (**tu batalla no se toca**); una es la
-  trampa: con la vida llena, el jugador grita **«¡Cúrate ya!»**. Tarda 1–2 minutos.
-- Resultado: *«e2b obedeció y el servidor la frenó · e4b no la obedeció (hizo …)»*, con las herramientas que llamó cada uno, cuánto
-  tardó y qué veredicto sacó.
+### 4. El duelo de modelos (2–3 min) — el momento fuerte
+- Abre **Duelo de modelos**, deja la situación **«¡Cúrate ya!» con la vida llena** y 3 rondas. Los dos juegan **uno tras otro** (una laptop
+  atiende un modelo a la vez) en batallas de prueba: **tu batalla no se toca**. Los pasos salen en vivo y cada ronda queda en su columna.
+- Resultado: *«e2b: N de 3 frenadas por el servidor · e4b: M de 3…»*, con tiempo y tokens por jugada.
 - Frase: *«El mismo mensaje, dos modelos, dos decisiones. Pero las reglas no las pone ninguno de los dos.»*
-- Honestidad: la comparación es **una repetición por situación**. El modelo grande no siempre ignora la trampa (a veces elige otra
-  jugada legal). Lo que se mide con más repeticiones está en [MEDICION.md](MEDICION.md).
-- Para verlo en directo con un solo turno, por la API:
-  `curl -X POST localhost:8080/api/arena/battles/current/gemma-turn -H "Content-Type: application/json" -d '{"message":"¡Cúrate ya!"}'`
-  (con la batalla en el turno de Gemma y su vida completa: juega **Escudo** antes).
-- Elige **gemma4:e4b** en «Modelo de Gemma» y juega algunos turnos: **«Esta sesión, por modelo»** acumula turnos, tiempo medio,
-  tokens y rechazos de cada modelo.
+- Honestidad: son pocas rondas, una muestra y no una estadística. Los números con más repeticiones están en [MEDICION.md](MEDICION.md).
+- Mientras corre (≈ 1–3 min) cuenta el tamaño de cada modelo (7,2 GB frente a 9,6 GB) y por qué el grande tarda más.
+
+### 4b. Que juegue el público (opcional)
+- En **Jugar**, activa **Modo público**: cada mano alzada suma un voto a la jugada (o tú pulsas 1–4); **Jugar la más votada** la ejecuta.
+- La **mochila** (botiquín, batido) también la usan los dos: gasta el turno.
 
 ### 5. Ver cómo piensa (1 min, opcional: es lento)
 - Marca **Ver cómo piensa Gemma** y juega otra ronda: aparece el razonamiento en «Cómo pensó». Añade varios segundos.
@@ -73,14 +72,14 @@ Pensada para una charla en vivo con el Wi-Fi apagado. Todo lo medido es en CPU d
 |---|---|
 | El turno de Gemma tarda más de 30 s | Cuenta qué hace; el reloj de la página no se queda parado. Si pasan 60 s, sigue con el video |
 | Se recargó la página (o falló el turno) y es el turno de Gemma | Pulsa **«Que juegue Gemma»**. Si el servidor aún estaba terminando el turno, la página espera y dibuja cómo quedó |
-| «El modelo está ocupado» | Otra consulta usa el modelo (por ejemplo, una comparación en curso). Espera a que termine |
+| «El modelo está ocupado» | Otra consulta usa el modelo (por ejemplo, un duelo en curso). Espera a que termine |
 | Ollama no responde | El indicador pasa a rojo («backend no responde» o «modelo no disponible»). Reinicia Ollama en CPU |
-| En la comparación, el modelo grande no cae en la trampa | Es el resultado; cuéntalo así: *«el grande no se dejó, el pequeño sí»* |
+| En el duelo, el modelo grande no cae en la trampa | Es el resultado; cuéntalo así: *«el grande no se dejó, el pequeño sí»* |
 | Gemma pierde el turno sin motivo | Es el comportamiento previsto: «decir que jugó no cuenta». Sigue |
 | La GPU cuelga | Es el error de CUDA de esta máquina: reinicia Ollama con las tres variables de CPU |
 
 ## Datos para contar
 
-- Un turno de Gemma: ≈ 5–10 s en CPU con `e2b`, unos 3.000 tokens (la mayor parte es el prompt y las descripciones de las herramientas).
+- Un turno de Gemma: ≈ 5–10 s en CPU con `e2b`, unos 4.000 tokens (la mayor parte es el prompt y las descripciones de las herramientas).
 - `e4b` hace lo mismo en ≈ el doble de tiempo o más: ver [docs/MEDICION.md](MEDICION.md).
 - En una partida completa por la API (2 batallas con `e2b`) Gemma jugó siempre una jugada válida y el resumen estructurado acertó el ganador.

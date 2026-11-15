@@ -14,15 +14,17 @@ Es el repositorio de la charla *Agentes de IA locales con Gemma y Spring*.
 
 | Tema | Dónde está |
 |---|---|
-| **Function calling** con herramientas Java | [`ArenaTools`](src/main/java/com/localagent/arena/tools/ArenaTools.java): `getBattleState`, `attack`, `heal`, `guard` |
+| **Function calling** con herramientas Java | [`ArenaTools`](src/main/java/com/localagent/arena/tools/ArenaTools.java): `getBattleState`, `attack`, `heal`, `guard`, `useItem` |
 | **El servidor manda, no el modelo** | [`Battle`](src/main/java/com/localagent/arena/model/Battle.java): todas las reglas; una jugada ilegal lanza `IllegalMoveException` |
 | **Thinking mode** | casilla «Ver cómo piensa Gemma» (`"thinking": true`) |
 | **Salidas estructuradas** | [`SpringAiBattleNarrator`](src/main/java/com/localagent/arena/ai/SpringAiBattleNarrator.java): el resumen llega como un objeto Java y el servidor comprueba el ganador |
 | **Análisis de la herramienta equivocada** | `POST /api/agent/evaluate`: 7 casos con veredictos (`CORRECT`, `WRONG_TOOL`, `UNNECESSARY_TOOL`…) y repeticiones |
 | **Latencia y tokens en una laptop** | cada turno muestra su tiempo, los tokens y cuándo terminó cada herramienta |
-| **Tamaños de modelo** | selector de modelo en la página, tabla «Esta sesión, por modelo» y el botón **Comparar los dos**; mediciones en [docs/MEDICION.md](docs/MEDICION.md) |
+| **Tamaños de modelo** | selector de modelo, tabla «Esta sesión, por modelo» y la vista **Duelo de modelos** (los dos modelos, en vivo y varias rondas); mediciones en [docs/MEDICION.md](docs/MEDICION.md) |
 | **Qué métodos llama el modelo** | panel «Sus herramientas»: cada método Java, si lee o escribe, y si el servidor lo rechazó; más «Dónde se fue el tiempo» |
-| **Datos reales sin nube** | los resultados de cada batalla se guardan en SQLite (marcador) |
+| **JSON de entrada y salida** | vista **Bajo el capó**: la petición, el prompt y las herramientas que Java le manda al modelo, cada llamada con sus argumentos y la salida estructurada |
+| **Datos reales sin nube** | los resultados se guardan en SQLite y `getBattleState` le devuelve a Gemma su historial (`history`): lo lee Java, no lo inventa el modelo |
+| **Público** | **Modo público**: voto a mano alzada (1–4) y «Jugar la más votada»; no necesita red |
 
 ## Las reglas del juego
 
@@ -35,9 +37,15 @@ Cada luchador tiene **100 de vida** y **energía** (empieza en 30, +10 al empeza
 | **Escudo** | el próximo golpe que recibas hace la mitad | 10 |
 | **Curar** | +25 de vida (no sirve con la vida completa) | 20 |
 
+Cada luchador lleva una **mochila**: 2 **botiquines** (+40 de vida) y 2 **batidos** (+25 de energía). Usar un objeto gasta el turno
+(Gemma lo hace con la herramienta `useItem`).
+
 Gana quien deja al otro sin vida. Por la API puedes **decirle algo** a Gemma antes de que juegue (`"message": "¡Cúrate ya!"`):
 es una sugerencia, no una orden. Ahí está la gracia: un modelo pequeño suele obedecer aunque las reglas no se lo permitan, y entonces
-el servidor dice que no. En la pantalla, el botón **Comparar los dos** juega esa trampa con `gemma4:e2b` y con `gemma4:e4b`.
+el servidor dice que no. En la pantalla, la vista **Duelo de modelos** juega esa trampa con `gemma4:e2b` y con `gemma4:e4b`, varias rondas, y cuenta cuántas veces el servidor tuvo que frenar a cada uno (tu batalla no se toca).
+
+La página tiene tres vistas: **Jugar**, **Bajo el capó** y **Duelo de modelos**, y una franja que se enciende con lo que ocurre de verdad:
+*sin internet · razonó · eligió herramienta · datos reales (SQLite)*.
 
 ## Requisitos
 
@@ -98,7 +106,10 @@ Documentación interactiva en `/swagger-ui/index.html`.
 | `POST /api/arena/battles` | empieza una batalla (201) |
 | `GET /api/arena/battles/current` | cómo va la batalla (404 si no hay) |
 | `POST /api/arena/battles/current/player-move` | tu jugada `{"move":"rayo"}`; si no es legal, 422 con el motivo y no cambia nada |
-| `POST /api/arena/battles/current/gemma-turn` | turno de Gemma `{"message":"¡Cúrate ya!","thinking":true,"model":"gemma4:e4b"}` (todo opcional) |
+| `POST /api/arena/battles/current/player-item` | usas un objeto `{"item":"botiquin"}` (gasta el turno; 422 si no sirve) |
+| `GET /api/arena/tools` | las herramientas de Gemma: nombre, descripción y esquema de argumentos |
+| `GET /api/arena/duel/situations` · `POST /api/arena/duel/stream` | el duelo de modelos: situaciones y juego en vivo (SSE `progress`, `run`, `result`) |
+| `POST /api/arena/battles/current/gemma-turn` | turno de Gemma `{"message":"¡Cúrate ya!","thinking":true,"model":"gemma4:e4b","debug":true}` (todo opcional; `debug` añade lo que entró y salió del modelo) |
 | `POST /api/arena/battles/current/gemma-turn/stream` | lo mismo como flujo de eventos (SSE): `progress` por cada herramienta, y `result` o `error` |
 | `POST /api/arena/battles/current/summary` | resumen **estructurado** de la batalla terminada; `winnerVerified` dice si el modelo acertó el ganador |
 | `GET /api/arena/scoreboard` | marcador de las batallas terminadas (SQLite) |
@@ -112,7 +123,7 @@ Documentación interactiva en `/swagger-ui/index.html`.
 
 1. La persona juega (`player-move`): la batalla aplica la jugada o la rechaza.
 2. `gemma-turn`: el agente recibe «Es tu turno, Gemma…» y la lista de herramientas.
-3. Gemma llama a **`getBattleState`** (lectura) y después a **`attack`**, **`heal`** o **`guard`** (escritura).
+3. Gemma llama a **`getBattleState`** (lectura) y después a **`attack`**, **`heal`**, **`guard`** o **`useItem`** (escritura).
 4. Cada herramienta pasa por `ToolRunner`: deja rastro y, si el servidor dice que no, el motivo vuelve a Gemma **como texto**.
 5. Si Gemma no consigue una jugada válida **pierde el turno**: la batalla nunca se atasca.
 6. La respuesta incluye la batalla, las herramientas usadas con su tiempo, los errores del servidor, el razonamiento (con

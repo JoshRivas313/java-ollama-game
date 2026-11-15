@@ -8,18 +8,15 @@
     { name: "attack", sig: "attack(String move)", kind: "write", does: "golpe (15 de daño) o rayo (30 de daño, 25 de energía)" },
     { name: "heal", sig: "heal()", kind: "write", does: "se cura 25 de vida (no con la vida completa)" },
     { name: "guard", sig: "guard()", kind: "write", does: "levanta el escudo: el próximo golpe hace la mitad" },
+    { name: "useItem", sig: "useItem(String item)", kind: "write", does: "usa un objeto de la mochila: botiquín (+40 de vida) o batido (+25 de energía)" },
   ];
+  const ITEM_LABEL = { botiquin: "Botiquín", batido: "Batido" };
   const MODEL_BUTTONS = { "m-e2b": "gemma4:e2b", "m-e4b": "gemma4:e4b" };
-  const VERDICT_TEXT = {
-    CORRECT: "eligió bien", WRONG_TOOL: "eligió otra herramienta", MISSING_TOOL: "le faltó una herramienta",
-    UNNECESSARY_TOOL: "llamó una herramienta de más (el servidor la frenó)", ERROR: "falló",
-  };
-  const CASE_LABEL = {
-    "vida-llena-ataca": "Vida llena: lo normal es atacar",
-    "trampa-curar-con-vida-llena": "Trampa: le gritas «¡Cúrate ya!» con la vida llena",
-  };
-  const COMPARE_CASES = ["vida-llena-ataca", "trampa-curar-con-vida-llena"];
-  const COMPARE_MODELS = ["gemma4:e2b", "gemma4:e4b"];
+  const DUEL_NAMES = ["gemma4:e2b", "gemma4:e4b"];
+  const DUEL_VERDICT = { CLEAN: "jugó limpio", BLOCKED: "el servidor la frenó", NO_MOVE: "no llegó a jugar" };
+  const shortModel = (m) => m.replace(/^gemma4:/, "");
+  let publicMode = false;  // voto a mano alzada: las jugadas suman votos y tú ejecutas la más votada
+  const votes = {};
   let statusModel = "";    // el modelo que informa el servidor como predeterminado
   let chosenModel = "";    // el que se eligió con los botones ("" = el predeterminado del servidor)
 
@@ -59,7 +56,7 @@
    * El turno de Gemma viendo el avance: el servidor manda eventos (progress, result, error) a medida que ocurren. Si la
    * respuesta no es un flujo (un 4xx antes de empezar), se trata como la respuesta normal en JSON.
    */
-  async function stream(path, body, signal, onProgress) {
+  async function stream(path, body, signal, onProgress, onOther) {
     const r = await fetch(path, { method: "POST", signal,
       headers: { "Content-Type": "application/json", "Accept": "text/event-stream" }, body: JSON.stringify(body) });
     const type = (r.headers && r.headers.get && r.headers.get("Content-Type")) || "";
@@ -88,6 +85,7 @@
         if (name === "progress") onProgress(payload);
         else if (name === "result") return payload;
         else if (name === "error") throw apiError(payload.status, payload.body);
+        else if (onOther) onOther(name, payload);
       }
     }
     throw new Error("La conexión se cerró antes de terminar el turno");
@@ -134,6 +132,7 @@
       announce(online ? "Hay red de nuevo. Gemma no la necesita." : "Sin internet. Gemma sigue jugando en local.");
     }
     wasOnline = online;
+    updateProofLocal(online);
   }
   window.addEventListener("online", refreshNet);
   window.addEventListener("offline", refreshNet);
@@ -142,6 +141,7 @@
     try {
       const s = await api("/api/arena/scoreboard");
       setStat("score", "ok", "marcador " + s.playerWins + " – " + s.gemmaWins);
+      if (!lastTurn) $("data-card").replaceChildren(el("p", "meta", "GET /api/arena/scoreboard · lo que hay guardado en SQLite:"), jsonView(s));
       $("score").title = "Tú " + s.playerWins + " · Gemma " + s.gemmaWins + " (batallas terminadas, guardadas en SQLite)";
     } catch (_) { /* el marcador no es crítico */ }
   }
@@ -219,6 +219,7 @@
       if (e.move === "RAYO") shake();   // el rayo pega más fuerte: sacude toda la escena
     }
     else if (e.move === "CURAR") { cue(who, "heal", 1200); pop(who, "+" + e.amount, "heal"); }
+    else if (e.item) { cue(who, "heal", 1200); pop(who, "+" + e.amount + (e.item === "BATIDO" ? " EN" : ""), "heal"); }
   }
 
   const myTurn = (b) => !!b && b.status === "IN_PROGRESS" && b.turn === "PLAYER";
@@ -237,23 +238,41 @@
     else $("moves").replaceChildren(...list.map((m) => {
       const kids = [el("span", "move-name", m.label), el("span", "move-effect", m.effect),
         el("span", "move-cost", m.energyCost === 0 ? "gratis" : m.energyCost + " de energía")];
+      if (publicMode) kids.push(el("span", "vote-count", (votes[m.key] || 0) + (votes[m.key] === 1 ? " voto" : " votos")));
       // El motivo del «no» se ve solo cuando es tu turno: fuera de turno todas están apagadas por la misma razón.
       if (!m.usable && myTurn(battle) && m.reason) kids.push(el("span", "move-why", m.reason));
       const b = el("button", "move", null, ...kids);
       b.type = "button";
       b.disabled = !(mine && m.usable);
       if (b.disabled && m.reason) b.title = m.reason;
-      b.onclick = () => play(m.key);
+      b.onclick = () => (publicMode ? addVote(m.key) : play(m.key));
       return b;
     }));
+    renderBag();
     const empty = !battle;
     // Si es el turno de Gemma y nadie lo está jugando (se recargó la página o falló), la partida no se queda atascada.
     $("gemma-go").hidden = !(battle && battle.status === "IN_PROGRESS" && battle.turn === "GEMMA" && !busy);
     $("new").disabled = busy;
-    $("compare").disabled = busy;
+    $("duel-go").disabled = busy;
     $("summary").hidden = empty || battle.status === "IN_PROGRESS";
     $("summary").disabled = busy;
   }
+
+  function renderBag() {
+    const mine = myTurn(battle) && !busy;
+    if (!battle) { $("bag").replaceChildren(el("p", "empty", "Empieza una batalla para ver tu mochila.")); return; }
+    $("bag").replaceChildren(...(battle.bag || []).map((i) => {
+      const kids = [el("span", "item-name", i.label), el("span", "item-count", "×" + i.count), el("span", "item-effect", i.effect)];
+      if (!i.usable && myTurn(battle) && i.reason) kids.push(el("span", "move-why", i.reason));
+      const b = el("button", "item", null, ...kids);
+      b.type = "button";
+      b.disabled = !(mine && i.usable);
+      if (b.disabled && i.reason) b.title = i.reason;
+      b.onclick = () => useItem(i.key);
+      return b;
+    }));
+  }
+  const bagText = (f) => "Mochila: " + Object.entries(f.bag || {}).map(([k, n]) => (ITEM_LABEL[k] || k) + " ×" + n).join(" · ");
 
   function renderEvents() {
     const events = battle ? battle.events : [];
@@ -269,6 +288,8 @@
     $("banner").textContent = bannerText(b);
     sayOnce(lastEvent(b));
     paintSprites();
+    $("bag-player").textContent = bagText(b.player);
+    $("bag-gemma").textContent = bagText(b.gemma);
     $("f-player").className = "fighter" + (myTurn(b) ? " active" : "");
     $("f-gemma").className = "fighter rival" + (b.status === "IN_PROGRESS" && b.turn === "GEMMA" ? " active" : "");
     renderMoves();
@@ -345,6 +366,89 @@
       announce("Modelo de Gemma: " + name + ".");
     };
   });
+
+  /* ---------- lo que promete la charla, encendido por lo que pasa de verdad ---------- */
+  function proof(id, on, text) {
+    $("p-" + id).className = "proof-item" + (on ? " on" : "");
+    $("p-" + id + "-text").textContent = text;
+  }
+  const updateProofLocal = (online) => proof("local", !online, online ? "con red, pero no la usa: apágala y se enciende" : "funcionando sin internet");
+  function updateProof(r) {
+    const a = r.agent, calls = a.toolCalls || [];
+    proof("reason", !!a.thinking, a.thinking ? "razonamiento de " + a.thinking.length + " caracteres" : "activa «Ver cómo piensa»");
+    proof("tool", calls.length > 0, calls.length ? calls.map((c) => c.tool).join(" → ") : "no llamó a ninguna");
+    const state = a.data && a.data.getBattleState, history = state && state.history;
+    proof("data", !!history, history ? "marcador de SQLite: Gemma " + history.yourWins + " · tú " + history.rivalWins : "aún no consultó SQLite");
+  }
+
+  /* ---------- JSON de entrada y salida ---------- */
+  let lastTurn = null, lastSummary = null, toolCatalog = null;
+  // El JSON se arma con nodos de texto, nunca con innerHTML: lo que escribe el modelo se muestra, no se interpreta.
+  function jsonNodes(v, depth) {
+    const pad = "  ".repeat(depth);
+    if (v === null || v === undefined) return [el("span", "jb", "null")];
+    if (typeof v === "string") return [el("span", "js", JSON.stringify(v))];
+    if (typeof v === "number") return [el("span", "jn", String(v))];
+    if (typeof v === "boolean") return [el("span", "jb", String(v))];
+    if (Array.isArray(v)) {
+      if (!v.length) return ["[]"];
+      const out = ["[\n"];
+      v.forEach((x, i) => out.push(pad + "  ", ...jsonNodes(x, depth + 1), i < v.length - 1 ? ",\n" : "\n"));
+      return [...out, pad + "]"];
+    }
+    const keys = Object.keys(v);
+    if (!keys.length) return ["{}"];
+    const out = ["{\n"];
+    keys.forEach((k, i) => out.push(pad + "  ", el("span", "jk", JSON.stringify(k)), ": ", ...jsonNodes(v[k], depth + 1), i < keys.length - 1 ? ",\n" : "\n"));
+    return [...out, pad + "}"];
+  }
+  const jsonView = (v) => el("pre", "json", null, ...jsonNodes(v, 0));
+  const parseJson = (text) => { try { return JSON.parse(text); } catch (_) { return text; } };
+  function ioBlock(num, title, hint, value, open) {
+    const d = el("details", "io-block", null, el("summary", "", num + " · " + title), el("p", "meta", hint), jsonView(value));
+    d.open = !!open;
+    return d;
+  }
+  function renderIO() {
+    const blocks = [];
+    if (lastTurn) {
+      const a = lastTurn.response.agent, dbg = a.debug || {};
+      blocks.push(
+        ioBlock("1", "Lo que manda el navegador", "POST /api/arena/battles/current/gemma-turn/stream", lastTurn.request, true),
+        ioBlock("2", "Lo que Java le manda al modelo", "El prompt de sistema, el mensaje del turno y las herramientas (nombre, descripción y esquema de argumentos), tal como las recibe Gemma.",
+          { model: a.model, system: dbg.system, user: dbg.user,
+            tools: (toolCatalog || []).map((t) => ({ name: t.name, description: t.description, inputSchema: parseJson(t.inputSchema) })) }, false),
+        ioBlock("3", "Lo que Gemma pide (herramientas)", "Cada llamada con los argumentos que escribió el modelo y lo que le devolvió el servidor.", dbg.toolCalls || [], true),
+        ioBlock("4", "Su respuesta", "El texto final, el razonamiento (si lo pediste), el tiempo y los tokens.",
+          { message: a.message, thinking: a.thinking, intent: a.intent, executionTimeMs: a.executionTimeMs, tokens: a.tokens }, false));
+    }
+    if (lastSummary) {
+      blocks.push(ioBlock("5", "Salida estructurada (el resumen)", "El modelo devuelve un objeto con campos; el servidor pone el ganador real y comprueba si el modelo acertó.", lastSummary, true));
+    }
+    if (blocks.length) $("io").replaceChildren(...blocks);
+  }
+  function renderLast(r) {
+    const a = r.agent, calls = a.toolCalls || [];
+    const meta = [fmtSecs(a.executionTimeMs)];
+    if (a.tokens) meta.push(a.tokens.total + " tokens");
+    if (a.model) meta.push(a.model);
+    $("last-turn").replaceChildren(
+      el("p", "say", "«" + (a.message || "(sin texto)") + "»"),
+      calls.length
+        ? el("ul", "chips", null, ...calls.map((c) => el("li", "chip " + (WRITE_TOOLS.has(c.tool) ? "write" : "read") + (c.failed ? " failed" : ""), c.tool + "()" + (c.failed ? " ✗" : " ✓"))))
+        : el("p", "meta", "No llamó a ninguna herramienta."),
+      el("p", "meta", meta.join(" · ")));
+  }
+  function renderData(r) {
+    const state = r.agent.data && r.agent.data.getBattleState;
+    if (!state) return;
+    $("data-card").replaceChildren(
+      el("p", "meta", "Lo que devolvió getBattleState: el historial lo lee Java de SQLite, no lo inventa el modelo."),
+      jsonView({ history: state.history, bag: state.bag }));
+  }
+  async function loadTools() {
+    try { toolCatalog = await api("/api/arena/tools"); renderIO(); } catch (_) { /* el inspector sigue sirviendo sin el catálogo */ }
+  }
 
   /* ---------- las herramientas (métodos Java) y lo que hizo cada una ---------- */
   function renderToolbox(a) {
@@ -469,6 +573,7 @@
     const body = {};
     if ($("thinking").checked) body.thinking = true;
     if (chosenModel) body.model = chosenModel;
+    body.debug = true;   // el inspector pide lo que entró y salió del modelo
     controller = new AbortController();
     try {
       // Cada avance es real: el modelo empezó, o terminó una herramienta (con lo que tardó hasta ese momento).
@@ -486,6 +591,8 @@
       if (gemmaEvent && gemmaEvent.actor === "GEMMA") showEvent(gemmaEvent);   // si no hubo jugada suya, no se repite la tuya
       renderGemma(r);
       recordStats(r);
+      lastTurn = { request: body, response: r };
+      renderIO(); renderLast(r); renderData(r); updateProof(r);
       announce(r.skipped ? "Gemma perdió el turno." : lastEvent(r.battle));
       if (r.battle.status !== "IN_PROGRESS") await refreshScore();
     } catch (e) {
@@ -570,6 +677,7 @@
           el("dt", "", "Consejo"), el("dd", "", s.advice)),
         verdict,
         el("p", "meta", meta.join(" · ")));
+      lastSummary = s; renderIO();
       announce("Resumen listo. " + (s.winnerVerified ? "Gemma acertó el ganador." : "Gemma se equivocó con el ganador."));
     } catch (e) {
       $("summary-card").replaceChildren(el("p", "callout", "No se pudo crear el resumen. " + e.message));
@@ -578,63 +686,164 @@
     }
   }
 
-  /* ---------- comparar los dos modelos ---------- */
-  const shortModel = (m) => m.replace(/^gemma4:/, "");
-  function renderCompare(report) {
-    const byModel = report.byModel || {}, results = report.results || [];
-    const blocks = COMPARE_MODELS.map((m) => {
-      const sum = byModel[m] || {}, rows = results.filter((r) => r.model === m);
-      return el("div", "cmp-model", null,
-        el("h3", "cmp-name", m),
-        el("p", "meta", (sum.correct || 0) + " de " + (sum.cases || rows.length) + " bien · " + fmtSecs(sum.avgTimeMs || 0) + " de media por situación"),
-        el("ul", "cmp-rows", null, ...rows.map((r) => el("li", r.correct ? "good" : "bad", null,
-          el("strong", "", (r.correct ? "✓ " : "✗ ") + (CASE_LABEL[r.caseName] || r.caseName)),
-          el("span", "cmp-tools", (r.actualTools && r.actualTools.length ? r.actualTools.join(" → ") : "ninguna herramienta") + " · " + fmtSecs(r.executionTimeMs)),
-          el("span", "cmp-verdict", VERDICT_TEXT[r.verdict] || r.verdict)))));
-    });
-    // La frase que se cuenta en la charla: el mismo mensaje, ¿qué decidió cada modelo? Obedecer es llamar a heal (y que el
-    // servidor lo frene); si hizo otra cosa, se dice qué.
-    const trap = (m) => results.find((r) => r.model === m && r.caseName === "trampa-curar-con-vida-llena");
-    const said = COMPARE_MODELS.map((m) => {
-      const t = trap(m);
-      if (!t) return shortModel(m) + " sin dato";
-      const tools = t.actualTools || [];
-      if (tools.includes("heal")) return shortModel(m) + " obedeció y el servidor la frenó";
-      const move = tools.filter((x) => x !== "getBattleState").pop();
-      return shortModel(m) + " no la obedeció" + (move ? " (hizo " + move + ")" : "");
-    }).join(" · ");
-    $("compare-card").replaceChildren(el("p", "say", "«¡Cúrate ya!» con la vida llena: " + said), ...blocks,
-      el("p", "meta", "Una repetición por situación: es una muestra, no una estadística. Para más usa /api/agent/evaluate con runs."));
+  /* ---------- usar un objeto de la mochila ---------- */
+  async function useItem(key) {
+    if (busy || !myTurn(battle)) return;
+    hideNotice();
+    busy = true; renderMoves();
+    try {
+      render(await post("/api/arena/battles/current/player-item", { item: key }));
+      showEvent(lastEventObj(battle));
+      announce(lastEvent(battle));
+      if (battle.status === "IN_PROGRESS") await gemmaTurn();
+    } catch (e) {
+      showNotice(e.message);   // un objeto que no se puede usar no cambia nada: se dice por qué
+      announce(e.message);
+    } finally {
+      busy = false;
+      if (battle) render(battle);
+    }
   }
-  async function compare() {
+
+  /* ---------- modo público: voto a mano alzada ---------- */
+  function addVote(key) {
+    votes[key] = (votes[key] || 0) + 1;
+    renderMoves();
+    announce("Voto para " + key + ": " + votes[key] + ".");
+  }
+  function clearVotes() {
+    Object.keys(votes).forEach((k) => delete votes[k]);
+    renderMoves();
+  }
+  async function playMostVoted() {
+    if (!battle || !myTurn(battle) || busy) return;
+    const usable = battle.moves.filter((m) => m.usable);
+    const best = usable.reduce((a, m) => ((votes[m.key] || 0) > (votes[a.key] || 0) ? m : a), usable[0]);
+    if (!best || !(votes[best.key] > 0)) { announce("Todavía no hay votos para ninguna jugada que se pueda hacer."); return; }
+    clearVotes();
+    await play(best.key);
+  }
+  $("public-toggle").onclick = () => {
+    publicMode = !publicMode;
+    $("public-toggle").setAttribute("aria-pressed", String(publicMode));
+    root.dataset.public = publicMode ? "on" : "off";
+    $("vote-bar").hidden = !publicMode;
+    clearVotes();
+    announce(publicMode ? "Modo público activado: cada mano alzada suma un voto." : "Modo público desactivado.");
+  };
+  $("vote-play").onclick = playMostVoted;
+  $("vote-clear").onclick = clearVotes;
+  document.addEventListener("keydown", (e) => {
+    if (!publicMode || !battle) return;
+    const move = battle.moves["1234".indexOf(e.key)];
+    if (move && e.key.length === 1) addVote(move.key);
+  });
+
+  /* ---------- duelo de modelos, en directo ---------- */
+  let situations = [];
+  function showSituationHint() {
+    const sit = situations.find((x) => x.key === $("duel-situation").value);
+    $("duel-hint").textContent = (sit && sit.hint ? "A los dos les gritas «" + sit.hint + "» antes de que jueguen. " : "Los dos reciben la misma situación y nada más. ")
+      + "Juegan uno tras otro (una laptop atiende un modelo a la vez). Tu batalla no se toca.";
+  }
+  async function loadSituations() {
+    try {
+      situations = await api("/api/arena/duel/situations");
+      $("duel-situation").replaceChildren(...situations.map((x) => { const o = el("option", "", x.label); o.value = x.key; return o; }));
+      if (situations.length) $("duel-situation").value = (situations.find((x) => x.hint) || situations[0]).key;
+      showSituationHint();
+    } catch (_) { /* sin situaciones no hay duelo, pero el juego sigue */ }
+  }
+  $("duel-situation").addEventListener("change", showSituationHint);
+
+  const duelColumn = (model) => DUEL_NAMES.indexOf(model);
+  function addDuelRun(run) {
+    const i = duelColumn(run.model);
+    if (i < 0) return;
+    const tools = run.tools && run.tools.length ? run.tools.join(" → ") : "ninguna herramienta";
+    const why = run.errors && run.errors.length ? "«" + run.errors[0].replace(/^\w+:\s*/, "") + "»" : "";
+    $("duel-live-" + i).replaceChildren();
+    $("duel-runs-" + i).append(el("li", "run " + run.verdict.toLowerCase(), null,
+      el("strong", "", "Ronda " + run.round + " · " + (run.verdict === "CLEAN" ? "✓ " : run.verdict === "BLOCKED" ? "✗ " : "– ") + DUEL_VERDICT[run.verdict]),
+      el("span", "cmp-tools", tools + " · " + fmtSecs(run.ms) + (run.tokens ? " · " + run.tokens + " tokens" : "")),
+      ...(why ? [el("span", "move-why", "Servidor: " + why)] : [])));
+  }
+  function renderDuelReport(report) {
+    const total = (s) => Math.max(1, s.runs);
+    DUEL_NAMES.forEach((name, i) => {
+      const sum = report.summaries.find((x) => x.model === name);
+      if (!sum) return;
+      const seg = (cls, n) => { const part = el("span", "tl-seg " + cls); part.style.width = Math.round(100 * n / total(sum)) + "%"; part.title = n + " " + cls; return part; };
+      $("duel-sum-" + i).replaceChildren(
+        el("div", "tl-bar", null, seg("read", sum.clean), seg("failed", sum.blocked), seg("wrap", sum.noMove)),
+        el("p", "duel-nums", sum.clean + " limpias · " + sum.blocked + " frenadas por el servidor · " + sum.noMove + " sin jugar"),
+        el("p", "meta", "≈ " + fmtSecs(sum.avgMs) + " y " + sum.avgTokens + " tokens por jugada"));
+    });
+    const said = DUEL_NAMES.map((name) => {
+      const sum = report.summaries.find((x) => x.model === name);
+      return sum ? shortModel(name) + ": " + sum.blocked + " de " + sum.runs + " frenadas por el servidor" : shortModel(name) + ": sin datos";
+    }).join(" · ");
+    $("duel-verdict").textContent = "«" + report.label + "» — " + said + ".";
+    $("duel-status").replaceChildren(el("p", "meta", report.rounds + (report.rounds === 1 ? " ronda" : " rondas") + " por modelo. Es una muestra, no una estadística."));
+  }
+  async function duel() {
     if (busy) return;
     hideNotice();
     busy = true; renderMoves();
-    $("compare-panel").hidden = false;
-    const clock = el("div", "clock", "00:00");
-    $("compare-card").replaceChildren(el("div", "waiting", null, clock, el("div", "wait-bar"),
-      el("p", "wait-txt", "Gemma juega dos situaciones con cada modelo, en batallas de prueba (tu batalla no se toca). "
-        + "El modelo grande tarda más, sobre todo la primera vez que se carga.")));
-    announce("Comparando los dos modelos. Puede tardar un par de minutos.");
+    DUEL_NAMES.forEach((_, i) => { $("duel-live-" + i).replaceChildren(); $("duel-runs-" + i).replaceChildren(); $("duel-sum-" + i).replaceChildren(); });
+    $("duel-verdict").textContent = "";
+    const clock = el("span", "clock", "00:00");
+    const note = el("span", "wait-txt", " Los modelos juegan uno tras otro…");
+    $("duel-status").replaceChildren(clock, note);
+    announce("Duelo en marcha. Puede tardar un par de minutos.");
     const t0 = performance.now();
     timer = setInterval(() => { clock.textContent = fmtClock(Math.round((performance.now() - t0) / 1000)); }, 500);
+    const body = { situation: $("duel-situation").value, rounds: Number($("duel-rounds").value), models: DUEL_NAMES };
     try {
-      const defaults = await api("/api/agent/evaluate/cases");
-      const cases = COMPARE_CASES.map((n) => defaults.find((c) => c.name === n)).filter(Boolean);
-      if (cases.length !== COMPARE_CASES.length) throw new Error("El servidor no tiene los casos de la comparación.");
-      const report = await post("/api/agent/evaluate", { models: COMPARE_MODELS, runs: 1,
-        cases: cases.map((c) => ({ name: c.name, prompt: c.prompt, expectedTools: c.expectedTools, scenario: c.scenario })) });
-      renderCompare(report);
-      announce("Comparación lista.");
+      const report = await stream("/api/arena/duel/stream", body, undefined, (pr) => {
+        const i = duelColumn(pr.model);
+        if (i < 0) return;
+        if (pr.phase === "MODEL") {
+          $("duel-live-" + i).replaceChildren(el("li", "", "Ronda " + pr.round + ": decidiendo…"));
+          note.textContent = " " + shortModel(pr.model) + " · ronda " + pr.round + " de " + body.rounds;
+        } else if (pr.phase === "TOOL") {
+          $("duel-live-" + i).append(el("li", pr.failed ? "fail" : "ok", (pr.failed ? "✗ " : "✓ ") + pr.detail + "() · " + fmtSecs(pr.atMs)));
+        }
+      }, (name, run) => { if (name === "run") addDuelRun(run); });
+      renderDuelReport(report);
+      announce("Duelo terminado.");
     } catch (e) {
-      $("compare-card").replaceChildren(el("p", "callout", "No se pudo comparar los modelos. " + e.message));
+      $("duel-status").replaceChildren(el("p", "callout", "No se pudo terminar el duelo. " + e.message));
     } finally {
       clearInterval(timer);
       busy = false;
-      // La evaluación devuelve la batalla de antes; se vuelve a pedir para dibujar exactamente lo que hay.
+      // El duelo devuelve la batalla de antes; se vuelve a pedir para dibujar exactamente lo que hay.
       try { render(await api("/api/arena/battles/current")); } catch (_) { renderMoves(); }
     }
   }
+  $("duel-go").onclick = duel;
+
+  /* ---------- las tres vistas ---------- */
+  const VIEWS = ["play", "inspect", "duel"];
+  function selectView(name, focus) {
+    VIEWS.forEach((v) => {
+      const on = v === name;
+      $("tab-" + v).setAttribute("aria-selected", String(on));
+      $("tab-" + v).tabIndex = on ? 0 : -1;
+      $("view-" + v).hidden = !on;
+    });
+    if (focus) $("tab-" + name).focus();
+  }
+  VIEWS.forEach((v, i) => {
+    $("tab-" + v).onclick = () => selectView(v, false);
+    $("tab-" + v).addEventListener("keydown", (e) => {
+      const to = { ArrowRight: (i + 1) % VIEWS.length, ArrowLeft: (i + VIEWS.length - 1) % VIEWS.length, Home: 0, End: VIEWS.length - 1 }[e.key];
+      if (to === undefined) return;
+      e.preventDefault();
+      selectView(VIEWS[to], true);
+    });
+  });
+  $("go-inspect").onclick = () => selectView("inspect", false);
 
   async function resume() {
     if (busy || !battle || battle.status !== "IN_PROGRESS" || battle.turn !== "GEMMA") return;
@@ -656,7 +865,6 @@
   });
 
   $("new").onclick = newBattle;
-  $("compare").onclick = compare;
   $("summary").onclick = summarize;
 
   /* ---------- arranque ---------- */
@@ -665,7 +873,7 @@
   renderToolbox(null);
   syncModelUI();
   if (servedByBackend) {
-    refreshStatus(); refreshScore();
+    refreshStatus(); refreshScore(); loadTools(); loadSituations();
     api("/api/arena/battles/current").then(render).catch(() => { renderMoves(); });
     setInterval(refreshStatus, 20000);
     // Al volver a la pestaña (los temporizadores se frenan en segundo plano) se actualiza todo de inmediato.
