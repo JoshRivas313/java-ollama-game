@@ -320,7 +320,7 @@
   .proof-item.on .p-title::after { content: " ✓"; color: var(--you); }
   @media (max-width: 900px) { .proof { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
-  .play-grid { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(260px, 1fr); gap: var(--s-4); align-items: start; }
+  .play-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(320px, 1fr); gap: var(--s-4); align-items: start; }
   .play-grid > * { min-width: 0; }
   .play-side { display: grid; gap: var(--s-3); }
   .panel { border: 2px solid var(--rule); border-radius: var(--r); padding: var(--s-3) var(--s-4); background: var(--surface-2); }
@@ -407,3 +407,13 @@
 
   /* Botón para retomar el turno de Gemma si la página se recargó o el turno falló */
   .resume { margin-top: var(--s-3); width: 100%; }
+
+  /* Una sola pantalla: el juego a la izquierda y el código en vivo a la derecha */
+  .stage { display: grid; gap: var(--s-3); }
+  .code-side { display: grid; gap: var(--s-3); position: sticky; top: var(--s-3); max-height: calc(100vh - 24px); overflow: auto; align-content: start; }
+  .live-panel { border-color: var(--gemma); }
+  .play-options .bag-row { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: var(--s-3); }
+  .more > summary { cursor: pointer; margin: 0; }
+  .more[open] > summary { margin-bottom: var(--s-3); }
+  .more .panel { margin-top: var(--s-3); }
+  @media (max-width: 900px) { .play-grid { grid-template-columns: 1fr; } .code-side { position: static; max-height: none; } }

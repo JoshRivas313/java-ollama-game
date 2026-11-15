@@ -663,7 +663,7 @@ test("las pestañas muestran una sola vista y se recorren con las flechas", asyn
   await tick();
   app.$("tab-play").onclick();
   assert.equal(app.$("view-play").hidden, false);
-  assert.equal(app.$("view-inspect").hidden, true);
+  assert.equal(app.$("view-duel").hidden, true);
 
   app.$("tab-duel").onclick();
   assert.equal(app.$("view-duel").hidden, false);
@@ -672,10 +672,10 @@ test("las pestañas muestran una sola vista y se recorren con las flechas", asyn
   assert.equal(app.$("tab-play").getAttribute("aria-selected"), "false");
 
   let prevented = false;
-  app.$("tab-play").listeners.keydown[0]({ key: "ArrowRight", preventDefault() { prevented = true; } });
+  app.$("tab-duel").listeners.keydown[0]({ key: "ArrowRight", preventDefault() { prevented = true; } });
   assert.ok(prevented);
-  assert.equal(app.$("view-inspect").hidden, false);
-  assert.equal(app.$("tab-inspect").__focused, true);
+  assert.equal(app.$("view-play").hidden, false, "con dos pestañas, la flecha vuelve a la primera");
+  assert.equal(app.$("tab-play").__focused, true);
 });
 
 test("la franja de pruebas se enciende con lo que Gemma hizo de verdad", async () => {
@@ -719,7 +719,6 @@ test("el inspector enseña el JSON que entra y sale, como texto y no como HTML",
   assert.match(io, /Eres Gemma <b>x<\/b>/, "lo que escribe el modelo se muestra literal");
   assert.match(io, /"move": "golpe"/);
   assert.match(io, /"inputSchema": \{/);
-  assert.match(app.$("last-turn").textContent, /¡Toma esto!/);
 });
 
 // ---------- la mochila ----------

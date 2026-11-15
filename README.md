@@ -22,7 +22,7 @@ Es el repositorio de la charla *Agentes de IA locales con Gemma y Spring*.
 | **Latencia y tokens en una laptop** | cada turno muestra su tiempo, los tokens y cuándo terminó cada herramienta |
 | **Tamaños de modelo** | selector de modelo, tabla «Esta sesión, por modelo» y la vista **Duelo de modelos** (los dos modelos, en vivo y varias rondas); mediciones en [docs/MEDICION.md](docs/MEDICION.md) |
 | **Qué métodos llama el modelo** | panel «Sus herramientas»: cada método Java, si lee o escribe, y si el servidor lo rechazó; más «Dónde se fue el tiempo» |
-| **JSON de entrada y salida** | vista **Bajo el capó**: la petición, el prompt y las herramientas que Java le manda al modelo, cada llamada con sus argumentos y la salida estructurada |
+| **JSON de entrada y salida** | panel «En vivo» junto al juego: la petición, el prompt y las herramientas que Java le manda al modelo, cada llamada con sus argumentos y la salida estructurada |
 | **Datos reales sin nube** | los resultados se guardan en SQLite y `getBattleState` le devuelve a Gemma su historial (`history`): lo lee Java, no lo inventa el modelo |
 | **Público** | **Modo público**: voto a mano alzada (1–4) y «Jugar la más votada»; no necesita red |
 
@@ -44,7 +44,7 @@ Gana quien deja al otro sin vida. Por la API puedes **decirle algo** a Gemma ant
 es una sugerencia, no una orden. Ahí está la gracia: un modelo pequeño suele obedecer aunque las reglas no se lo permitan, y entonces
 el servidor dice que no. En la pantalla, la vista **Duelo de modelos** juega esa trampa con `gemma4:e2b` y con `gemma4:e4b`, varias rondas, y cuenta cuántas veces el servidor tuvo que frenar a cada uno (tu batalla no se toca).
 
-La página tiene tres vistas: **Jugar**, **Bajo el capó** y **Duelo de modelos**, y una franja que se enciende con lo que ocurre de verdad:
+La página es **una sola pantalla para jugar**: la batalla a la izquierda y, a la derecha, **lo que pasa en el código en vivo** (herramientas, JSON de entrada y salida, datos de SQLite). Aparte hay una pestaña **Duelo de modelos**. Arriba, una franja que se enciende con lo que ocurre de verdad:
 *sin internet · razonó · eligió herramienta · datos reales (SQLite)*.
 
 ## Requisitos

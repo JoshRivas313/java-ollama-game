@@ -427,18 +427,6 @@
     }
     if (blocks.length) $("io").replaceChildren(...blocks);
   }
-  function renderLast(r) {
-    const a = r.agent, calls = a.toolCalls || [];
-    const meta = [fmtSecs(a.executionTimeMs)];
-    if (a.tokens) meta.push(a.tokens.total + " tokens");
-    if (a.model) meta.push(a.model);
-    $("last-turn").replaceChildren(
-      el("p", "say", "«" + (a.message || "(sin texto)") + "»"),
-      calls.length
-        ? el("ul", "chips", null, ...calls.map((c) => el("li", "chip " + (WRITE_TOOLS.has(c.tool) ? "write" : "read") + (c.failed ? " failed" : ""), c.tool + "()" + (c.failed ? " ✗" : " ✓"))))
-        : el("p", "meta", "No llamó a ninguna herramienta."),
-      el("p", "meta", meta.join(" · ")));
-  }
   function renderData(r) {
     const state = r.agent.data && r.agent.data.getBattleState;
     if (!state) return;
@@ -592,7 +580,7 @@
       renderGemma(r);
       recordStats(r);
       lastTurn = { request: body, response: r };
-      renderIO(); renderLast(r); renderData(r); updateProof(r);
+      renderIO(); renderData(r); updateProof(r);
       announce(r.skipped ? "Gemma perdió el turno." : lastEvent(r.battle));
       if (r.battle.status !== "IN_PROGRESS") await refreshScore();
     } catch (e) {
@@ -824,7 +812,7 @@
   $("duel-go").onclick = duel;
 
   /* ---------- las tres vistas ---------- */
-  const VIEWS = ["play", "inspect", "duel"];
+  const VIEWS = ["play", "duel"];
   function selectView(name, focus) {
     VIEWS.forEach((v) => {
       const on = v === name;
@@ -843,7 +831,6 @@
       selectView(VIEWS[to], true);
     });
   });
-  $("go-inspect").onclick = () => selectView("inspect", false);
 
   async function resume() {
     if (busy || !battle || battle.status !== "IN_PROGRESS" || battle.turn !== "GEMMA") return;

@@ -30,11 +30,11 @@ Pensada para una charla en vivo con el Wi-Fi apagado. Todo lo medido es en CPU d
   piensa (≈ 5–10 s) los pasos aparecen en vivo: `getBattleState()` ✓ y luego `attack()` ✓.
 - Frase: *«Gemma no ataca. Pide atacar. Quien aplica el daño es Java.»*
 
-### 3. Bajo el capó: JSON de entrada y salida (1 min)
+### 3. El código en vivo: JSON de entrada y salida (1 min)
 - Mira la franja de arriba: **Sin internet ✓ · Razonó · Eligió herramienta ✓ · Datos reales ✓** (se enciende sola con lo que pasó en el turno).
-- Abre **Bajo el capó**. Bloque 1: lo que manda el navegador. Bloque 2: lo que Java le manda al modelo (prompt y herramientas con su esquema).
+- No cambias de pantalla: el panel de la derecha ya lo muestra. Bloque 1: lo que manda el navegador. Bloque 2: lo que Java le manda al modelo (prompt y herramientas con su esquema).
   Bloque 3: cada llamada de Gemma con los argumentos que **escribió el modelo** y la respuesta del servidor.
-- **«Datos reales (SQLite)»**: el historial que Gemma leyó en `getBattleState`. Lo lee Java de la base, no lo inventa el modelo.
+- En «Más detalle» (desplegable) está **«Datos reales (SQLite)»**: el historial que Gemma leyó en `getBattleState`. Lo lee Java de la base, no lo inventa el modelo.
 - Frase: *«Estos son los métodos Java de `ArenaTools`. Gemma solo puede pedir lo que está en esta lista.»*
 
 ### 4. El duelo de modelos (2–3 min) — el momento fuerte

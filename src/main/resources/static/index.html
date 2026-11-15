@@ -6,7 +6,7 @@
 <title>Arena · Gemma local</title>
 <meta name="description" content="Una batalla por turnos contra Gemma, un modelo de IA que corre en tu laptop sin internet: ella elige su jugada con herramientas Java y el servidor decide si se puede.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2314121f'/%3E%3Cpath d='M16 4 6 8v8c0 6 4 10 10 12 6-2 10-6 10-12V8z' fill='%23ffb23e'/%3E%3Cpath d='M16 9v14M10 14h12' stroke='%2314121f' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="app.css?v=12">
+<link rel="stylesheet" href="app.css?v=13">
 </head>
 <body>
 <a class="skip" href="#main">Saltar al contenido</a>
@@ -25,8 +25,7 @@
 
 <main id="main" class="views">
   <nav class="tabs" role="tablist" aria-label="Vistas de la demostración">
-    <button class="tab" role="tab" id="tab-play" type="button" aria-selected="true" aria-controls="view-play"><span class="tab-name">Jugar</span><span class="tab-desc">La batalla</span></button>
-    <button class="tab" role="tab" id="tab-inspect" type="button" aria-selected="false" aria-controls="view-inspect" tabindex="-1"><span class="tab-name">Bajo el capó</span><span class="tab-desc">JSON, herramientas y datos</span></button>
+    <button class="tab" role="tab" id="tab-play" type="button" aria-selected="true" aria-controls="view-play"><span class="tab-name">Jugar</span><span class="tab-desc">La batalla y el código, en vivo</span></button>
     <button class="tab" role="tab" id="tab-duel" type="button" aria-selected="false" aria-controls="view-duel" tabindex="-1"><span class="tab-name">Duelo de modelos</span><span class="tab-desc">e2b frente a e4b, en vivo</span></button>
   </nav>
 
@@ -135,22 +134,16 @@
             <button class="btn" id="vote-clear" type="button">Borrar votos</button>
           </div>
         </section>
-      </div>
 
-      <aside class="play-side" aria-label="Opciones de la partida">
-        <section class="panel" aria-labelledby="h-bag">
-          <h2 id="h-bag" class="label">Tu mochila</h2>
-          <div id="bag" class="bag-list"></div>
-          <p class="hint">Usar un objeto gasta el turno, como en los juegos de batalla.</p>
-        </section>
-        <section class="panel" aria-labelledby="h-opts">
-          <h2 id="h-opts" class="label">Partida</h2>
+        <section class="panel play-options" aria-labelledby="h-opts">
+          <h2 id="h-opts" class="label">Partida y mochila</h2>
           <div class="controls">
             <button class="btn btn-primary" id="new" type="button">Nueva batalla</button>
             <button class="btn" id="summary" type="button" hidden>Resumen de Gemma</button>
+            <button class="btn btn-quiet" id="public-toggle" type="button" aria-pressed="false">Modo público (mano alzada)</button>
           </div>
+          <div id="bag" class="bag-list bag-row"></div>
           <label class="check"><input type="checkbox" id="thinking"> Ver cómo piensa Gemma <span class="option-hint">· más lento</span></label>
-          <button class="btn btn-quiet" id="public-toggle" type="button" aria-pressed="false">Modo público (voto a mano alzada)</button>
           <fieldset class="models" id="model-picker">
             <legend>Modelo de Gemma</legend>
             <div class="model-chips">
@@ -159,51 +152,46 @@
             </div>
           </fieldset>
         </section>
-        <section class="panel last-turn" aria-labelledby="h-last">
-          <h2 id="h-last" class="label">Lo último que hizo Gemma</h2>
-          <div id="last-turn"><p class="empty">Todavía no ha jugado.</p></div>
-          <button class="btn btn-quiet" id="go-inspect" type="button">Ver el JSON y las herramientas →</button>
-        </section>
-      </aside>
-    </div>
-  </section>
+      </div>
 
-  <!-- ============ 2 · BAJO EL CAPÓ ============ -->
-  <section class="view" id="view-inspect" role="tabpanel" aria-labelledby="tab-inspect" hidden>
-    <div class="inspect-grid">
-      <section class="panel wide" aria-labelledby="h-io">
-        <h2 id="h-io" class="label">Entrada y salida del turno (JSON)</h2>
-        <div id="io"><p class="empty">Juega un turno de Gemma y aquí verás exactamente qué entra y qué sale: la petición, lo que Java le manda al modelo, cada herramienta con sus argumentos y su respuesta.</p></div>
-      </section>
-      <section class="panel" aria-labelledby="h-gemma">
-        <h2 id="h-gemma" class="label">Lo que hace Gemma</h2>
-        <div id="gemma-panel">
-          <p class="empty">Cuando sea su turno verás aquí qué herramientas llama, en orden, y si el servidor se lo permite.</p>
-        </div>
-      </section>
-      <section class="panel" aria-labelledby="h-tools">
+      <aside class="code-side" aria-label="Lo que pasa en el código, en vivo">
+        <section class="panel live-panel" aria-labelledby="h-gemma">
+          <h2 id="h-gemma" class="label">En vivo · lo que pasa en el código</h2>
+          <div id="gemma-panel">
+            <p class="empty">Cuando sea el turno de Gemma verás aquí, en directo, qué herramientas Java llama y si el servidor la deja.</p>
+          </div>
+        </section>
+        <section class="panel" aria-labelledby="h-io">
+          <h2 id="h-io" class="label">Entrada y salida (JSON)</h2>
+          <div id="io"><p class="empty">Tras cada turno de Gemma: la petición, lo que Java le manda al modelo, cada herramienta con sus argumentos y la respuesta.</p></div>
+        </section>
+        <details class="panel more">
+          <summary class="label">Más detalle: herramientas, datos y modelos</summary>
+          <section class="panel" aria-labelledby="h-tools">
         <h2 id="h-tools" class="label">Sus herramientas (métodos Java)</h2>
         <ul id="toolbox" class="toolbox"></ul>
       </section>
-      <section class="panel" aria-labelledby="h-data">
+          <section class="panel" aria-labelledby="h-data">
         <h2 id="h-data" class="label">Datos reales (SQLite)</h2>
         <div id="data-card"><p class="empty">Gemma lee el historial de batallas de la base de datos en cada turno.</p></div>
       </section>
-      <section class="panel" aria-labelledby="h-stats">
+          <section class="panel" aria-labelledby="h-stats">
         <h2 id="h-stats" class="label">Esta sesión, por modelo</h2>
         <table class="stats">
           <thead><tr><th scope="col">Modelo</th><th scope="col">Turnos</th><th scope="col">Tiempo medio</th><th scope="col">Tokens</th><th scope="col">Rechazos</th></tr></thead>
           <tbody id="stats-body"><tr class="empty"><td colspan="5">Juega con un modelo y luego con el otro: aquí verás la diferencia.</td></tr></tbody>
         </table>
       </section>
-      <section class="panel" aria-labelledby="h-log">
+          <section class="panel" aria-labelledby="h-log">
         <h2 id="h-log" class="label">Registro de la batalla</h2>
         <ol id="events" class="events"><li class="empty">Todavía no hay jugadas.</li></ol>
       </section>
-      <section class="panel wide" id="summary-panel" aria-labelledby="h-sum" hidden>
+          <section class="panel wide" id="summary-panel" aria-labelledby="h-sum" hidden>
         <h2 id="h-sum" class="label">Resumen (salida estructurada)</h2>
         <div id="summary-card"></div>
       </section>
+        </details>
+      </aside>
     </div>
   </section>
 
@@ -239,6 +227,6 @@
 </main>
 
 <div id="live" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
-<script src="app.js?v=14" defer></script>
+<script src="app.js?v=15" defer></script>
 </body>
 </html>
