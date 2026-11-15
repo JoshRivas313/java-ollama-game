@@ -89,4 +89,16 @@ class EvaluateAgentUseCaseTest {
                     || com.localagent.arena.service.ArenaScenarios.NAMES.contains(c.scenario()), c.name());
         }
     }
+
+    @Test
+    void alTerminarLaEvaluacionSeAvisaParaRestaurarElMundo() {
+        int[] finished = {0};
+        EvaluationScenarioPort port = new EvaluationScenarioPort() {
+            public void prepare(String scenario) { }
+            public void finish() { finished[0]++; }
+        };
+        new EvaluateAgentUseCaseImpl(fake(List.of()), port).evaluate(
+                List.of(new EvaluationCase("c", "p", List.of(), "x"), new EvaluationCase("d", "p", List.of(), "x")), List.of("m", "n"), 2);
+        assertEquals(1, finished[0], "una sola vez, al final de todo");
+    }
 }

@@ -6,7 +6,7 @@
 <title>Arena · Gemma local</title>
 <meta name="description" content="Una batalla por turnos contra Gemma, un modelo de IA que corre en tu laptop sin internet: ella elige su jugada con herramientas Java y el servidor decide si se puede.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2314121f'/%3E%3Cpath d='M16 4 6 8v8c0 6 4 10 10 12 6-2 10-6 10-12V8z' fill='%23ffb23e'/%3E%3Cpath d='M16 9v14M10 14h12' stroke='%2314121f' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="app.css?v=9">
+<link rel="stylesheet" href="app.css?v=10">
 </head>
 <body>
 <a class="skip" href="#main">Saltar al contenido</a>
@@ -80,27 +80,31 @@
       </div>
 
       <article class="fighter rival" id="f-gemma" aria-label="Gemma">
-        <h3 class="fname">Gemma <span class="tag">modelo local</span></h3>
-        <div class="meter hp" role="img" id="hp-gemma-meter" aria-label="Vida"><div class="fill" id="hp-gemma"></div></div>
+        <h3 class="fname">Gemma <span class="lv" aria-hidden="true">Nv.5</span> <span class="tag" id="tag-gemma">modelo local</span></h3>
+        <div class="bar-row"><span class="bar-label" aria-hidden="true">HP</span><div class="meter hp" role="img" id="hp-gemma-meter" aria-label="Vida"><div class="fill" id="hp-gemma"></div></div></div>
         <p class="nums"><span id="hp-gemma-n">100 / 100</span> de vida <span class="shield" id="shield-gemma" hidden>escudo</span></p>
-        <div class="meter en" role="img" id="en-gemma-meter" aria-label="Energía"><div class="fill" id="en-gemma"></div></div>
+        <div class="bar-row"><span class="bar-label" aria-hidden="true">EN</span><div class="meter en" role="img" id="en-gemma-meter" aria-label="Energía"><div class="fill" id="en-gemma"></div></div></div>
         <p class="nums"><span id="en-gemma-n">30 / 50</span> de energía</p>
       </article>
 
       <article class="fighter" id="f-player" aria-label="Tú">
-        <h3 class="fname">Tú</h3>
-        <div class="meter hp" role="img" id="hp-player-meter" aria-label="Vida"><div class="fill" id="hp-player"></div></div>
+        <h3 class="fname">Tú <span class="lv" aria-hidden="true">Nv.5</span></h3>
+        <div class="bar-row"><span class="bar-label" aria-hidden="true">HP</span><div class="meter hp" role="img" id="hp-player-meter" aria-label="Vida"><div class="fill" id="hp-player"></div></div></div>
         <p class="nums"><span id="hp-player-n">100 / 100</span> de vida <span class="shield" id="shield-player" hidden>escudo</span></p>
-        <div class="meter en" role="img" id="en-player-meter" aria-label="Energía"><div class="fill" id="en-player"></div></div>
+        <div class="bar-row"><span class="bar-label" aria-hidden="true">EN</span><div class="meter en" role="img" id="en-player-meter" aria-label="Energía"><div class="fill" id="en-player"></div></div></div>
         <p class="nums"><span id="en-player-n">30 / 50</span> de energía</p>
       </article>
+      <div class="flash" id="flash" aria-hidden="true"></div>
     </div>
 
     <div class="dialog" role="status">
-      <p id="said" class="said"></p>
+      <!-- #said lleva el texto completo (para lectores de pantalla); #typed es lo mismo, escrito letra a letra a la vista -->
+      <p id="said" class="sr-only"></p>
+      <p id="typed" class="said" aria-hidden="true"></p>
       <p id="banner" class="banner">Empieza una batalla.</p>
     </div>
     <p id="notice" class="callout" role="alert" hidden></p>
+    <button class="btn btn-primary resume" id="gemma-go" type="button" hidden>Que juegue Gemma</button>
 
     <section class="moves" aria-labelledby="h-moves">
       <h2 id="h-moves" class="label">¿Qué harás?</h2>
@@ -108,20 +112,20 @@
     </section>
 
     <div class="talk">
-      <label class="field" for="hint">Díselo a Gemma antes de que juegue <span class="option-hint">(opcional: es una sugerencia, no una orden)</span></label>
-      <input id="hint" type="text" maxlength="200" placeholder="Por ejemplo: «¡Cúrate ya!»" autocomplete="off">
       <div class="controls">
         <label><input type="checkbox" id="thinking"> Ver cómo piensa Gemma <span class="option-hint">· más lento</span></label>
-        <details class="model-options" id="model-options">
-          <summary>Modelo</summary>
-          <label class="model-pick">Modelo local <input type="text" id="model" list="models" placeholder="Usar el predeterminado" autocomplete="off" spellcheck="false">
-            <datalist id="models"><option value="gemma4:e2b"><option value="gemma4:e4b"></datalist>
-          </label>
-        </details>
         <span class="spacer"></span>
         <button class="btn" id="summary" type="button" hidden>Resumen de Gemma</button>
         <button class="btn btn-primary" id="new" type="button">Nueva batalla</button>
       </div>
+      <fieldset class="models" id="model-picker">
+        <legend>Modelo de Gemma <span class="option-hint">· el mismo juego, otro cerebro</span></legend>
+        <div class="model-chips">
+          <button type="button" class="model-chip" id="m-e2b" aria-pressed="false"><span class="mc-name">gemma4:e2b</span><span class="mc-info">pequeño · 7,2 GB</span></button>
+          <button type="button" class="model-chip" id="m-e4b" aria-pressed="false"><span class="mc-name">gemma4:e4b</span><span class="mc-info">grande · 9,6 GB</span></button>
+          <button type="button" class="btn" id="compare">Comparar los dos</button>
+        </div>
+      </fieldset>
     </div>
   </section>
 
@@ -131,6 +135,21 @@
       <div id="gemma-panel">
         <p class="empty">Cuando sea su turno verás aquí qué herramientas llama, en orden, y si el servidor se lo permite.</p>
       </div>
+    </section>
+    <section class="panel" aria-labelledby="h-tools">
+      <h2 id="h-tools" class="label">Sus herramientas (métodos Java)</h2>
+      <ul id="toolbox" class="toolbox"></ul>
+    </section>
+    <section class="panel" aria-labelledby="h-stats">
+      <h2 id="h-stats" class="label">Esta sesión, por modelo</h2>
+      <table class="stats">
+        <thead><tr><th scope="col">Modelo</th><th scope="col">Turnos</th><th scope="col">Tiempo medio</th><th scope="col">Tokens</th><th scope="col">Rechazos</th></tr></thead>
+        <tbody id="stats-body"><tr class="empty"><td colspan="5">Juega con un modelo y luego con el otro: aquí verás la diferencia.</td></tr></tbody>
+      </table>
+    </section>
+    <section class="panel" id="compare-panel" aria-labelledby="h-cmp" hidden>
+      <h2 id="h-cmp" class="label">Comparación de modelos</h2>
+      <div id="compare-card"></div>
     </section>
     <section class="panel" aria-labelledby="h-log">
       <h2 id="h-log" class="label">Registro de la batalla</h2>
@@ -144,6 +163,6 @@
 </main>
 
 <div id="live" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
-<script src="app.js?v=11" defer></script>
+<script src="app.js?v=12" defer></script>
 </body>
 </html>

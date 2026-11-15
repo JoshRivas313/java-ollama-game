@@ -8,4 +8,8 @@ public interface EvaluationScenarioPort {
 
     /** @throws IllegalArgumentException si el escenario no existe */
     void prepare(String scenario);
+
+    /** Se llama una vez al terminar toda la evaluación: deja el mundo como estaba antes de empezar. */
+    default void finish() {
+    }
 }

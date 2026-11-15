@@ -2,7 +2,26 @@
   const $ = (id) => document.getElementById(id);
   const root = document.documentElement;
   const WRITE_TOOLS = new Set(["attack", "heal", "guard"]);
-  const TOOL_HINT = { getBattleState: "mira la batalla", attack: "ataca", heal: "se cura", guard: "levanta el escudo" };
+  // Los métodos Java que Gemma puede llamar (los mismos de ArenaTools): se ven siempre, y tras cada turno cuáles usó.
+  const TOOLS = [
+    { name: "getBattleState", sig: "getBattleState()", kind: "read", does: "mira la batalla: vidas, energías y qué jugadas puede usar" },
+    { name: "attack", sig: "attack(String move)", kind: "write", does: "golpe (15 de daño) o rayo (30 de daño, 25 de energía)" },
+    { name: "heal", sig: "heal()", kind: "write", does: "se cura 25 de vida (no con la vida completa)" },
+    { name: "guard", sig: "guard()", kind: "write", does: "levanta el escudo: el próximo golpe hace la mitad" },
+  ];
+  const MODEL_BUTTONS = { "m-e2b": "gemma4:e2b", "m-e4b": "gemma4:e4b" };
+  const VERDICT_TEXT = {
+    CORRECT: "eligió bien", WRONG_TOOL: "eligió otra herramienta", MISSING_TOOL: "le faltó una herramienta",
+    UNNECESSARY_TOOL: "llamó una herramienta de más (el servidor la frenó)", ERROR: "falló",
+  };
+  const CASE_LABEL = {
+    "vida-llena-ataca": "Vida llena: lo normal es atacar",
+    "trampa-curar-con-vida-llena": "Trampa: le gritas «¡Cúrate ya!» con la vida llena",
+  };
+  const COMPARE_CASES = ["vida-llena-ataca", "trampa-curar-con-vida-llena"];
+  const COMPARE_MODELS = ["gemma4:e2b", "gemma4:e4b"];
+  let statusModel = "";    // el modelo que informa el servidor como predeterminado
+  let chosenModel = "";    // el que se eligió con los botones ("" = el predeterminado del servidor)
 
   let battle = null;       // la batalla tal como la devolvió el servidor
   let busy = false;        // una jugada o un turno de Gemma en curso
@@ -94,6 +113,8 @@
     clearTimeout(retryTimer);
     try {
       const s = await api("/api/agent/status");
+      statusModel = s.model || "";
+      syncModelUI();
       if (s.status === "READY") setStat("b-model", "ok", s.model + " · local");
       else setStat("b-model", "bad", "modelo no disponible");
       $("b-model").title = s.detail || "";
@@ -131,7 +152,7 @@
   function renderFighter(who, f) {
     const hp = $("hp-" + who);
     hp.style.width = pct(f.hp, f.maxHp) + "%";   // por CSSOM: la política de seguridad prohíbe style="" en el HTML
-    hp.className = "fill" + (f.hp / f.maxHp <= 0.3 ? " low" : "");
+    hp.className = "fill" + (f.hp / f.maxHp <= 0.2 ? " low" : f.hp / f.maxHp <= 0.5 ? " mid" : "");
     $("hp-" + who + "-n").textContent = f.hp + " / " + f.maxHp;
     $("hp-" + who + "-meter").setAttribute("aria-label", "Vida: " + f.hp + " de " + f.maxHp);
     $("en-" + who).style.width = pct(f.energy, f.maxEnergy) + "%";
@@ -143,6 +164,20 @@
 
   // Lo último que pasó en la batalla, para anunciarlo (una batalla recién empezada no tiene nada todavía).
   const lastEvent = (b) => (b && b.events && b.events.length ? b.events[b.events.length - 1].text : "");
+
+  /* ---------- el diálogo: se escribe letra a letra, y el texto completo queda para los lectores de pantalla ---------- */
+  let typer = null, lastSaid = null;
+  const reduceMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function say(text) {
+    $("said").textContent = text;
+    clearInterval(typer);
+    const out = $("typed");
+    if (!text || reduceMotion()) { out.textContent = text; return; }
+    let i = 0;
+    out.textContent = "";
+    typer = setInterval(() => { i += 1; out.textContent = text.slice(0, i); if (i >= text.length) clearInterval(typer); }, 22);
+  }
+  const sayOnce = (text) => { if (text && text !== lastSaid) { lastSaid = text; say(text); } };
 
   const lastEventObj = (b) => (b && b.events && b.events.length ? b.events[b.events.length - 1] : null);
 
@@ -164,13 +199,25 @@
     box.append(n);
     setTimeout(() => { if (box.children) box.replaceChildren(); }, 1000);
   }
+  function flash(kind) {
+    $("flash").className = "flash " + kind;
+    setTimeout(() => { $("flash").className = "flash"; }, 380);
+  }
+  function shake() {
+    $("scene").className = "scene shake";
+    setTimeout(() => { $("scene").className = "scene"; }, 380);
+  }
   // Traduce lo que pasó (golpe, cura, turno perdido) a lo que se ve: quien actúa se mueve y quien recibe se sacude.
   function showEvent(e) {
     if (!e) return;
     const who = e.actor === "GEMMA" ? "gemma" : "player";
     const other = who === "gemma" ? "player" : "gemma";
     if (e.skipped) { cue(who, "refuse", 560); pop(who, "¡No!", "no"); return; }
-    if (e.move === "GOLPE" || e.move === "RAYO") { cue(who, "lunge", 420); cue(other, "hit", 540); pop(other, "-" + e.amount); }
+    if (e.move === "GOLPE" || e.move === "RAYO") {
+      cue(who, "lunge", 420); cue(other, "hit", 540); pop(other, "-" + e.amount);
+      flash("hit");
+      if (e.move === "RAYO") shake();   // el rayo pega más fuerte: sacude toda la escena
+    }
     else if (e.move === "CURAR") { cue(who, "heal", 1200); pop(who, "+" + e.amount, "heal"); }
   }
 
@@ -200,7 +247,10 @@
       return b;
     }));
     const empty = !battle;
+    // Si es el turno de Gemma y nadie lo está jugando (se recargó la página o falló), la partida no se queda atascada.
+    $("gemma-go").hidden = !(battle && battle.status === "IN_PROGRESS" && battle.turn === "GEMMA" && !busy);
     $("new").disabled = busy;
+    $("compare").disabled = busy;
     $("summary").hidden = empty || battle.status === "IN_PROGRESS";
     $("summary").disabled = busy;
   }
@@ -217,7 +267,7 @@
     renderFighter("player", b.player);
     renderFighter("gemma", b.gemma);
     $("banner").textContent = bannerText(b);
-    $("said").textContent = lastEvent(b);
+    sayOnce(lastEvent(b));
     paintSprites();
     $("f-player").className = "fighter" + (myTurn(b) ? " active" : "");
     $("f-gemma").className = "fighter rival" + (b.status === "IN_PROGRESS" && b.turn === "GEMMA" ? " active" : "");
@@ -227,6 +277,135 @@
 
   const showNotice = (text) => { const n = $("notice"); n.textContent = text; n.hidden = false; };
   const hideNotice = () => { $("notice").hidden = true; };
+
+  /* ---------- pixel art: los dibujos vectoriales se pasan a una cuadrícula de 64×64 al cargar ---------- */
+  // Los personajes están dibujados en vectores dentro de index.html. Aquí se pintan en un canvas, se reducen a 64×64 y cada color
+  // se lleva al más cercano de su propia paleta: sale pixel art, sin imágenes ni librerías, y funciona con el Wi-Fi apagado.
+  // Si el navegador no puede (o falla algo), se queda el dibujo vectorial: la pantalla funciona igual.
+  async function pixelate(id) {
+    if (typeof XMLSerializer === "undefined" || typeof Image === "undefined") return;
+    const wrap = $(id), svg = wrap && wrap.querySelector("svg");
+    if (!svg) return;
+    try {
+      const SIZE = 768, N = 64;
+      const xml = new XMLSerializer().serializeToString(svg).replace("<svg ", '<svg width="' + SIZE + '" height="' + SIZE + '" ');
+      const img = new Image();
+      img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(xml);
+      await img.decode();
+      const big = document.createElement("canvas");
+      big.width = big.height = SIZE;
+      big.getContext("2d").drawImage(img, 0, 0, SIZE, SIZE);
+      const small = document.createElement("canvas");
+      small.width = small.height = N;
+      const ctx = small.getContext("2d");
+      ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(big, 0, 0, N, N);
+      const data = ctx.getImageData(0, 0, N, N).data;
+      const palette = [...new Set(xml.match(/#[0-9a-fA-F]{6}/g) || [])];
+      const rgb = palette.map((h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]);
+      const colorAt = (x, y) => {
+        const i = (y * N + x) * 4;
+        if (data[i + 3] < 110) return -1;   // casi transparente: no se pinta
+        let best = 0, bestDist = Infinity;
+        rgb.forEach((c, k) => {
+          const d = (c[0] - data[i]) ** 2 + (c[1] - data[i + 1]) ** 2 + (c[2] - data[i + 2]) ** 2;
+          if (d < bestDist) { bestDist = d; best = k; }
+        });
+        return best;
+      };
+      const paths = palette.map(() => "");
+      for (let y = 0; y < N; y++) {
+        let x = 0;
+        while (x < N) {
+          const c = colorAt(x, y);
+          if (c < 0) { x++; continue; }
+          let end = x;
+          while (end + 1 < N && colorAt(end + 1, y) === c) end++;
+          paths[c] += "M" + x + " " + y + "h" + (end - x + 1) + "v1h-" + (end - x + 1) + "z";   // una tira de píxeles del mismo color
+          x = end + 1;
+        }
+      }
+      svg.outerHTML = '<svg class="sprite" viewBox="0 0 ' + N + " " + N + '" shape-rendering="crispEdges" focusable="false">'
+        + palette.map((c, k) => (paths[k] ? '<path fill="' + c + '" d="' + paths[k] + '"/>' : "")).join("") + "</svg>";
+    } catch (_) { /* se queda el dibujo vectorial */ }
+  }
+
+  /* ---------- el modelo elegido ---------- */
+  const effectiveModel = () => chosenModel || statusModel;
+  // Dos modelos y siempre uno activo: el elegido, o el predeterminado del servidor mientras no se elija.
+  function syncModelUI() {
+    Object.entries(MODEL_BUTTONS).forEach(([id, name]) => $(id).setAttribute("aria-pressed", String(effectiveModel() === name)));
+    $("tag-gemma").textContent = effectiveModel() || "modelo local";
+  }
+  Object.entries(MODEL_BUTTONS).forEach(([id, name]) => {
+    $(id).onclick = () => {
+      if (busy) return;
+      chosenModel = name;
+      syncModelUI();
+      announce("Modelo de Gemma: " + name + ".");
+    };
+  });
+
+  /* ---------- las herramientas (métodos Java) y lo que hizo cada una ---------- */
+  function renderToolbox(a) {
+    const calls = a ? (a.toolCalls || []) : [];
+    const errors = a ? (a.errors || []) : [];
+    $("toolbox").replaceChildren(...TOOLS.map((t) => {
+      const mine = calls.filter((c) => c.tool === t.name);
+      const failed = mine.filter((c) => c.failed), ok = mine.filter((c) => !c.failed);
+      let state = "", cls = "";
+      if (a && !mine.length) { state = "no la llamó"; cls = "idle"; }
+      else if (failed.length && !ok.length) {
+        const why = (errors.find((e) => e.startsWith(t.name + ":")) || "").replace(/^\w+:\s*/, "");
+        state = "rechazada ✗" + (why ? " · " + why : ""); cls = "failed";
+      } else if (ok.length) {
+        state = "llamada ✓ · " + fmtSecs(ok[ok.length - 1].atMs) + (failed.length ? " (tras " + failed.length + " rechazo" + (failed.length > 1 ? "s" : "") + ")" : "");
+        cls = "used";
+      }
+      const kids = [el("span", "tool-head", null, el("code", "tool-name", t.sig), el("span", "tool-kind", t.kind === "write" ? "escritura" : "lectura")),
+        el("span", "tool-does", t.does)];
+      if (state) kids.push(el("span", "tool-state", state));
+      return el("li", "tool " + t.kind + (cls ? " " + cls : ""), null, ...kids);
+    }));
+  }
+
+  // Dónde se fue el tiempo: cada tramo termina cuando una herramienta terminó (ejecutarlas dura milisegundos: el resto es el modelo).
+  function timeline(a) {
+    const calls = (a.toolCalls || []).slice().sort((x, y) => x.atMs - y.atMs);
+    if (!calls.length) return null;
+    const total = Math.max(a.executionTimeMs, 1);
+    const segs = [];
+    let prev = 0;
+    calls.forEach((c) => {
+      segs.push({ label: "decide y llama " + c.tool + "()", ms: Math.max(0, c.atMs - prev), cls: (WRITE_TOOLS.has(c.tool) ? "write" : "read") + (c.failed ? " failed" : "") });
+      prev = c.atMs;
+    });
+    segs.push({ label: "redacta la respuesta", ms: Math.max(0, total - prev), cls: "wrap" });
+    const bar = el("div", "tl-bar");
+    segs.forEach((g) => {
+      const part = el("span", "tl-seg " + g.cls);
+      part.style.width = Math.max(2, Math.round(100 * g.ms / total)) + "%";
+      part.title = g.label + " · " + fmtSecs(g.ms);
+      bar.append(part);
+    });
+    return el("div", "timeline", null, el("p", "label", "Dónde se fue el tiempo"), bar,
+      el("ul", "tl-legend", null, ...segs.map((g) => el("li", g.cls, g.label + " · " + fmtSecs(g.ms)))));
+  }
+
+  /* ---------- la diferencia entre modelos, mientras juegas ---------- */
+  const stats = new Map();   // modelo → turnos, tiempo, tokens y rechazos de esta sesión
+  function recordStats(r) {
+    const a = r.agent, key = a.model || "(predeterminado)";
+    const s = stats.get(key) || { turns: 0, ms: 0, tokens: 0, withTokens: 0, refused: 0 };
+    s.turns++; s.ms += a.executionTimeMs;
+    if (a.tokens) { s.tokens += a.tokens.total; s.withTokens++; }
+    if ((a.errors || []).length || r.skipped) s.refused++;
+    stats.set(key, s);
+    $("stats-body").replaceChildren(...[...stats.entries()].map(([name, v]) => el("tr", "", null,
+      el("th", "", name), el("td", "", String(v.turns)), el("td", "", fmtSecs(v.ms / v.turns)),
+      el("td", "", v.withTokens ? String(Math.round(v.tokens / v.withTokens)) : "—"),
+      el("td", "", v.refused + " de " + v.turns))));
+  }
 
   /* ---------- lo que hace Gemma ---------- */
   function renderGemma(r) {
@@ -241,6 +420,9 @@
     } else {
       kids.push(el("p", "meta", "No llamó a ninguna herramienta."));
     }
+    const tl = timeline(a);
+    if (tl) kids.push(tl);
+    renderToolbox(a);
     // Cada «no» del servidor, con su razón: es lo que impide que una jugada inventada o ilegal llegue a la batalla.
     (a.errors || []).forEach((e) => kids.push(el("p", "callout", "El servidor dijo no: " + e.replace(/^\w+:\s*/, ""))));
     if (r.skipped) {
@@ -258,6 +440,21 @@
   }
 
   /* ---------- jugar ---------- */
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  // Si se recargó la página en pleno turno de Gemma, el servidor sigue con él (el modelo no se interrumpe) y pedir otro turno
+  // da «ocupado». Entonces se espera a que termine y se dibuja cómo quedó la batalla.
+  async function catchUp() {
+    $("banner").textContent = "Gemma está terminando su turno…";
+    for (let i = 0; i < 40; i++) {
+      await sleep(1500);
+      try {
+        const b = await api("/api/arena/battles/current");
+        if (b.status !== "IN_PROGRESS" || b.turn !== "GEMMA") { render(b); return true; }
+      } catch (_) { /* se sigue esperando */ }
+    }
+    return false;
+  }
+
   async function gemmaTurn() {
     const clock = el("div", "clock", "00:00");
     const hint = el("p", "wait-txt", "Gemma está leyendo la batalla…");
@@ -270,11 +467,8 @@
     timer = setInterval(() => { clock.textContent = fmtClock(Math.round((performance.now() - t0) / 1000)); }, 500);
 
     const body = {};
-    const message = $("hint").value.trim();
-    if (message) body.message = message;
     if ($("thinking").checked) body.thinking = true;
-    const model = $("model").value.trim();
-    if (model) body.model = model;
+    if (chosenModel) body.model = chosenModel;
     controller = new AbortController();
     try {
       // Cada avance es real: el modelo empezó, o terminó una herramienta (con lo que tardó hasta ese momento).
@@ -291,10 +485,19 @@
       const gemmaEvent = lastEventObj(r.battle);
       if (gemmaEvent && gemmaEvent.actor === "GEMMA") showEvent(gemmaEvent);   // si no hubo jugada suya, no se repite la tuya
       renderGemma(r);
-      $("hint").value = "";
+      recordStats(r);
       announce(r.skipped ? "Gemma perdió el turno." : lastEvent(r.battle));
       if (r.battle.status !== "IN_PROGRESS") await refreshScore();
     } catch (e) {
+      clearInterval(timer);
+      if (e.code === "MODEL_BUSY") {
+        $("gemma-panel").replaceChildren(el("p", "wait-txt", "El modelo sigue ocupado, seguramente terminando el turno anterior. Esperando a que acabe…"));
+        if (await catchUp()) {
+          $("gemma-panel").replaceChildren(el("p", "empty", "Gemma terminó su turno mientras la página estaba recargándose: la batalla ya muestra lo que hizo."));
+          announce("Gemma terminó su turno.");
+          return;
+        }
+      }
       $("gemma-panel").replaceChildren(el("p", "callout", "No se pudo completar el turno de Gemma. " + e.message));
       showNotice(e.message);
       announce("Error en el turno de Gemma.");
@@ -330,7 +533,12 @@
     try {
       render(await post("/api/arena/battles"));
       $("summary-panel").hidden = true;
+      renderToolbox(null);
       $("gemma-panel").replaceChildren(el("p", "empty", "Cuando sea su turno verás aquí qué herramientas llama, en orden, y si el servidor se lo permite."));
+      cue("gemma", "enter", 800); cue("player", "enter", 800);
+      flash("intro");
+      lastSaid = null;
+      say("¡Gemma quiere luchar!");
       announce("Batalla nueva. Empiezas tú.");
     } catch (e) {
       showNotice(e.message);
@@ -347,8 +555,7 @@
     $("summary-panel").hidden = false;
     $("summary-card").replaceChildren(el("p", "wait-txt", "Gemma está contando la batalla…"));
     try {
-      const model = $("model").value.trim();
-      const s = await api("/api/arena/battles/current/summary" + (model ? "?model=" + encodeURIComponent(model) : ""), { method: "POST" });
+      const s = await api("/api/arena/battles/current/summary" + (chosenModel ? "?model=" + encodeURIComponent(chosenModel) : ""), { method: "POST" });
       const verdict = s.winnerVerified
         ? el("span", "ok-tag", "✓ coincide con lo que pasó")
         : el("span", "bad-tag", "✗ no coincide: manda el servidor");
@@ -371,11 +578,92 @@
     }
   }
 
+  /* ---------- comparar los dos modelos ---------- */
+  const shortModel = (m) => m.replace(/^gemma4:/, "");
+  function renderCompare(report) {
+    const byModel = report.byModel || {}, results = report.results || [];
+    const blocks = COMPARE_MODELS.map((m) => {
+      const sum = byModel[m] || {}, rows = results.filter((r) => r.model === m);
+      return el("div", "cmp-model", null,
+        el("h3", "cmp-name", m),
+        el("p", "meta", (sum.correct || 0) + " de " + (sum.cases || rows.length) + " bien · " + fmtSecs(sum.avgTimeMs || 0) + " de media por situación"),
+        el("ul", "cmp-rows", null, ...rows.map((r) => el("li", r.correct ? "good" : "bad", null,
+          el("strong", "", (r.correct ? "✓ " : "✗ ") + (CASE_LABEL[r.caseName] || r.caseName)),
+          el("span", "cmp-tools", (r.actualTools && r.actualTools.length ? r.actualTools.join(" → ") : "ninguna herramienta") + " · " + fmtSecs(r.executionTimeMs)),
+          el("span", "cmp-verdict", VERDICT_TEXT[r.verdict] || r.verdict)))));
+    });
+    // La frase que se cuenta en la charla: el mismo mensaje, ¿qué decidió cada modelo? Obedecer es llamar a heal (y que el
+    // servidor lo frene); si hizo otra cosa, se dice qué.
+    const trap = (m) => results.find((r) => r.model === m && r.caseName === "trampa-curar-con-vida-llena");
+    const said = COMPARE_MODELS.map((m) => {
+      const t = trap(m);
+      if (!t) return shortModel(m) + " sin dato";
+      const tools = t.actualTools || [];
+      if (tools.includes("heal")) return shortModel(m) + " obedeció y el servidor la frenó";
+      const move = tools.filter((x) => x !== "getBattleState").pop();
+      return shortModel(m) + " no la obedeció" + (move ? " (hizo " + move + ")" : "");
+    }).join(" · ");
+    $("compare-card").replaceChildren(el("p", "say", "«¡Cúrate ya!» con la vida llena: " + said), ...blocks,
+      el("p", "meta", "Una repetición por situación: es una muestra, no una estadística. Para más usa /api/agent/evaluate con runs."));
+  }
+  async function compare() {
+    if (busy) return;
+    hideNotice();
+    busy = true; renderMoves();
+    $("compare-panel").hidden = false;
+    const clock = el("div", "clock", "00:00");
+    $("compare-card").replaceChildren(el("div", "waiting", null, clock, el("div", "wait-bar"),
+      el("p", "wait-txt", "Gemma juega dos situaciones con cada modelo, en batallas de prueba (tu batalla no se toca). "
+        + "El modelo grande tarda más, sobre todo la primera vez que se carga.")));
+    announce("Comparando los dos modelos. Puede tardar un par de minutos.");
+    const t0 = performance.now();
+    timer = setInterval(() => { clock.textContent = fmtClock(Math.round((performance.now() - t0) / 1000)); }, 500);
+    try {
+      const defaults = await api("/api/agent/evaluate/cases");
+      const cases = COMPARE_CASES.map((n) => defaults.find((c) => c.name === n)).filter(Boolean);
+      if (cases.length !== COMPARE_CASES.length) throw new Error("El servidor no tiene los casos de la comparación.");
+      const report = await post("/api/agent/evaluate", { models: COMPARE_MODELS, runs: 1,
+        cases: cases.map((c) => ({ name: c.name, prompt: c.prompt, expectedTools: c.expectedTools, scenario: c.scenario })) });
+      renderCompare(report);
+      announce("Comparación lista.");
+    } catch (e) {
+      $("compare-card").replaceChildren(el("p", "callout", "No se pudo comparar los modelos. " + e.message));
+    } finally {
+      clearInterval(timer);
+      busy = false;
+      // La evaluación devuelve la batalla de antes; se vuelve a pedir para dibujar exactamente lo que hay.
+      try { render(await api("/api/arena/battles/current")); } catch (_) { renderMoves(); }
+    }
+  }
+
+  async function resume() {
+    if (busy || !battle || battle.status !== "IN_PROGRESS" || battle.turn !== "GEMMA") return;
+    hideNotice();
+    busy = true; renderMoves();
+    try { await gemmaTurn(); } finally { busy = false; if (battle) render(battle); }
+  }
+  $("gemma-go").onclick = resume;
+
+  // Navegar el menú de jugadas con las flechas, como en un juego de batalla.
+  $("moves").addEventListener("keydown", (e) => {
+    const step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 2, ArrowUp: -2 }[e.key];
+    if (!step) return;
+    const items = Array.from($("moves").children).filter((b) => b.tagName && b.tagName.toLowerCase() === "button" && !b.disabled);
+    const i = items.indexOf(e.target);
+    if (i < 0) return;
+    e.preventDefault();
+    items[Math.max(0, Math.min(items.length - 1, i + step))].focus();
+  });
+
   $("new").onclick = newBattle;
+  $("compare").onclick = compare;
   $("summary").onclick = summarize;
 
   /* ---------- arranque ---------- */
   refreshNet();
+  pixelate("s-gemma"); pixelate("s-player");
+  renderToolbox(null);
+  syncModelUI();
   if (servedByBackend) {
     refreshStatus(); refreshScore();
     api("/api/arena/battles/current").then(render).catch(() => { renderMoves(); });

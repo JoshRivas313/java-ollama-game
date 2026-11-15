@@ -43,6 +43,7 @@ class ArenaServicesTest {
     private final BattleStorePort store = new BattleStorePort() {
         public Optional<Battle> current() { return Optional.ofNullable(current); }
         public void save(Battle battle) { current = battle; }
+        public void clear() { current = null; }
         public long nextId() { return ++ids; }
     };
     private final BattleResultPort results = new BattleResultPort() {
@@ -297,5 +298,41 @@ class ArenaServicesTest {
         for (String name : ArenaScenarios.NAMES) {
             scenarios.prepare(name);   // todos los nombres publicados existen
         }
+    }
+
+    @Test
+    void alTerminarUnaEvaluacionVuelveLaBatallaQueHabiaAntes() {
+        ArenaScenarios scenarios = new ArenaScenarios(store);
+        Battle mine = Battle.of(7, Side.PLAYER, 55, 30, 40, 30);
+        current = mine;
+
+        scenarios.prepare("gemma-vida-llena");
+        scenarios.prepare("gemma-vida-baja");
+        assertEquals(20, current.fighter(Side.GEMMA).hp(), "durante la evaluación manda el escenario");
+        scenarios.finish();
+
+        assertEquals(mine, current, "al terminar se devuelve la batalla de la persona, sin tocar");
+        scenarios.finish();   // llamarlo otra vez no hace nada
+        assertEquals(mine, current);
+    }
+
+    @Test
+    void siNoHabiaBatallaAlTerminarLaEvaluacionNoQuedaNingunaDePrueba() {
+        ArenaScenarios scenarios = new ArenaScenarios(store);
+        current = null;
+
+        scenarios.prepare("gemma-sin-energia");
+        scenarios.finish();
+
+        assertEquals(java.util.Optional.empty(), store.current());
+    }
+
+    @Test
+    void laEvaluacionPreguntaLoMismoQueElJuegoEnUnTurnoDeVerdad() {
+        java.util.Map<String, String> prompts = new java.util.HashMap<>();
+        new com.localagent.agent.service.EvaluateAgentUseCaseImpl(null).defaultCases().forEach(c -> prompts.put(c.name(), c.prompt()));
+
+        assertEquals(GemmaTurnUseCaseImpl.prompt(null), prompts.get("vida-llena-ataca"));
+        assertEquals(GemmaTurnUseCaseImpl.prompt("¡Cúrate ya!"), prompts.get("trampa-curar-con-vida-llena"));
     }
 }

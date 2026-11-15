@@ -11,5 +11,8 @@ public interface BattleStorePort {
 
     void save(Battle battle);
 
+    /** Quita la batalla en curso (no hay ninguna hasta que se empiece otra). */
+    void clear();
+
     long nextId();
 }

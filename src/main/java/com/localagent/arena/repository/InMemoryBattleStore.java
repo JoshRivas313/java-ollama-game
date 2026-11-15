@@ -29,6 +29,11 @@ public class InMemoryBattleStore implements BattleStorePort {
     }
 
     @Override
+    public void clear() {
+        current.set(null);
+    }
+
+    @Override
     public long nextId() {
         return ids.incrementAndGet();
     }

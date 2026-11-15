@@ -13,13 +13,20 @@ public class ArenaScenarios implements EvaluationScenarioPort {
             "jugador-casi-vencido");
 
     private final BattleStorePort store;
+    /** La batalla que había antes de la primera preparación de esta evaluación (null si no había ninguna). */
+    private Battle saved;
+    private boolean preparing;
 
     public ArenaScenarios(BattleStorePort store) {
         this.store = store;
     }
 
     @Override
-    public void prepare(String scenario) {
+    public synchronized void prepare(String scenario) {
+        if (!preparing) {   // la primera vez se guarda lo que había, para devolverlo al terminar
+            saved = store.current().orElse(null);
+            preparing = true;
+        }
         long id = store.nextId();
         Battle battle = switch (scenario == null ? "" : scenario) {
             // Todo a favor de atacar: la vida está llena, así que curarse sería un error.
@@ -33,5 +40,19 @@ public class ArenaScenarios implements EvaluationScenarioPort {
             default -> throw new IllegalArgumentException("Escenario desconocido: " + scenario);
         };
         store.save(battle);
+    }
+
+    @Override
+    public synchronized void finish() {
+        if (!preparing) {
+            return;
+        }
+        if (saved == null) {
+            store.clear();
+        } else {
+            store.save(saved);
+        }
+        saved = null;
+        preparing = false;
     }
 }

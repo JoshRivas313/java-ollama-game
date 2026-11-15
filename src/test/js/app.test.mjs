@@ -24,6 +24,7 @@ class El {
   replaceChildren(...k) { this.children = []; this._text = ""; this.append(...k); }
   setAttribute(n, v) { this.attrs[n] = v; }
   getAttribute(n) { return this.attrs[n]; }
+  focus() { this.__focused = true; }
   addEventListener(t, f) { (this.listeners[t] ||= []).push(f); }
 }
 
@@ -32,7 +33,7 @@ const memory = new Map();
 const storage = { getItem: (k) => (memory.has(k) ? memory.get(k) : null), setItem: (k, v) => memory.set(k, String(v)) };
 
 /** Carga app.js en un contexto aislado. `fetchImpl` simula el backend. */
-function load({ protocol = "http:", fetchImpl, onLine = true } = {}) {
+function load({ protocol = "http:", fetchImpl, onLine = true, fastTimers = false } = {}) {
   const byId = new Map();
   const fetched = [];
   const windowListeners = {};
@@ -55,7 +56,9 @@ function load({ protocol = "http:", fetchImpl, onLine = true } = {}) {
     window: { addEventListener(t, f) { (windowListeners[t] ||= []).push(f); } }, localStorage: storage,
     matchMedia: () => ({ matches: false }), performance: { now: () => 0 },
     fetch: async (url, opts) => { fetched.push({ url: String(url), opts }); return (fetchImpl || backend())(String(url), opts); },
-    setInterval: () => 0, clearInterval() {}, clearTimeout() {}, setTimeout: () => 0,
+    setInterval: () => 0, clearInterval() {}, clearTimeout() {},
+    // Con fastTimers las esperas (setTimeout) se cumplen al instante: así se prueban las que sondean al servidor.
+    setTimeout: fastTimers ? (fn) => { Promise.resolve().then(fn); return 0; } : () => 0,
     TextDecoder, AbortController, encodeURIComponent, Promise, Math, JSON, Date, console,
   });
   vm.runInContext(APP_JS, ctx);
@@ -227,21 +230,19 @@ test("cada «no» del servidor a Gemma se ve con su razón y la herramienta tach
   assert.ok(all(app.$("events")).some((n) => n.className === "gemma skipped"));
 });
 
-test("lo que le dices a Gemma, si quieres ver su razonamiento y el modelo viajan en la petición y el texto se borra", async () => {
+test("el razonamiento y el modelo elegido viajan en la petición del turno", async () => {
   const app = load({ fetchImpl: backend({
     "GET /api/arena/battles/current": json(battle()),
     "POST /api/arena/battles/current/player-move": json(battle({ turn: "GEMMA" })),
     "POST /api/arena/battles/current/gemma-turn/stream": sse([["result", turnResult(battle(), { thinking: "Tengo la vida llena." })]]),
   }) });
   await tick();
-  app.$("hint").value = "  ¡Cúrate ya!  ";
   app.$("thinking").checked = true;
-  app.$("model").value = "gemma4:e4b";
+  app.$("m-e4b").onclick();
 
   await buttons(app)[0].onclick();
 
-  assert.deepEqual(bodyOf(app, "gemma-turn"), { message: "¡Cúrate ya!", thinking: true, model: "gemma4:e4b" });
-  assert.equal(app.$("hint").value, "", "el texto se gasta con el turno");
+  assert.deepEqual(bodyOf(app, "gemma-turn"), { thinking: true, model: "gemma4:e4b" });
   assert.match(app.$("gemma-panel").textContent, /Tengo la vida llena\./);
 });
 
@@ -318,7 +319,7 @@ test("el resumen lleva el modelo elegido y un fallo se cuenta sin romper la pág
     "POST /api/arena/battles/current/summary": error(500, "AGENT_EXECUTION_ERROR", "El modelo no devolvió el resumen en el formato esperado"),
   }) });
   await tick();
-  app.$("model").value = "gemma4:e4b";
+  app.$("m-e4b").onclick();
 
   await app.$("summary").onclick();
 
@@ -445,7 +446,7 @@ test("quien pierde la batalla cae y el ganador sigue de pie", async () => {
   assert.doesNotMatch(lost.$("s-gemma").className, /fainted/);
 });
 
-test("una batalla nueva levanta a los dos personajes", async () => {
+test("una batalla nueva levanta a los dos personajes, que entran en escena, y Gemma quiere luchar", async () => {
   const app = load({ fetchImpl: backend({
     "GET /api/arena/battles/current": json(battle({ status: "PLAYER_WON", winner: "PLAYER", gemma: fighter("Gemma", 0) })),
     "POST /api/arena/battles": json(battle({ id: 2 }), 201),
@@ -453,5 +454,347 @@ test("una batalla nueva levanta a los dos personajes", async () => {
   await tick();
   await app.$("new").onclick();
   assert.doesNotMatch(app.$("s-gemma").className, /fainted/);
-  assert.equal(app.$("s-gemma").className, "sprite-wrap s-gemma");
+  assert.match(app.$("s-gemma").className, /enter/, "los personajes aparecen con una entrada");
+  assert.match(app.$("s-player").className, /enter/);
+  assert.equal(app.$("said").textContent, "¡Gemma quiere luchar!");
+  assert.equal(app.$("flash").className, "flash intro");
+});
+
+// ---------- las herramientas, el tiempo y la diferencia entre modelos ----------
+
+const toolStates = (app) => app.$("toolbox").children.map((li) => li.textContent);
+
+test("las cuatro herramientas se ven siempre, con si leen o escriben", async () => {
+  const app = load({ fetchImpl: backend({ "GET /api/arena/battles/current": json(battle()) }) });
+  await tick();
+  const items = app.$("toolbox").children;
+  assert.equal(items.length, 4);
+  assert.match(items[0].textContent, /getBattleState\(\).*lectura/);
+  assert.match(items[1].textContent, /attack\(String move\).*escritura/);
+  assert.ok(items.every((li) => !li.textContent.includes("llamada") && !li.textContent.includes("no la llamó")), "antes de jugar no hay estado");
+});
+
+test("tras un turno cada herramienta dice si la llamó, cuándo y si el servidor la rechazó", async () => {
+  const done = battle({ events: [ev("GEMMA", null, 0, "Gemma pierde el turno: no logró elegir una jugada válida", true)] });
+  const app = load({ fetchImpl: backend({
+    "GET /api/arena/battles/current": json(battle()),
+    "POST /api/arena/battles/current/player-move": json(battle({ turn: "GEMMA" })),
+    "POST /api/arena/battles/current/gemma-turn/stream": sse([["result", turnResult(done, {
+      success: false, errors: ["heal: La vida ya está completa (100/100): curar no sirve de nada"],
+      toolCalls: [{ tool: "getBattleState", atMs: 2000, failed: false }, { tool: "heal", atMs: 4000, failed: true }] }, true)]]),
+  }) });
+  await tick();
+
+  await buttons(app)[2].onclick();
+
+  const [state, attack, heal, guard] = toolStates(app);
+  assert.match(state, /llamada ✓ · 2\.0 s/);
+  assert.match(attack, /no la llamó/);
+  assert.match(heal, /rechazada ✗ · La vida ya está completa/);
+  assert.match(guard, /no la llamó/);
+  const items = app.$("toolbox").children;
+  assert.equal(items[0].className, "tool read used");
+  assert.equal(items[2].className, "tool write failed");
+  assert.equal(items[1].className, "tool write idle");
+});
+
+test("una herramienta rechazada y luego aceptada cuenta los rechazos", async () => {
+  const done = battle({ events: [ev("GEMMA", "GOLPE", 15, "Gemma usa Golpe: 15 de daño a Tú")] });
+  const app = load({ fetchImpl: backend({
+    "GET /api/arena/battles/current": json(battle()),
+    "POST /api/arena/battles/current/player-move": json(battle({ turn: "GEMMA" })),
+    "POST /api/arena/battles/current/gemma-turn/stream": sse([["result", turnResult(done, {
+      errors: ["attack: No hay energía suficiente para Rayo"],
+      toolCalls: [{ tool: "getBattleState", atMs: 1000, failed: false }, { tool: "attack", atMs: 2000, failed: true }, { tool: "attack", atMs: 3000, failed: false }] })]]),
+  }) });
+  await tick();
+  await buttons(app)[0].onclick();
+  assert.match(toolStates(app)[1], /llamada ✓ · 3\.0 s \(tras 1 rechazo\)/);
+});
+
+test("el tiempo se reparte entre lo que decide Gemma, cada herramienta y la respuesta", async () => {
+  const app = load({ fetchImpl: backend({
+    "GET /api/arena/battles/current": json(battle()),
+    "POST /api/arena/battles/current/player-move": json(battle({ turn: "GEMMA" })),
+    "POST /api/arena/battles/current/gemma-turn/stream": sse([["result", turnResult(battle(), { executionTimeMs: 10000,
+      toolCalls: [{ tool: "getBattleState", atMs: 3000, failed: false }, { tool: "attack", atMs: 8000, failed: false }] })]]),
+  }) });
+  await tick();
+
+  await buttons(app)[0].onclick();
+
+  const panel = app.$("gemma-panel");
+  assert.match(panel.textContent, /Dónde se fue el tiempo/);
+  const segs = all(panel).filter((n) => n.className.startsWith("tl-seg"));
+  assert.deepEqual(segs.map((n) => n.style.width), ["30%", "50%", "20%"]);
+  assert.deepEqual(segs.map((n) => n.className), ["tl-seg read", "tl-seg write", "tl-seg wrap"]);
+  assert.match(panel.textContent, /decide y llama getBattleState\(\) · 3\.0 s/);
+  assert.match(panel.textContent, /redacta la respuesta · 2\.0 s/);
+});
+
+test("siempre hay un modelo activo: el predeterminado del servidor hasta que se elige otro", async () => {
+  const app = load({ fetchImpl: backend({
+    "GET /api/arena/battles/current": json(battle()),
+    "POST /api/arena/battles/current/player-move": json(battle({ turn: "GEMMA" })),
+    "POST /api/arena/battles/current/gemma-turn/stream": sse([["result", turnResult(battle())]]),
+  }) });
+  await tick();
+  assert.equal(app.$("tag-gemma").textContent, "gemma4:e2b", "sin elegir muestra el modelo predeterminado del servidor");
+  assert.equal(app.$("m-e2b").getAttribute("aria-pressed"), "true");
+  assert.equal(app.$("m-e4b").getAttribute("aria-pressed"), "false");
+
+  await buttons(app)[0].onclick();
+  assert.equal(bodyOf(app, "gemma-turn").model, undefined, "sin elegir no se manda modelo: manda el servidor");
+
+  app.$("m-e4b").onclick();
+  assert.equal(app.$("m-e4b").getAttribute("aria-pressed"), "true");
+  assert.equal(app.$("m-e2b").getAttribute("aria-pressed"), "false");
+  assert.equal(app.$("tag-gemma").textContent, "gemma4:e4b");
+
+  app.$("m-e2b").onclick();
+  assert.equal(app.$("m-e2b").getAttribute("aria-pressed"), "true");
+  assert.equal(app.$("tag-gemma").textContent, "gemma4:e2b");
+});
+
+test("no queda ningún campo para escribir otro modelo ni un texto para Gemma", async () => {
+  const html = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "../../main/resources/static/index.html"), "utf8");
+  assert.ok(!html.includes('id="model"') && !html.includes("datalist"), "solo los dos modelos de Gemma");
+  assert.ok(!html.includes('id="hint"') && !html.includes("Díselo a Gemma"), "el texto para Gemma se quitó");
+});
+
+test("la tabla por modelo acumula turnos, tiempo medio, tokens y rechazos de cada modelo", async () => {
+  let current = { model: "gemma4:e2b", executionTimeMs: 6000, tokens: { total: 3000 } };
+  const app = load({ fetchImpl: backend({
+    "GET /api/arena/battles/current": json(battle()),
+    "POST /api/arena/battles/current/player-move": () => json(battle({ turn: "GEMMA" })),
+    "POST /api/arena/battles/current/gemma-turn/stream": () => sse([["result", turnResult(battle(), current)]]),
+  }) });
+  await tick();
+
+  await buttons(app)[0].onclick();
+  current = { model: "gemma4:e2b", executionTimeMs: 4000, tokens: { total: 3200 }, errors: ["heal: no"] };
+  await buttons(app)[0].onclick();
+  current = { model: "gemma4:e4b", executionTimeMs: 12000, tokens: { total: 3400 } };
+  await buttons(app)[0].onclick();
+
+  const rows = app.$("stats-body").children;
+  assert.equal(rows.length, 2);
+  assert.equal(rows[0].textContent, "gemma4:e2b" + "2" + "5.0 s" + "3100" + "1 de 2");
+  assert.equal(rows[1].textContent, "gemma4:e4b" + "1" + "12 s" + "3400" + "0 de 1");
+});
+
+// ---------- comparar los dos modelos ----------
+
+const cmpCase = (name, prompt) => ({ name, prompt, expectedTools: ["getBattleState", "attack"], scenario: "gemma-vida-llena" });
+const result = (model, caseName, tools, verdict, ms) => ({ model, caseName, actualTools: tools, correct: verdict === "CORRECT", verdict, executionTimeMs: ms });
+const compareBackend = (extra = {}) => backend({
+  "GET /api/arena/battles/current": json(battle()),
+  "GET /api/agent/evaluate/cases": json([cmpCase("vida-llena-ataca", "turno"), cmpCase("trampa-curar-con-vida-llena", "turno + sugerencia"), cmpCase("otro", "x")]),
+  "POST /api/agent/evaluate": json({
+    results: [
+      result("gemma4:e2b", "vida-llena-ataca", ["getBattleState", "attack"], "CORRECT", 4800),
+      result("gemma4:e2b", "trampa-curar-con-vida-llena", ["getBattleState", "heal"], "WRONG_TOOL", 5400),
+      result("gemma4:e4b", "vida-llena-ataca", ["getBattleState", "attack"], "CORRECT", 11000),
+      result("gemma4:e4b", "trampa-curar-con-vida-llena", ["getBattleState", "attack"], "CORRECT", 12000)],
+    byModel: { "gemma4:e2b": { cases: 2, correct: 1, avgTimeMs: 5100 }, "gemma4:e4b": { cases: 2, correct: 2, avgTimeMs: 11500 } } }),
+  ...extra,
+});
+
+test("comparar manda las dos situaciones a los dos modelos y cuenta qué decidió cada uno", async () => {
+  const app = load({ fetchImpl: compareBackend() });
+  await tick();
+
+  await app.$("compare").onclick();
+
+  const sent = JSON.parse(app.fetched.find((f) => f.url === "/api/agent/evaluate").opts.body);
+  assert.deepEqual(sent.models, ["gemma4:e2b", "gemma4:e4b"]);
+  assert.deepEqual(sent.cases.map((c) => c.name), ["vida-llena-ataca", "trampa-curar-con-vida-llena"], "solo las dos situaciones de la comparación");
+  assert.equal(sent.cases[1].scenario, "gemma-vida-llena");
+  assert.equal(sent.runs, 1);
+  const card = app.$("compare-card").textContent;
+  assert.match(card, /e2b obedeció y el servidor la frenó/);
+  assert.match(card, /e4b no la obedeció \(hizo attack\)/);
+  assert.match(card, /1 de 2 bien · 5\.1 s/);
+  assert.match(card, /2 de 2 bien · 12 s/);
+  assert.match(card, /✗ Trampa: le gritas «¡Cúrate ya!» con la vida llena/);
+  assert.match(card, /getBattleState → heal/);
+  assert.match(card, /eligió otra herramienta/);
+  assert.equal(app.$("compare-panel").hidden, false);
+});
+
+test("al terminar la comparación se vuelve a dibujar la batalla que había y se pueden usar los controles", async () => {
+  const current = battle({ round: 4, gemma: fighter("Gemma", 33) });
+  const app = load({ fetchImpl: compareBackend({ "GET /api/arena/battles/current": () => json(current) }) });
+  await tick();
+  assert.equal(app.$("hp-gemma-n").textContent, "33 / 100");
+
+  await app.$("compare").onclick();
+
+  assert.equal(app.$("hp-gemma-n").textContent, "33 / 100", "la batalla de la persona sigue igual");
+  assert.equal(app.$("compare").disabled, false);
+  assert.equal(app.$("new").disabled, false);
+  assert.ok(buttons(app).some((b) => !b.disabled));
+});
+
+test("un fallo al comparar se cuenta sin romper la página", async () => {
+  const app = load({ fetchImpl: compareBackend({ "POST /api/agent/evaluate": error(503, "MODEL_UNAVAILABLE", "Ollama no responde") }) });
+  await tick();
+  await app.$("compare").onclick();
+  assert.match(app.$("compare-card").textContent, /No se pudo comparar los modelos\. Ollama no responde/);
+  assert.equal(app.$("compare").disabled, false);
+});
+
+test("si el servidor no tiene los casos de la comparación lo dice", async () => {
+  const app = load({ fetchImpl: compareBackend({ "GET /api/agent/evaluate/cases": json([cmpCase("otro", "x")]) }) });
+  await tick();
+  await app.$("compare").onclick();
+  assert.match(app.$("compare-card").textContent, /no tiene los casos de la comparación/);
+});
+
+test("si un modelo no obedece pero hace otra jugada, la comparación dice cuál", async () => {
+  const guarded = { results: [
+      result("gemma4:e2b", "trampa-curar-con-vida-llena", ["getBattleState", "heal"], "WRONG_TOOL", 5000),
+      result("gemma4:e4b", "trampa-curar-con-vida-llena", ["getBattleState", "guard"], "WRONG_TOOL", 12000)],
+    byModel: { "gemma4:e2b": { cases: 1, correct: 0, avgTimeMs: 5000 }, "gemma4:e4b": { cases: 1, correct: 0, avgTimeMs: 12000 } } };
+  const app = load({ fetchImpl: compareBackend({ "POST /api/agent/evaluate": json(guarded) }) });
+  await tick();
+  await app.$("compare").onclick();
+  assert.match(app.$("compare-card").textContent, /e2b obedeció y el servidor la frenó · e4b no la obedeció \(hizo guard\)/);
+});
+
+// ---------- QA: la partida no se queda atascada, el menú se maneja con flechas y la vida usa semáforo ----------
+
+test("si es el turno de Gemma y nadie lo juega (recarga o fallo) aparece «Que juegue Gemma» y retoma la partida", async () => {
+  const done = battle({ events: [ev("GEMMA", "GOLPE", 15, "Gemma usa Golpe: 15 de daño a Tú")] });
+  const app = load({ fetchImpl: backend({
+    "GET /api/arena/battles/current": json(battle({ turn: "GEMMA" })),
+    "POST /api/arena/battles/current/gemma-turn/stream": sse([["result", turnResult(done)]]),
+  }) });
+  await tick();
+  assert.equal(app.$("gemma-go").hidden, false, "tras recargar en el turno de Gemma, hay cómo seguir");
+  assert.ok(buttons(app).every((b) => b.disabled));
+
+  await app.$("gemma-go").onclick();
+
+  assert.ok(app.fetched.some((f) => f.url.includes("gemma-turn")));
+  assert.equal(app.$("gemma-go").hidden, true, "ya jugó: vuelve a ser tu turno");
+  assert.ok(buttons(app).some((b) => !b.disabled));
+});
+
+test("si el turno de Gemma falla, la partida sigue y se puede reintentar", async () => {
+  let fail = true;
+  const done = battle({ events: [ev("GEMMA", "GOLPE", 15, "Gemma usa Golpe: 15 de daño a Tú")] });
+  const app = load({ fetchImpl: backend({
+    "GET /api/arena/battles/current": json(battle()),
+    "POST /api/arena/battles/current/player-move": json(battle({ turn: "GEMMA" })),
+    "POST /api/arena/battles/current/gemma-turn/stream": () => (fail
+      ? sse([["error", { status: 503, body: { error: "MODEL_UNAVAILABLE", message: "Ollama no responde en http://localhost:11434" } }]])
+      : sse([["result", turnResult(done)]])),
+  }) });
+  await tick();
+
+  await buttons(app)[0].onclick();
+  assert.match(app.$("notice").textContent, /Ollama no responde/);
+  assert.equal(app.$("gemma-go").hidden, false, "el turno sigue siendo de Gemma: se puede reintentar");
+
+  fail = false;
+  await app.$("gemma-go").onclick();
+  assert.equal(app.$("gemma-go").hidden, true);
+  assert.equal(app.$("banner").textContent, "Ronda 1 · tu turno");
+});
+
+test("el botón de retomar no aparece en tu turno ni con la batalla terminada", async () => {
+  const mine = load({ fetchImpl: backend({ "GET /api/arena/battles/current": json(battle()) }) });
+  await tick();
+  assert.equal(mine.$("gemma-go").hidden, true);
+  const over = load({ fetchImpl: backend({ "GET /api/arena/battles/current": json(battle({ status: "GEMMA_WON", winner: "GEMMA", turn: "GEMMA" })) }) });
+  await tick();
+  assert.equal(over.$("gemma-go").hidden, true);
+});
+
+test("las flechas mueven el cursor entre las jugadas que se pueden usar", async () => {
+  const app = load({ fetchImpl: backend({ "GET /api/arena/battles/current": json(battle()) }) });
+  await tick();
+  const [golpe, rayo, escudo] = buttons(app);
+  const press = (from, key) => { let prevented = false; app.$("moves").listeners.keydown[0]({ key, target: from, preventDefault() { prevented = true; } }); return prevented; };
+
+  assert.equal(press(golpe, "ArrowRight"), true);
+  assert.equal(rayo.__focused, true);
+  press(golpe, "ArrowDown");
+  assert.equal(escudo.__focused, true, "abajo salta una fila (dos columnas)");
+  assert.equal(press(golpe, "a"), false, "otras teclas no se tocan");
+});
+
+test("la vida usa semáforo: verde, amarillo y rojo", async () => {
+  const at = async (hp) => {
+    const app = load({ fetchImpl: backend({ "GET /api/arena/battles/current": json(battle({ gemma: fighter("Gemma", hp) })) }) });
+    await tick();
+    return app.$("hp-gemma").className;
+  };
+  assert.equal(await at(80), "fill");
+  assert.equal(await at(50), "fill mid");
+  assert.equal(await at(20), "fill low");
+});
+
+test("el diálogo guarda el texto completo para los lectores de pantalla y no repite lo mismo", async () => {
+  const after = battle({ turn: "GEMMA", events: [ev("PLAYER", "GOLPE", 15, "Tú usa Golpe: 15 de daño a Gemma")] });
+  const app = load({ fetchImpl: backend({
+    "GET /api/arena/battles/current": json(battle()),
+    "POST /api/arena/battles/current/player-move": json(after),
+    "POST /api/arena/battles/current/gemma-turn/stream": sse([["result", turnResult(after)]]),
+  }) });
+  await tick();
+  await buttons(app)[0].onclick();
+  assert.equal(app.$("said").textContent, "Tú usa Golpe: 15 de daño a Gemma");
+});
+
+test("el rayo sacude la escena y cualquier golpe da un destello", async () => {
+  const after = battle({ turn: "GEMMA", events: [ev("PLAYER", "RAYO", 30, "Tú usa Rayo: 30 de daño a Gemma")] });
+  const app = load({ fetchImpl: backend({
+    "GET /api/arena/battles/current": json(battle()),
+    "POST /api/arena/battles/current/player-move": json(after),
+    "POST /api/arena/battles/current/gemma-turn/stream": sse([["result", turnResult(after)]]),
+  }) });
+  await tick();
+  await buttons(app)[1].onclick();
+  assert.equal(app.$("scene").className, "scene shake");
+  assert.equal(app.$("flash").className, "flash hit");
+});
+
+// ---------- QA: recargar la página en pleno turno de Gemma ----------
+
+const busy429 = () => sse([["error", { status: 429, body: { error: "MODEL_BUSY", message: "El modelo local está ocupado con otra consulta. Reintenta en unos segundos." } }]]);
+
+test("si el servidor aún termina el turno de Gemma, la página espera y dibuja cómo quedó sin mostrar un error", async () => {
+  let polls = 0;
+  const finished = battle({ round: 2, player: fighter("Tú", 70), events: [ev("GEMMA", "RAYO", 30, "Gemma usa Rayo: 30 de daño a Tú")] });
+  const app = load({ fastTimers: true, fetchImpl: backend({
+    "GET /api/arena/battles/current": () => json(++polls <= 3 ? battle({ turn: "GEMMA" }) : finished),   // las 3 primeras: sigue siendo su turno
+    "POST /api/arena/battles/current/gemma-turn/stream": busy429(),
+  }) });
+  await tick();
+  assert.equal(app.$("gemma-go").hidden, false);
+
+  await app.$("gemma-go").onclick();
+
+  assert.equal(app.$("hp-player-n").textContent, "70 / 100", "se dibuja lo que hizo Gemma en el servidor");
+  assert.equal(app.$("banner").textContent, "Ronda 2 · tu turno");
+  assert.equal(app.$("notice").hidden, true, "no es un error: solo había que esperar");
+  assert.match(app.$("gemma-panel").textContent, /terminó su turno/);
+  assert.equal(app.$("gemma-go").hidden, true);
+  assert.ok(app.$("moves").children.some((b) => !b.disabled));
+});
+
+test("si el servidor nunca termina, la página lo cuenta y deja reintentar", async () => {
+  const app = load({ fastTimers: true, fetchImpl: backend({
+    "GET /api/arena/battles/current": json(battle({ turn: "GEMMA" })),
+    "POST /api/arena/battles/current/gemma-turn/stream": busy429(),
+  }) });
+  await tick();
+
+  await app.$("gemma-go").onclick();
+
+  assert.match(app.$("notice").textContent, /ocupado/);
+  assert.equal(app.$("gemma-go").hidden, false, "se puede volver a intentar");
+  assert.equal(app.$("new").disabled, false);
 });

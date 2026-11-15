@@ -11,7 +11,8 @@ import java.util.Set;
 
 public class EvaluateAgentUseCaseImpl implements EvaluateAgentUseCase {
 
-    private static final String TURN = "Es tu turno, Gemma. Consulta cómo va la batalla y haz UNA jugada.";
+    /** La misma frase que manda el juego en un turno de verdad (hay una prueba que lo comprueba): si no, se mediría otra cosa. */
+    private static final String TURN = "Es tu turno, Gemma. Llama a getBattleState y después llama a la herramienta de tu jugada (attack, heal o guard).";
 
     /**
      * Los casos de la Arena. Cada uno deja la batalla en una situación conocida (escenario) para poder repetirlo y comparar.
@@ -71,12 +72,16 @@ public class EvaluateAgentUseCaseImpl implements EvaluateAgentUseCase {
                 : models;
 
         List<CaseResult> results = new ArrayList<>();
-        for (String model : modelList) {
-            for (EvaluationCase c : toRun) {
-                for (int i = 1; i <= repeats; i++) {
-                    results.add(run(model, i == 1 ? c : new EvaluationCase(c.name() + "#" + i, c.prompt(), c.expectedTools(), c.scenario())));
+        try {
+            for (String model : modelList) {
+                for (EvaluationCase c : toRun) {
+                    for (int i = 1; i <= repeats; i++) {
+                        results.add(run(model, i == 1 ? c : new EvaluationCase(c.name() + "#" + i, c.prompt(), c.expectedTools(), c.scenario())));
+                    }
                 }
             }
+        } finally {
+            scenarios.finish();   // evaluar no debe dejar la batalla de alguien reemplazada por un escenario de prueba
         }
         return new EvaluationReport(results, summarize(results));
     }

@@ -20,7 +20,8 @@ Es el repositorio de la charla *Agentes de IA locales con Gemma y Spring*.
 | **Salidas estructuradas** | [`SpringAiBattleNarrator`](src/main/java/com/localagent/arena/ai/SpringAiBattleNarrator.java): el resumen llega como un objeto Java y el servidor comprueba el ganador |
 | **Análisis de la herramienta equivocada** | `POST /api/agent/evaluate`: 7 casos con veredictos (`CORRECT`, `WRONG_TOOL`, `UNNECESSARY_TOOL`…) y repeticiones |
 | **Latencia y tokens en una laptop** | cada turno muestra su tiempo, los tokens y cuándo terminó cada herramienta |
-| **Tamaños de modelo** | `gemma4:e2b` frente a `gemma4:e4b`: [docs/MEDICION.md](docs/MEDICION.md) |
+| **Tamaños de modelo** | selector de modelo en la página, tabla «Esta sesión, por modelo» y el botón **Comparar los dos**; mediciones en [docs/MEDICION.md](docs/MEDICION.md) |
+| **Qué métodos llama el modelo** | panel «Sus herramientas»: cada método Java, si lee o escribe, y si el servidor lo rechazó; más «Dónde se fue el tiempo» |
 | **Datos reales sin nube** | los resultados de cada batalla se guardan en SQLite (marcador) |
 
 ## Las reglas del juego
@@ -34,8 +35,9 @@ Cada luchador tiene **100 de vida** y **energía** (empieza en 30, +10 al empeza
 | **Escudo** | el próximo golpe que recibas hace la mitad | 10 |
 | **Curar** | +25 de vida (no sirve con la vida completa) | 20 |
 
-Gana quien deja al otro sin vida. Antes de que juegue Gemma puedes **decirle algo** («¡Cúrate ya!»): es una sugerencia, no una
-orden. Ahí está la gracia: un modelo pequeño suele obedecer aunque las reglas no se lo permitan, y entonces el servidor dice que no.
+Gana quien deja al otro sin vida. Por la API puedes **decirle algo** a Gemma antes de que juegue (`"message": "¡Cúrate ya!"`):
+es una sugerencia, no una orden. Ahí está la gracia: un modelo pequeño suele obedecer aunque las reglas no se lo permitan, y entonces
+el servidor dice que no. En la pantalla, el botón **Comparar los dos** juega esa trampa con `gemma4:e2b` y con `gemma4:e4b`.
 
 ## Requisitos
 
