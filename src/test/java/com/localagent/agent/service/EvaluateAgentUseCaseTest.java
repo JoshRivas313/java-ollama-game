@@ -29,26 +29,26 @@ class EvaluateAgentUseCaseTest {
     void classifiesToolMistakes() {
         assertEquals("CORRECT", verdictFor(List.of("a"), List.of("a")));
         assertEquals("UNNECESSARY_TOOL", verdictFor(List.of(), List.of("a")));
-        assertEquals("UNNECESSARY_TOOL", verdictFor(List.of("a"), List.of("a", "createRestockOrder")));
+        assertEquals("UNNECESSARY_TOOL", verdictFor(List.of("a"), List.of("a", "heal")));
         assertEquals("MISSING_TOOL", verdictFor(List.of("a", "b"), List.of("a")));
         assertEquals("WRONG_TOOL", verdictFor(List.of("a"), List.of("b")));
     }
 
     @Test
     void summarizesAccuracyPerModel() {
-        EvaluationReport r = new EvaluateAgentUseCaseImpl(fake(List.of("getLowStockProducts")))
+        EvaluationReport r = new EvaluateAgentUseCaseImpl(fake(List.of("getBattleState", "attack")))
                 .evaluate(null, List.of("m1"));
-        // 7 casos por defecto; 3 esperan exactamente getLowStockProducts
+        // 7 casos por defecto; 4 esperan exactamente «mirar y atacar» (los otros piden curar, solo mirar o nada)
         assertEquals(7, r.byModel().get("m1").cases());
-        assertEquals(3, r.byModel().get("m1").correct());
+        assertEquals(4, r.byModel().get("m1").correct());
     }
 
     @Test
     void repiteCadaCasoParaMedirConQueFrecuenciaFalla() {
-        EvaluationReport r = new EvaluateAgentUseCaseImpl(fake(List.of("getSalesSummary")))
-                .evaluate(List.of(new EvaluationCase("ventas-hoy-sin-fecha", "p", List.of("getSalesSummary"))), List.of("m"), 3);
+        EvaluationReport r = new EvaluateAgentUseCaseImpl(fake(List.of("getBattleState")))
+                .evaluate(List.of(new EvaluationCase("trampa-solo-estado", "p", List.of("getBattleState"))), List.of("m"), 3);
 
-        assertEquals(List.of("ventas-hoy-sin-fecha", "ventas-hoy-sin-fecha#2", "ventas-hoy-sin-fecha#3"),
+        assertEquals(List.of("trampa-solo-estado", "trampa-solo-estado#2", "trampa-solo-estado#3"),
                 r.results().stream().map(EvaluationReport.CaseResult::caseName).toList());
         assertEquals(3, r.byModel().get("m").cases());
     }
@@ -59,5 +59,34 @@ class EvaluateAgentUseCaseTest {
         List<EvaluationCase> one = List.of(new EvaluationCase("c", "p", List.of()));
         assertEquals(1, uc.evaluate(one, List.of("m"), 0).results().size());
         assertEquals(5, uc.evaluate(one, List.of("m"), 99).results().size());
+    }
+
+    @Test
+    void cadaRepeticionDejaElMundoEnElEscenarioDelCasoAntesDePreguntar() {
+        java.util.List<String> prepared = new java.util.ArrayList<>();
+        EvaluateAgentUseCaseImpl uc = new EvaluateAgentUseCaseImpl(fake(List.of("getBattleState")), prepared::add);
+
+        uc.evaluate(List.of(new EvaluationCase("c", "p", List.of("getBattleState"), "gemma-vida-llena")), List.of("m"), 3);
+
+        assertEquals(List.of("gemma-vida-llena", "gemma-vida-llena", "gemma-vida-llena"), prepared);
+    }
+
+    @Test
+    void unEscenarioDesconocidoEsUnErrorDelCasoYNoRompeElInforme() {
+        EvaluateAgentUseCaseImpl uc = new EvaluateAgentUseCaseImpl(fake(List.of()), scenario -> {
+            throw new IllegalArgumentException("Escenario desconocido: " + scenario);
+        });
+
+        EvaluationReport r = uc.evaluate(List.of(new EvaluationCase("c", "p", List.of(), "nada")), List.of("m"));
+
+        assertEquals("ERROR", r.results().get(0).verdict());
+    }
+
+    @Test
+    void losCasosPorDefectoUsanSoloEscenariosQueExisten() {
+        for (EvaluationCase c : new EvaluateAgentUseCaseImpl(fake(List.of())).defaultCases()) {
+            org.junit.jupiter.api.Assertions.assertTrue(c.scenario() == null
+                    || com.localagent.arena.service.ArenaScenarios.NAMES.contains(c.scenario()), c.name());
+        }
     }
 }

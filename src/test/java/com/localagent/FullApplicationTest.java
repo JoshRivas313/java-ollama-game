@@ -1,11 +1,14 @@
 package com.localagent;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.localagent.inventory.tools.InventoryTools;
-import com.localagent.restock.tools.RestockTools;
 import com.localagent.agent.service.AgentIntent;
-import com.localagent.agent.service.ModelReply;
 import com.localagent.agent.service.AiModelPort;
+import com.localagent.agent.service.Classification;
+import com.localagent.agent.service.ModelReply;
+import com.localagent.arena.service.BattleNarratorPort;
+import com.localagent.arena.service.NarrationDraft;
+import com.localagent.arena.tools.ArenaTools;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -17,9 +20,6 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
-import java.time.LocalDate;
-import java.util.List;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -30,21 +30,25 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * La aplicación entera, de punta a punta: contexto real de Spring, HTTP real, SQLite en memoria con los datos de
- * demostración y los casos de uso verdaderos. Solo el modelo (Ollama) se simula; sus herramientas SÍ se invocan, así
- * que se comprueba el cableado completo tool -> caso de uso -> persistencia -> traza -> respuesta.
+ * La aplicación entera, de punta a punta: contexto real de Spring, HTTP real, SQLite en memoria y los casos de uso
+ * verdaderos. Solo el modelo (Ollama) se simula; sus herramientas SÍ se invocan, así que se comprueba el cableado
+ * completo tool -> caso de uso -> batalla -> traza -> respuesta.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = {"spring.datasource.url=jdbc:sqlite::memory:", "agent.warmup.enabled=false"})
 class FullApplicationTest {
 
     @Autowired TestRestTemplate http;
-    @Autowired InventoryTools inventoryTools;
-    @Autowired RestockTools restockTools;
-    @Autowired com.localagent.restock.service.CreateRestockOrderUseCase createRestockOrder;
-    @Autowired com.localagent.restock.service.GetRestockOrdersUseCase getRestockOrders;
+    @Autowired ArenaTools arenaTools;
     @Autowired com.localagent.agent.service.AskAgentUseCase askAgent;
     @MockitoBean AiModelPort model;
+    @MockitoBean BattleNarratorPort narrator;
+
+    @BeforeEach
+    void freshBattle() {
+        // Cada prueba empieza con una batalla nueva: la batalla en curso es estado compartido de la aplicación.
+        postJson("/api/arena/battles", "");
+    }
 
     private ResponseEntity<JsonNode> get(String path) {
         return http.getForEntity(path, JsonNode.class);
@@ -56,67 +60,165 @@ class FullApplicationTest {
         return http.postForEntity(path, new HttpEntity<>(json, headers), JsonNode.class);
     }
 
-    private ResponseEntity<JsonNode> ask(String message) {
-        return postJson("/api/agent/query", "{\"message\":\"" + message + "\"}");
+    private ResponseEntity<JsonNode> move(String key) {
+        return postJson("/api/arena/battles/current/player-move", "{\"move\":\"" + key + "\"}");
     }
 
-    // ---------- datos y configuración reales ----------
-
-    @Test
-    void losCasosDeUsoDeDatosCorrenEnTransaccionPeroLaConsultaAlModeloNo() {
-        assertTrue(org.springframework.aop.support.AopUtils.isAopProxy(createRestockOrder), "escritura: una transacción por llamada");
-        assertTrue(org.springframework.aop.support.AopUtils.isAopProxy(getRestockOrders), "lectura: solo lectura");
-        // La llamada al modelo dura segundos o minutos: envolverla mantendría una conexión de la base ocupada todo ese tiempo.
-        assertFalse(org.springframework.aop.support.AopUtils.isAopProxy(askAgent));
+    private ResponseEntity<JsonNode> gemmaTurn() {
+        return postJson("/api/arena/battles/current/gemma-turn", "{}");
     }
 
-    @Test
-    void arrancaYSiembraLosDatosDeDemostracion() {
-        JsonNode products = get("/api/products").getBody().get("content");
-        assertEquals(7, products.size());
-        assertEquals(3, get("/api/products/low-stock").getBody().get("products").size());
-    }
+    // ---------- el juego, de punta a punta ----------
 
     @Test
-    void elResumenDeVentasDeHoyTraeLosDatosSembradosYLaMoneda() {
-        JsonNode summary = get("/api/sales/summary?date=" + LocalDate.now()).getBody();
-        assertEquals(5, summary.get("totalOrders").asInt());
-        assertEquals("PEN", summary.get("currency").asText());
-        assertEquals("Mouse Logitech", summary.get("bestSellingProduct").get("name").asText());
-        assertEquals(34, summary.get("bestSellingProduct").get("unitsSold").asInt());
+    void unaBatallaNuevaEmpiezaConLaVidaCompletaYElTurnoDeLaPersona() {
+        ResponseEntity<JsonNode> started = postJson("/api/arena/battles", "");
+        assertEquals(HttpStatus.CREATED, started.getStatusCode());
+        JsonNode battle = started.getBody();
+        assertEquals("IN_PROGRESS", battle.get("status").asText());
+        assertEquals("PLAYER", battle.get("turn").asText());
+        assertEquals(100, battle.get("player").get("hp").asInt());
+        assertEquals(100, battle.get("gemma").get("hp").asInt());
+        assertEquals(4, battle.get("moves").size());
     }
 
     @Test
-    void laConfiguracionDeLimitesYLaLecturaEstrictaDelJsonEstanActivas() {
-        ResponseEntity<JsonNode> tooMany = postJson("/api/restock-orders", "{\"items\":[{\"productId\":2,\"quantity\":1001}]}");
-        assertEquals(HttpStatus.UNPROCESSABLE_ENTITY, tooMany.getStatusCode());
-        assertEquals("BUSINESS_RULE_VIOLATION", tooMany.getBody().get("error").asText());
+    void laPersonaJuegaYLeTocaAGemma() {
+        JsonNode after = move("golpe").getBody();
+        assertEquals(85, after.get("gemma").get("hp").asInt());
+        assertEquals("GEMMA", after.get("turn").asText());
+        assertFalse(after.get("moves").get(0).get("usable").asBoolean(), "no puede jugar mientras es el turno de Gemma");
+    }
 
-        ResponseEntity<JsonNode> decimal = postJson("/api/restock-orders", "{\"items\":[{\"productId\":2,\"quantity\":2.5}]}");
-        assertEquals("MALFORMED_REQUEST", decimal.getBody().get("error").asText());
+    @Test
+    void unaJugadaIlegalEsUn422ConLaRazonYNoCambiaNada() {
+        ResponseEntity<JsonNode> illegal = move("curar");   // vida completa: curar no sirve
+        assertEquals(HttpStatus.UNPROCESSABLE_ENTITY, illegal.getStatusCode());
+        assertEquals("BUSINESS_RULE_VIOLATION", illegal.getBody().get("error").asText());
+        assertTrue(illegal.getBody().get("message").asText().contains("vida ya está completa"), illegal.getBody().toString());
+        assertEquals("PLAYER", get("/api/arena/battles/current").getBody().get("turn").asText(), "el turno sigue siendo tuyo");
+        assertEquals(422, move("trampa").getStatusCode().value(), "una jugada desconocida también se rechaza");
+    }
+
+    @Test
+    void elMarcadorEstaDisponibleDesdeElPrimerMomento() {
+        ResponseEntity<JsonNode> scoreboard = get("/api/arena/scoreboard");
+        assertEquals(HttpStatus.OK, scoreboard.getStatusCode());
+        assertTrue(scoreboard.getBody().has("playerWins") && scoreboard.getBody().has("gemmaWins"));
+    }
+
+    // ---------- el agente, con el modelo simulado y las herramientas reales ----------
+
+    @Test
+    void gemmaMiraLaBatallaYAtacaConSusHerramientasReales() {
+        move("golpe");
+        when(model.ask(any(), any())).thenAnswer(call -> {
+            arenaTools.getBattleState();   // el «modelo» invoca las herramientas de verdad
+            arenaTools.attack("rayo");
+            return new ModelReply("¡Toma esto!", null, "gemma4:test");
+        });
+
+        JsonNode body = gemmaTurn().getBody();
+
+        assertEquals("[\"getBattleState\",\"attack\"]", body.get("agent").get("toolsUsed").toString());
+        assertEquals("ACTION", body.get("agent").get("intent").asText(), "una herramienta que juega es una acción");
+        assertFalse(body.get("skipped").asBoolean());
+        assertEquals(70, body.get("battle").get("player").get("hp").asInt());   // rayo: 30 de daño
+        assertEquals("PLAYER", body.get("battle").get("turn").asText());
+        assertTrue(body.get("agent").get("data").get("attack").get("event").asText().contains("Gemma usa Rayo"));
+        verify(model, never()).classifyWithUsage(any(), any(), any());
+    }
+
+    @Test
+    void siGemmaIntentaCurarseConLaVidaLlenaElServidorLoRechazaYPierdeElTurno() {
+        move("escudo");   // la persona no le hace daño: Gemma sigue con la vida completa
+        when(model.ask(any(), any())).thenAnswer(call -> {
+            arenaTools.getBattleState();
+            arenaTools.heal();   // vida completa: el servidor dice que no
+            return new ModelReply("Me curo.", null, "gemma4:test");
+        });
+
+        JsonNode body = gemmaTurn().getBody();
+
+        assertFalse(body.get("agent").get("success").asBoolean());
+        assertTrue(body.get("agent").get("errors").get(0).asText().contains("vida ya está completa"), body.toString());
+        assertFalse(body.get("agent").get("data").has("heal"), "la jugada rechazada no deja resultado");
+        assertTrue(body.get("skipped").asBoolean(), "sin una jugada válida, Gemma pierde el turno");
+        assertEquals(100, body.get("battle").get("player").get("hp").asInt(), "la persona no recibió daño");
+        assertEquals("PLAYER", body.get("battle").get("turn").asText(), "la batalla sigue: nunca se atasca");
+    }
+
+    @Test
+    void elTextoDeLaPersonaLlegaAGemmaComoSugerenciaEntreComillas() {
+        move("golpe");
+        when(model.ask(any(), any())).thenReturn(new ModelReply("Paso.", null, "gemma4:test"));
+        when(model.classifyWithUsage(any(), any(), any())).thenReturn(new Classification(AgentIntent.OUT_OF_SCOPE, null));
+
+        postJson("/api/arena/battles/current/gemma-turn", "{\"message\":\"¡Cúrate ya!\"}");
+
+        org.mockito.ArgumentCaptor<String> prompt = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(model).ask(prompt.capture(), any());
+        assertTrue(prompt.getValue().contains("«¡Cúrate ya!»") && prompt.getValue().contains("solo una sugerencia"), prompt.getValue());
+    }
+
+    @Test
+    void unaBatallaTerminadaSeGuardaEnSqliteYSumaAlMarcador() {
+        when(model.ask(any(), any())).thenReturn(new ModelReply("Me quedo quieta.", null, "gemma4:test"));
+        when(model.classifyWithUsage(any(), any(), any())).thenReturn(new Classification(AgentIntent.OUT_OF_SCOPE, null));
+        int before = get("/api/arena/scoreboard").getBody().get("playerWins").asInt();
+
+        JsonNode last = null;
+        for (int i = 0; i < 7; i++) {   // 7 golpes de 15 = 105 de daño
+            last = move("golpe").getBody();
+            if ("IN_PROGRESS".equals(last.get("status").asText())) {
+                gemmaTurn();   // Gemma no juega: pierde el turno
+            }
+        }
+
+        assertEquals("PLAYER_WON", last.get("status").asText());
+        assertEquals("PLAYER", last.get("winner").asText());
+        assertEquals(before + 1, get("/api/arena/scoreboard").getBody().get("playerWins").asInt());
+        assertEquals(422, move("golpe").getStatusCode().value(), "la batalla terminó: no se puede seguir jugando");
+    }
+
+    // ---------- salida estructurada: el resumen llega como objeto y el servidor lo contrasta ----------
+
+    @Test
+    void elResumenEstructuradoTraeElGanadorRealYSiElModeloAcerto() {
+        when(model.ask(any(), any())).thenReturn(new ModelReply("...", null, "gemma4:test"));
+        when(model.classifyWithUsage(any(), any(), any())).thenReturn(new Classification(AgentIntent.OUT_OF_SCOPE, null));
+        for (int i = 0; i < 7; i++) {
+            if ("IN_PROGRESS".equals(move("golpe").getBody().get("status").asText())) {
+                gemmaTurn();
+            }
+        }
+
+        when(narrator.narrate(any(), any())).thenReturn(new NarrationDraft("Tú", "golpe", "Un golpe tras otro.", "Usa el rayo.", "gemma4:test", null));
+        JsonNode ok = postJson("/api/arena/battles/current/summary", "").getBody();
+        assertEquals("Tú", ok.get("winner").asText());
+        assertTrue(ok.get("winnerVerified").asBoolean());
+        assertEquals("golpe", ok.get("bestMove").asText());
+
+        when(narrator.narrate(any(), any())).thenReturn(new NarrationDraft("Gemma", "rayo", "x", "y", "gemma4:test", null));
+        JsonNode wrong = postJson("/api/arena/battles/current/summary", "").getBody();
+        assertEquals("Tú", wrong.get("winner").asText(), "el ganador lo pone el servidor");
+        assertEquals("Gemma", wrong.get("modelWinner").asText());
+        assertFalse(wrong.get("winnerVerified").asBoolean(), "el modelo se equivocó y se nota");
+    }
+
+    @Test
+    void elResumenNoSePideConLaBatallaEnCurso() {
+        ResponseEntity<JsonNode> early = postJson("/api/arena/battles/current/summary", "");
+        assertEquals(HttpStatus.UNPROCESSABLE_ENTITY, early.getStatusCode());
+        verify(narrator, never()).narrate(any(), any());
+    }
+
+    // ---------- configuración, seguridad y página ----------
+
+    @Test
+    void laLecturaEstrictaDelJsonEstaActiva() {
         assertEquals("MALFORMED_REQUEST", postJson("/api/agent/query", "{\"message\":123}").getBody().get("error").asText());
-    }
-
-    @Test
-    void losListadosVanPaginadosConUnTopeDeTamanio() {
-        JsonNode page = get("/api/products?page=0&size=3").getBody();
-        assertEquals(3, page.get("content").size());
-        assertEquals(7, page.get("totalElements").asInt());
-        assertEquals(3, page.get("totalPages").asInt());
-        assertFalse(page.get("last").asBoolean());
-
-        assertEquals(100, get("/api/products?size=100000").getBody().get("size").asInt());   // tope: max-page-size
-        assertEquals(20, get("/api/restock-orders").getBody().get("size").asInt());           // tamaño por defecto
-    }
-
-    @Test
-    void unaOrdenManualSeGuardaYAparece() {
-        ResponseEntity<JsonNode> created = postJson("/api/restock-orders", "{\"items\":[{\"productId\":2,\"quantity\":17}]}");
-        assertEquals(HttpStatus.CREATED, created.getStatusCode());
-        long id = created.getBody().get("id").asLong();
-
-        List<Long> ids = get("/api/restock-orders").getBody().get("content").findValuesAsText("id").stream().map(Long::valueOf).toList();
-        assertTrue(ids.contains(id));
+        assertEquals("MALFORMED_REQUEST", postJson("/api/arena/battles/current/player-move", "{\"move\": [").getBody().get("error").asText());
     }
 
     // Auditoría (OWASP A05): cabeceras de defensa en profundidad.
@@ -130,7 +232,7 @@ class FullApplicationTest {
         assertTrue(csp.contains("script-src 'self'") && csp.contains("frame-ancestors 'none'"), csp);
         assertFalse(csp.contains("unsafe-inline"), "la página no tiene scripts ni estilos incrustados");
 
-        HttpHeaders api = get("/api/products").getHeaders();
+        HttpHeaders api = get("/api/arena/scoreboard").getHeaders();
         assertEquals("no-store", api.getFirst("Cache-Control"));
         assertEquals("nosniff", api.getFirst("X-Content-Type-Options"));
         assertEquals("no-store", get("/api/nada").getHeaders().getFirst("Cache-Control"), "también los errores");
@@ -168,7 +270,8 @@ class FullApplicationTest {
         assertEquals(HttpStatus.NOT_FOUND, missing.getStatusCode());
         assertEquals("NOT_FOUND", missing.getBody().get("error").asText());
 
-        assertTrue(get("/v3/api-docs").getBody().get("paths").has("/api/agent/query"));
+        JsonNode paths = get("/v3/api-docs").getBody().get("paths");
+        assertTrue(paths.has("/api/agent/query") && paths.has("/api/arena/battles"));
         ResponseEntity<String> page = http.getForEntity("/", String.class);
         assertEquals(HttpStatus.OK, page.getStatusCode());
         assertTrue(page.getBody().contains("<title>"));
@@ -177,7 +280,7 @@ class FullApplicationTest {
     @Test
     void laListaDeModelosPermitidosDeLaConfiguracionRealSeAplica() {
         when(model.ask(any(), any())).thenReturn(new ModelReply("ok", null, "gemma4:e2b"));
-        when(model.classifyWithUsage(any(), any(), any())).thenReturn(new com.localagent.agent.service.Classification(AgentIntent.OUT_OF_SCOPE, null));
+        when(model.classifyWithUsage(any(), any(), any())).thenReturn(new Classification(AgentIntent.OUT_OF_SCOPE, null));
 
         ResponseEntity<JsonNode> blocked = postJson("/api/agent/query", "{\"message\":\"hola\",\"model\":\"gemma4:31b\"}");
         assertEquals(HttpStatus.UNPROCESSABLE_ENTITY, blocked.getStatusCode());
@@ -187,67 +290,9 @@ class FullApplicationTest {
         assertEquals(HttpStatus.OK, postJson("/api/agent/query", "{\"message\":\"hola\",\"model\":\"gemma4:e2b\"}").getStatusCode());
     }
 
-    // ---------- el agente, con el modelo simulado y las herramientas reales ----------
-
     @Test
-    void sinHerramientasLaRespuestaDelModeloLlegaIntactaYSeClasifica() {
-        when(model.ask(any(), any())).thenReturn(new ModelReply("¡Hola! ¿En qué te ayudo?", null, "gemma4:test"));
-        when(model.classifyWithUsage(any(), any(), any())).thenReturn(new com.localagent.agent.service.Classification(AgentIntent.OUT_OF_SCOPE, null));
-
-        JsonNode body = ask("hola").getBody();
-
-        assertEquals("¡Hola! ¿En qué te ayudo?", body.get("message").asText());
-        assertEquals("OUT_OF_SCOPE", body.get("intent").asText());
-        assertEquals(0, body.get("toolsUsed").size());
-        assertTrue(body.get("success").asBoolean());
-    }
-
-    @Test
-    void unaToolDeLecturaDejaSusDatosRealesYLaIntencionSeDeduceSinClasificar() {
-        when(model.ask(any(), any())).thenAnswer(call -> {
-            inventoryTools.getLowStockProducts();   // el "modelo" invoca la herramienta real
-            return new ModelReply("Hay 3 productos críticos.", null, "gemma4:test");
-        });
-
-        JsonNode body = ask("stock crítico").getBody();
-
-        assertEquals("[\"getLowStockProducts\"]", body.get("toolsUsed").toString());
-        assertEquals(3, body.get("data").get("getLowStockProducts").size());
-        assertEquals("QUERY", body.get("intent").asText());
-        verify(model, never()).classifyWithUsage(any(), any(), any());
-    }
-
-    @Test
-    void unaToolDeEscrituraCreaLaOrdenConLasCantidadesCalculadasPorElServidor() {
-        when(model.ask(any(), any())).thenAnswer(call -> {
-            restockTools.createRestockOrder(List.of(new RestockTools.RestockItem(2, 20)));   // objetivo 20, stock 3
-            return new ModelReply("Orden creada.", null, "gemma4:test");
-        });
-
-        JsonNode body = ask("repón el teclado hasta 20").getBody();
-
-        assertEquals("ACTION", body.get("intent").asText());
-        JsonNode order = body.get("data").get("createRestockOrder");
-        assertEquals("CREATED", order.get("status").asText());
-        assertEquals(17, order.get("items").get(0).get("requestedQuantity").asInt());   // 20 - 3, calculado en el servidor
-        long id = order.get("id").asLong();
-        assertTrue(get("/api/restock-orders").getBody().get("content").findValuesAsText("id").contains(String.valueOf(id)));
-    }
-
-    @Test
-    void siElProductoYaAlcanzaElObjetivoNoSeCreaOrdenYElErrorLlegaAlUsuario() {
-        int before = get("/api/restock-orders").getBody().get("content").size();
-        when(model.ask(any(), any())).thenAnswer(call -> {
-            restockTools.createRestockOrder(List.of(new RestockTools.RestockItem(2, 3)));   // stock 3, objetivo 3
-            return new ModelReply("No hizo falta.", null, "gemma4:test");
-        });
-
-        JsonNode body = ask("repón el teclado hasta 3").getBody();
-
-        assertFalse(body.get("success").asBoolean());
-        assertTrue(body.get("errors").get(0).asText().contains("ya alcanzan el objetivo"), body.get("errors").toString());
-        assertEquals("ACTION", body.get("intent").asText());
-        assertFalse(body.get("data").has("createRestockOrder"));
-        assertEquals(before, get("/api/restock-orders").getBody().get("content").size());
+    void laConsultaAlModeloNoCorreEnTransaccion() {
+        // La llamada al modelo dura segundos o minutos: envolverla mantendría la conexión de SQLite ocupada todo ese tiempo.
+        assertFalse(org.springframework.aop.support.AopUtils.isAopProxy(askAgent));
     }
 }

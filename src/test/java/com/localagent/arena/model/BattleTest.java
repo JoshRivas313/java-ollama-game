@@ -1,0 +1,140 @@
+package com.localagent.arena.model;
+
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/** Las reglas del juego, sin modelo, sin base y sin Spring: todo lo que Gemma «propone» se decide aquí. */
+class BattleTest {
+
+    private Battle battle() {
+        return Battle.start(1);
+    }
+
+    @Test
+    void empiezaConLaVidaCompletaLaEnergiaInicialYElTurnoDeLaPersona() {
+        Battle b = battle();
+        assertEquals(Side.PLAYER, b.turn());
+        assertEquals(100, b.fighter(Side.PLAYER).hp());
+        assertEquals(100, b.fighter(Side.GEMMA).hp());
+        assertEquals(30, b.fighter(Side.PLAYER).energy());
+        assertEquals(BattleStatus.IN_PROGRESS, b.status());
+        assertNull(b.winner());
+    }
+
+    @Test
+    void unAtaqueHaceSuDanioYPasaElTurno() {
+        Battle b = battle();
+        TurnEvent e = b.play(Side.PLAYER, Move.GOLPE);
+        assertEquals(15, e.amount());
+        assertEquals(85, b.fighter(Side.GEMMA).hp());
+        assertEquals(Side.GEMMA, b.turn());
+        assertTrue(e.text().contains("Tú usa Golpe"), e.text());
+    }
+
+    @Test
+    void elRayoCuestaEnergiaYSeRechazaSiNoAlcanza() {
+        Battle b = Battle.of(1, Side.PLAYER, 100, 20, 100, 30);   // 20 de energía, el rayo cuesta 25
+        IllegalMoveException e = assertThrows(IllegalMoveException.class, () -> b.play(Side.PLAYER, Move.RAYO));
+        assertTrue(e.getMessage().contains("energía"), e.getMessage());
+        assertEquals(100, b.fighter(Side.GEMMA).hp(), "una jugada rechazada no cambia nada");
+        assertEquals(Side.PLAYER, b.turn());
+        assertEquals(20, b.fighter(Side.PLAYER).energy());
+    }
+
+    @Test
+    void curarConLaVidaCompletaSeRechaza() {
+        Battle b = battle();
+        IllegalMoveException e = assertThrows(IllegalMoveException.class, () -> b.play(Side.PLAYER, Move.CURAR));
+        assertTrue(e.getMessage().contains("vida ya está completa"), e.getMessage());
+    }
+
+    @Test
+    void curarRecuperaVidaSinPasarseDelMaximo() {
+        Battle b = Battle.of(1, Side.GEMMA, 100, 30, 90, 30);   // le faltan 10: curar da 25 pero solo caben 10
+        TurnEvent e = b.play(Side.GEMMA, Move.CURAR);
+        assertEquals(10, e.amount());
+        assertEquals(100, b.fighter(Side.GEMMA).hp());
+        assertEquals(10, b.fighter(Side.GEMMA).energy(), "30 de energía menos los 20 que cuesta curar");
+    }
+
+    @Test
+    void elEscudoReduceALaMitadElSiguienteGolpeYSeGasta() {
+        Battle b = battle();
+        b.play(Side.PLAYER, Move.ESCUDO);   // la persona se protege
+        TurnEvent hit = b.play(Side.GEMMA, Move.RAYO);
+        assertEquals(15, hit.amount(), "30 de daño, a la mitad");
+        assertTrue(hit.text().contains("escudo absorbió"), hit.text());
+        assertFalse(b.fighter(Side.PLAYER).guarding(), "el escudo se gasta al recibir el golpe");
+    }
+
+    @Test
+    void elEscudoCaducaSiNadieGolpea() {
+        Battle b = battle();
+        b.play(Side.PLAYER, Move.ESCUDO);
+        b.play(Side.GEMMA, Move.ESCUDO);   // Gemma no ataca
+        assertFalse(b.fighter(Side.PLAYER).guarding(), "al empezar su turno el escudo anterior caduca");
+    }
+
+    @Test
+    void noSePuedeJugarFueraDeTurno() {
+        Battle b = battle();
+        IllegalMoveException e = assertThrows(IllegalMoveException.class, () -> b.play(Side.GEMMA, Move.GOLPE));
+        assertTrue(e.getMessage().contains("turno"), e.getMessage());
+        b.play(Side.PLAYER, Move.GOLPE);
+        assertThrows(IllegalMoveException.class, () -> b.play(Side.PLAYER, Move.GOLPE), "ya jugó: no puede repetir en el mismo turno");
+    }
+
+    @Test
+    void laEnergiaSeRecuperaAlEmpezarCadaTurnoConUnTope() {
+        Battle b = Battle.of(1, Side.PLAYER, 100, 45, 100, 30);
+        b.play(Side.PLAYER, Move.GOLPE);   // sin coste
+        b.play(Side.GEMMA, Move.GOLPE);
+        assertEquals(50, b.fighter(Side.PLAYER).energy(), "45 + 10 pero con tope de 50");
+        assertEquals(40, b.fighter(Side.GEMMA).energy(), "30 + 10 al empezar su turno; golpear no cuesta");
+    }
+
+    @Test
+    void laRondaSubeCuandoVuelveALaPersona() {
+        Battle b = battle();
+        assertEquals(1, b.round());
+        b.play(Side.PLAYER, Move.GOLPE);
+        assertEquals(1, b.round());
+        b.play(Side.GEMMA, Move.GOLPE);
+        assertEquals(2, b.round());
+    }
+
+    @Test
+    void ganaQuienDejaAlRivalSinVidaYLaBatallaTermina() {
+        Battle b = Battle.of(1, Side.PLAYER, 100, 30, 10, 30);
+        TurnEvent e = b.play(Side.PLAYER, Move.GOLPE);
+        assertEquals(BattleStatus.PLAYER_WON, b.status());
+        assertEquals(Side.PLAYER, b.winner());
+        assertEquals(0, b.fighter(Side.GEMMA).hp());
+        assertTrue(e.text().contains("gana la batalla"), e.text());
+        assertThrows(IllegalMoveException.class, () -> b.play(Side.GEMMA, Move.GOLPE), "terminó: nadie más juega");
+    }
+
+    @Test
+    void perderElTurnoDejaRastroYLeTocaAlOtro() {
+        Battle b = Battle.of(1, Side.GEMMA, 100, 30, 100, 30);
+        TurnEvent e = b.skip(Side.GEMMA, "no logró elegir una jugada válida");
+        assertTrue(e.skipped());
+        assertNull(e.move());
+        assertEquals(Side.PLAYER, b.turn());
+        assertTrue(e.text().contains("pierde el turno"), e.text());
+        assertThrows(IllegalMoveException.class, () -> b.skip(Side.GEMMA, "otra vez"), "ya no es su turno");
+    }
+
+    @Test
+    void lasJugadasSeEntiendenSinImportarMayusculasNiTildes() {
+        assertEquals(Move.RAYO, Move.parse("  Rayo ").orElseThrow());
+        assertEquals(Move.CURAR, Move.parse("CURAR").orElseThrow());
+        assertTrue(Move.parse("bola de fuego").isEmpty());
+        assertTrue(Move.parse(null).isEmpty());
+    }
+}

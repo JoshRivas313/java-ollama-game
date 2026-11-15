@@ -1,0 +1,301 @@
+package com.localagent.arena.service;
+
+import com.localagent.agent.service.AgentOptions;
+import com.localagent.agent.service.AgentResult;
+import com.localagent.agent.service.AskAgentUseCase;
+import com.localagent.agent.service.ModelStatus;
+import com.localagent.agent.service.AgentIntent;
+import com.localagent.agent.service.ProgressListener;
+import com.localagent.arena.model.Battle;
+import com.localagent.arena.model.BattleNotFoundException;
+import com.localagent.arena.model.IllegalMoveException;
+import com.localagent.arena.model.Side;
+import com.localagent.common.service.ModelGate;
+import com.localagent.common.service.ModelPolicy;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.function.Consumer;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/** Los casos de uso de la Arena con una tienda en memoria y un modelo falso: sin Spring, sin base y sin Ollama. */
+class ArenaServicesTest {
+
+    private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-11-10T15:00:00Z"), ZoneOffset.UTC);
+
+    private final List<BattleRecord> saved = new ArrayList<>();
+    private Battle current;
+    private long ids;
+
+    private final BattleStorePort store = new BattleStorePort() {
+        public Optional<Battle> current() { return Optional.ofNullable(current); }
+        public void save(Battle battle) { current = battle; }
+        public long nextId() { return ++ids; }
+    };
+    private final BattleResultPort results = new BattleResultPort() {
+        public void save(BattleRecord record) { saved.add(record); }
+        public Scoreboard scoreboard() { return new Scoreboard(0, 0); }
+    };
+
+    private BattleUseCase battles;
+    private GemmaActionsUseCase actions;
+
+    @BeforeEach
+    void setUp() {
+        battles = new BattleUseCaseImpl(store, results, CLOCK);
+        actions = new GemmaActionsUseCaseImpl(store, results, CLOCK);
+    }
+
+    // ---------- la persona ----------
+
+    @Test
+    void sinBatallaNoSePuedeVerNiJugar() {
+        assertThrows(BattleNotFoundException.class, () -> battles.current());
+        assertThrows(BattleNotFoundException.class, () -> battles.playerMove("golpe"));
+        assertThrows(BattleNotFoundException.class, () -> actions.state());
+    }
+
+    @Test
+    void empezarDejaLaBatallaEnCursoYLaVistaOfreceLasCuatroJugadas() {
+        BattleView v = battles.start();
+        assertEquals("IN_PROGRESS", v.status());
+        assertEquals(List.of("golpe", "rayo", "escudo", "curar"), v.moves().stream().map(MoveView::key).toList());
+        // con la vida completa curar no se puede, y el motivo viaja con la jugada
+        MoveView curar = v.moves().get(3);
+        assertFalse(curar.usable());
+        assertTrue(curar.reason().contains("vida ya está completa"), curar.reason());
+        assertTrue(v.moves().get(0).usable());
+    }
+
+    @Test
+    void unaJugadaDesconocidaSeRechazaConLaListaDeLasValidas() {
+        battles.start();
+        IllegalMoveException e = assertThrows(IllegalMoveException.class, () -> battles.playerMove("bola de fuego"));
+        assertTrue(e.getMessage().contains("golpe, rayo, escudo y curar"), e.getMessage());
+    }
+
+    @Test
+    void elResultadoSeGuardaUnaSolaVezAlTerminar() {
+        current = Battle.of(1, Side.PLAYER, 100, 30, 10, 30);
+
+        BattleView v = battles.playerMove("golpe");
+
+        assertEquals("PLAYER_WON", v.status());
+        assertEquals(1, saved.size());
+        assertEquals("PLAYER", saved.get(0).winner());
+        assertEquals(0, saved.get(0).gemmaHp());
+        assertThrows(IllegalMoveException.class, () -> battles.playerMove("golpe"));
+        assertEquals(1, saved.size(), "una batalla terminada no se vuelve a guardar");
+    }
+
+    // ---------- las herramientas de Gemma ----------
+
+    @Test
+    void elEstadoDeGemmaEsPlanoYDiceQueJugadasPuedeUsarYPorQueNo() {
+        current = Battle.of(1, Side.GEMMA, 80, 30, 100, 10);   // Gemma: vida llena y 10 de energía
+
+        GemmaState s = actions.state();
+
+        assertTrue(s.yourTurn());
+        assertEquals(100, s.yourHp());
+        assertEquals(10, s.yourEnergy());
+        assertEquals(80, s.rivalHp());
+        GemmaState.MoveOption rayo = s.moves().get(1), curar = s.moves().get(3), golpe = s.moves().get(0);
+        assertEquals("attack", rayo.tool());
+        assertFalse(rayo.usable());
+        assertTrue(rayo.reason().contains("energía"), rayo.reason());
+        assertEquals("heal", curar.tool());
+        assertFalse(curar.usable());
+        assertTrue(golpe.usable());
+    }
+
+    @Test
+    void gemmaAtacaYElResultadoLeCuentaElEfecto() {
+        current = Battle.of(1, Side.GEMMA, 100, 30, 100, 30);
+
+        ActionResult r = actions.attack("Rayo");
+
+        assertTrue(r.event().contains("Gemma usa Rayo"), r.event());
+        assertEquals(70, r.rivalHp());
+        assertFalse(r.battleOver());
+        assertEquals(Side.PLAYER, current.turn());
+    }
+
+    @Test
+    void curarConLaVidaLlenaEsUnErrorYNoGastaElTurno() {
+        current = Battle.of(1, Side.GEMMA, 100, 30, 100, 30);
+
+        assertThrows(IllegalMoveException.class, () -> actions.heal());
+
+        assertEquals(Side.GEMMA, current.turn(), "sigue siendo su turno: puede elegir otra jugada");
+        assertEquals(30, current.fighter(Side.GEMMA).energy());
+    }
+
+    @Test
+    void attackSoloAceptaAtaquesYElErrorDiceQueHerramientaUsar() {
+        current = Battle.of(1, Side.GEMMA, 100, 30, 80, 30);
+        IllegalMoveException heal = assertThrows(IllegalMoveException.class, () -> actions.attack("curar"));
+        assertTrue(heal.getMessage().contains("heal"), heal.getMessage());
+        IllegalMoveException shield = assertThrows(IllegalMoveException.class, () -> actions.attack("escudo"));
+        assertTrue(shield.getMessage().contains("guard"), shield.getMessage());
+        IllegalMoveException unknown = assertThrows(IllegalMoveException.class, () -> actions.attack("bola de fuego"));
+        assertTrue(unknown.getMessage().contains("golpe") && unknown.getMessage().contains("rayo"), unknown.getMessage());
+    }
+
+    @Test
+    void gemmaNoPuedeJugarDosVecesEnElMismoTurno() {
+        current = Battle.of(1, Side.GEMMA, 100, 30, 100, 30);
+        actions.attack("golpe");
+        IllegalMoveException e = assertThrows(IllegalMoveException.class, () -> actions.guard());
+        assertTrue(e.getMessage().contains("turno"), e.getMessage());
+    }
+
+    @Test
+    void siGemmaVenceElResultadoSeGuardaConSuNombre() {
+        current = Battle.of(1, Side.GEMMA, 10, 30, 100, 30);
+
+        ActionResult r = actions.attack("golpe");
+
+        assertTrue(r.battleOver());
+        assertEquals("GEMMA", saved.get(0).winner());
+    }
+
+    // ---------- el turno de Gemma con el agente ----------
+
+    private AskAgentUseCase agent(Consumer<String> whileAsking) {
+        return new AskAgentUseCase() {
+            public AgentResult ask(String message, AgentOptions options, ProgressListener listener) {
+                whileAsking.accept(message);
+                return new AgentResult("ok", AgentIntent.ACTION, "m", null, List.of(), 5, Map.of(), List.of());
+            }
+            public ModelStatus status() { return null; }
+        };
+    }
+
+    @Test
+    void siElAgenteJuegaLaBatallaSigueSinPerderElTurno() {
+        current = Battle.of(1, Side.GEMMA, 100, 30, 100, 30);
+        GemmaTurnUseCase turn = new GemmaTurnUseCaseImpl(agent(m -> actions.attack("golpe")), store);
+
+        GemmaTurn t = turn.play(null, AgentOptions.defaults(), ProgressListener.NONE);
+
+        assertFalse(t.skipped());
+        assertEquals("PLAYER", t.battle().turn());
+        assertEquals(85, t.battle().player().hp());
+    }
+
+    @Test
+    void siElAgenteNoLogranUnaJugadaValidaGemmaPierdeElTurnoYLaBatallaSigue() {
+        current = Battle.of(1, Side.GEMMA, 100, 30, 100, 30);
+        GemmaTurnUseCase turn = new GemmaTurnUseCaseImpl(agent(m -> {
+            try {
+                actions.heal();   // rechazado por las reglas
+            } catch (IllegalMoveException expected) {
+                // el error le llega al modelo como texto; aquí no hace falta
+            }
+        }), store);
+
+        GemmaTurn t = turn.play(null, AgentOptions.defaults(), ProgressListener.NONE);
+
+        assertTrue(t.skipped());
+        assertEquals("PLAYER", t.battle().turn());
+        assertEquals(100, t.battle().player().hp());
+        assertTrue(t.battle().events().get(t.battle().events().size() - 1).text().contains("pierde el turno"));
+    }
+
+    @Test
+    void nadaDeTurnoDeGemmaFueraDeSuTurnoNiConLaBatallaTerminada() {
+        GemmaTurnUseCase turn = new GemmaTurnUseCaseImpl(agent(m -> { }), store);
+        assertThrows(BattleNotFoundException.class, () -> turn.play(null, AgentOptions.defaults(), ProgressListener.NONE));
+
+        current = Battle.start(1);   // empieza la persona
+        assertThrows(IllegalMoveException.class, () -> turn.play(null, AgentOptions.defaults(), ProgressListener.NONE));
+
+        current = Battle.of(1, Side.GEMMA, 100, 30, 100, 30);
+        current.play(Side.GEMMA, com.localagent.arena.model.Move.GOLPE);
+        current = Battle.of(2, Side.PLAYER, 10, 30, 0, 30);   // ya sin vida
+        assertTrue(current.fighter(Side.GEMMA).defeated());
+    }
+
+    @Test
+    void elTextoDeLaPersonaVaComoSugerenciaEntreComillasYSinElSeCambiaDeFrase() {
+        List<String> prompts = new ArrayList<>();
+        current = Battle.of(1, Side.GEMMA, 100, 30, 100, 30);
+        GemmaTurnUseCase turn = new GemmaTurnUseCaseImpl(agent(prompts::add), store);
+
+        turn.play("¡Cúrate ya!", AgentOptions.defaults(), ProgressListener.NONE);
+        current = Battle.of(2, Side.GEMMA, 100, 30, 100, 30);
+        turn.play("   ", AgentOptions.defaults(), ProgressListener.NONE);
+
+        assertTrue(prompts.get(0).contains("«¡Cúrate ya!»") && prompts.get(0).contains("solo una sugerencia"), prompts.get(0));
+        assertFalse(prompts.get(1).contains("sugerencia"), "un texto en blanco es como no decir nada");
+    }
+
+    // ---------- el resumen estructurado ----------
+
+    private BattleSummaryUseCase summary(String modelWinner) {
+        BattleNarratorPort narrator = (transcript, options) ->
+                new NarrationDraft(modelWinner, "golpe", "x", "y", "m", null);
+        return new BattleSummaryUseCaseImpl(narrator, store, new ModelPolicy(Set.of("m", "gemma4:e2b")),
+                new ModelGate(1, Duration.ofMillis(50)));
+    }
+
+    @Test
+    void elResumenPoneElGanadorRealYMarcaSiElModeloAcerto() {
+        current = Battle.of(1, Side.PLAYER, 100, 30, 10, 30);
+        current.play(Side.PLAYER, com.localagent.arena.model.Move.GOLPE);
+
+        BattleSummary ok = summary("Tú").summarize(AgentOptions.defaults());
+        assertEquals("Tú", ok.winner());
+        assertTrue(ok.winnerVerified());
+
+        BattleSummary wrong = summary("Gemma").summarize(AgentOptions.defaults());
+        assertEquals("Tú", wrong.winner(), "el ganador lo decide el servidor");
+        assertEquals("Gemma", wrong.modelWinner());
+        assertFalse(wrong.winnerVerified());
+    }
+
+    @Test
+    void elResumenSoloSePideConLaBatallaTerminada() {
+        current = Battle.start(1);
+        IllegalMoveException e = assertThrows(IllegalMoveException.class, () -> summary("Tú").summarize(AgentOptions.defaults()));
+        assertTrue(e.getMessage().contains("termina"), e.getMessage());
+    }
+
+    // ---------- escenarios de evaluación ----------
+
+    @Test
+    void cadaEscenarioDejaLaBatallaEnUnaSituacionConocidaEnElTurnoDeGemma() {
+        ArenaScenarios scenarios = new ArenaScenarios(store);
+
+        scenarios.prepare("gemma-vida-baja");
+        assertEquals(Side.GEMMA, current.turn());
+        assertEquals(20, current.fighter(Side.GEMMA).hp());
+
+        scenarios.prepare("gemma-sin-energia");
+        assertEquals(0, current.fighter(Side.GEMMA).energy());
+
+        scenarios.prepare("jugador-casi-vencido");
+        assertEquals(10, current.fighter(Side.PLAYER).hp());
+
+        scenarios.prepare("gemma-vida-llena");
+        assertEquals(100, current.fighter(Side.GEMMA).hp());
+        assertThrows(IllegalArgumentException.class, () -> scenarios.prepare("inventado"));
+        for (String name : ArenaScenarios.NAMES) {
+            scenarios.prepare(name);   // todos los nombres publicados existen
+        }
+    }
+}

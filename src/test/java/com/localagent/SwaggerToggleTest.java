@@ -23,6 +23,6 @@ class SwaggerToggleTest {
     void conSwaggerApagadoLaDocumentacionNoSeSirveYLaApiSigueFuncionando() {
         assertEquals(HttpStatus.NOT_FOUND, http.getForEntity("/v3/api-docs", String.class).getStatusCode());
         assertEquals(HttpStatus.NOT_FOUND, http.getForEntity("/swagger-ui/index.html", String.class).getStatusCode());
-        assertEquals(HttpStatus.OK, http.getForEntity("/api/products", String.class).getStatusCode());
+        assertEquals(HttpStatus.OK, http.getForEntity("/api/arena/scoreboard", String.class).getStatusCode());
     }
 }

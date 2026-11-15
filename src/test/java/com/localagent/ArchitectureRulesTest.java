@@ -63,10 +63,10 @@ class ArchitectureRulesTest {
     @Test
     void laPruebaEncuentraElCodigoQueDeberiaVigilar() throws IOException {
         // Evita que las reglas "pasen" por no haber leído ningún archivo.
-        assertTrue(sources("model").size() >= 8, "model");
-        assertTrue(sources("service").size() >= 30, "service");
-        assertTrue(sources("controller").size() >= 8, "controller");
-        assertTrue(sources("repository").size() >= 10, "repository");
+        assertTrue(sources("model").size() >= 6, "model");
+        assertTrue(sources("service").size() >= 25, "service");
+        assertTrue(sources("controller").size() >= 5, "controller");
+        assertTrue(sources("repository").size() >= 4, "repository");
     }
 
     @Test

@@ -4,15 +4,9 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.localagent.agent.controller.dto.EvaluationReportResponse;
-import com.localagent.inventory.controller.dto.ProductResponse;
-import com.localagent.sales.controller.dto.SalesSummaryResponse;
 import com.localagent.agent.service.EvaluationReport;
-import com.localagent.inventory.service.ProductResult;
-import com.localagent.sales.service.SalesSummaryResult;
 import org.junit.jupiter.api.Test;
 
-import java.math.BigDecimal;
-import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 
@@ -24,35 +18,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class ResponseDtoMappingTest {
 
     private final ObjectMapper json = new ObjectMapper().registerModule(new JavaTimeModule());
-
-    @Test
-    void productoConservaTodosLosCampos() throws Exception {
-        ProductResponse r = ProductResponse.from(new ProductResult(2L, "Teclado", 3, 10, new BigDecimal("180.00"), true));
-
-        JsonNode node = json.valueToTree(r);
-        assertEquals(List.of("id", "name", "stock", "minimumStock", "price", "lowStock"),
-                java.util.stream.StreamSupport.stream(java.util.Spliterators.spliteratorUnknownSize(node.fieldNames(), 0), false).toList());
-        assertEquals("Teclado", node.get("name").asText());
-        assertTrue(node.get("lowStock").asBoolean());
-    }
-
-    @Test
-    void resumenDeVentasIncluyeMonedaYElProductoMasVendido() {
-        SalesSummaryResponse r = SalesSummaryResponse.from(new SalesSummaryResult(LocalDate.of(2026, 10, 5),
-                new BigDecimal("10090"), "PEN", 5, new SalesSummaryResult.BestSellingProduct(5, "Mouse Logitech", 34)));
-
-        assertEquals("PEN", r.currency());
-        assertEquals(5, r.totalOrders());
-        assertEquals("Mouse Logitech", r.bestSellingProduct().name());
-        assertEquals(34, r.bestSellingProduct().unitsSold());
-    }
-
-    @Test
-    void unDiaSinVentasNoTieneProductoMasVendido() {
-        SalesSummaryResponse r = SalesSummaryResponse.from(
-                new SalesSummaryResult(LocalDate.of(2020, 1, 1), BigDecimal.ZERO, "PEN", 0, null));
-        assertNull(r.bestSellingProduct());
-    }
 
     @Test
     void informeDeEvaluacionConservaCasosYResumenPorModelo() {

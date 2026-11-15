@@ -3,8 +3,6 @@ package com.localagent.adapter.config;
 import com.localagent.config.AgentConcurrencyProperties;
 import com.localagent.config.AgentModelProperties;
 import com.localagent.config.PricingProperties;
-import com.localagent.config.RestockProperties;
-import com.localagent.config.StoreProperties;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
@@ -25,7 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class ConfigurationPropertiesTest {
 
     @Configuration
-    @EnableConfigurationProperties({RestockProperties.class, StoreProperties.class, PricingProperties.class, AgentModelProperties.class,
+    @EnableConfigurationProperties({PricingProperties.class, AgentModelProperties.class,
             AgentConcurrencyProperties.class})
     static class PropertiesOnly {
     }
@@ -38,9 +36,6 @@ class ConfigurationPropertiesTest {
     void sinNingunaPropiedadSeUsanLosValoresPorDefecto() {
         runner.run(ctx -> {
             assertThat(ctx).hasNotFailed();
-            assertThat(ctx.getBean(RestockProperties.class).maxQuantityPerItem()).isEqualTo(1000);
-            assertThat(ctx.getBean(RestockProperties.class).maxItemsPerOrder()).isEqualTo(50);
-            assertThat(ctx.getBean(StoreProperties.class).currency()).isEqualTo("PEN");
             assertThat(ctx.getBean(AgentModelProperties.class).allowed()).containsExactly("gemma4:e2b", "gemma4:e4b");
             assertThat(ctx.getBean(AgentConcurrencyProperties.class).maxConcurrent()).isEqualTo(1);
             assertThat(ctx.getBean(AgentConcurrencyProperties.class).queueWait()).isEqualTo(Duration.ofSeconds(2));
@@ -77,32 +72,12 @@ class ConfigurationPropertiesTest {
 
     @Test
     void losValoresValidosSeEnlazanConSusUnidades() {
-        runner.withPropertyValues("agent.restock.max-quantity-per-item=250", "agent.restock.max-items-per-order=5",
-                "agent.store.currency=USD", "agent.models.allowed=gemma4:e2b,llama3.2:3b",
+        runner.withPropertyValues("agent.models.allowed=gemma4:e2b,llama3.2:3b",
                 "agent.concurrency.max-concurrent=2", "agent.concurrency.queue-wait=500ms").run(ctx -> {
             assertThat(ctx).hasNotFailed();
-            assertThat(ctx.getBean(RestockProperties.class).maxQuantityPerItem()).isEqualTo(250);
-            assertThat(ctx.getBean(StoreProperties.class).currency()).isEqualTo("USD");
             assertThat(ctx.getBean(AgentModelProperties.class).allowed()).isEqualTo(List.of("gemma4:e2b", "llama3.2:3b"));
             assertThat(ctx.getBean(AgentConcurrencyProperties.class).queueWait()).isEqualTo(Duration.ofMillis(500));
         });
-    }
-
-    @Test
-    void limitesDeReposicionMenoresAUnoFallanAlArrancar() {
-        runner.withPropertyValues("agent.restock.max-quantity-per-item=0").run(ctx ->
-                assertThat(ctx).hasFailed().getFailure().rootCause().hasMessageContaining("debe ser al menos 1"));
-        runner.withPropertyValues("agent.restock.max-items-per-order=-3").run(ctx ->
-                assertThat(ctx).hasFailed());
-    }
-
-    @Test
-    void laMonedaDebeSerUnCodigoDeTresLetrasMayusculas() {
-        for (String invalid : List.of("pen", "PE", "SOLES", "P3N")) {
-            runner.withPropertyValues("agent.store.currency=" + invalid).run(ctx ->
-                    assertThat(ctx).as(invalid).hasFailed());
-        }
-        runner.withPropertyValues("agent.store.currency=EUR").run(ctx -> assertThat(ctx).hasNotFailed());
     }
 
     @Test

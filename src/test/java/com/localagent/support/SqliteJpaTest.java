@@ -1,8 +1,6 @@
 package com.localagent.support;
 
-import com.localagent.inventory.repository.ProductPersistenceAdapter;
-import com.localagent.restock.repository.RestockOrderPersistenceAdapter;
-import com.localagent.sales.repository.SalePersistenceAdapter;
+import com.localagent.arena.repository.BattleResultPersistenceAdapter;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.context.annotation.Import;
@@ -24,6 +22,6 @@ import java.lang.annotation.Target;
         "spring.jpa.properties.hibernate.generate_statistics=true",
         "spring.jpa.properties.hibernate.session_factory.statement_inspector=com.localagent.support.SqlRecorder"})
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({ProductPersistenceAdapter.class, SalePersistenceAdapter.class, RestockOrderPersistenceAdapter.class})
+@Import({BattleResultPersistenceAdapter.class})
 public @interface SqliteJpaTest {
 }

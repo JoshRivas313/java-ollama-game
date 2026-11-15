@@ -147,7 +147,7 @@ class SpringAiChatClientAdapterTest {
         adapter.ask("¿Cuánto se vendió ayer?", AgentOptions.defaults());
 
         assertTrue(system.getValue().contains("Hoy es 2026-10-06"), system.getValue());
-        assertTrue(system.getValue().contains("targetStock"), "el modelo debe pasar el stock objetivo, no cantidades");
+        assertTrue(system.getValue().contains("getBattleState"), "el prompt dice que primero se mira la batalla");
         assertEquals("¿Cuánto se vendió ayer?", user.getValue());
         assertFalse(system.getValue().contains("additionalProperties"), "el esquema JSON no debe ir en el prompt con tools");
     }

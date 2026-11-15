@@ -11,13 +11,7 @@ import com.localagent.common.service.TokenUsage;
 import com.localagent.common.service.ModelBusyException;
 import com.localagent.agent.service.AskAgentUseCase;
 import com.localagent.image.service.CreateImageUseCase;
-import com.localagent.restock.service.CreateRestockOrderUseCase;
 import com.localagent.agent.service.EvaluateAgentUseCase;
-import com.localagent.inventory.service.GetLowStockProductsUseCase;
-import com.localagent.inventory.service.GetProductUseCase;
-import com.localagent.restock.service.GetRestockOrdersUseCase;
-import com.localagent.sales.service.GetSalesSummaryUseCase;
-import com.localagent.receipt.service.ReadReceiptUseCase;
 import com.localagent.voice.service.TranscribeAudioUseCase;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -56,12 +50,9 @@ class AgentStreamHttpTest {
     @MockitoBean CreateImageUseCase createImage;
     @MockitoBean com.localagent.image.service.ImageJobUseCase imageJobs;
     @MockitoBean TranscribeAudioUseCase transcribeAudio;
-    @MockitoBean ReadReceiptUseCase readReceipt;
-    @MockitoBean GetProductUseCase getProduct;
-    @MockitoBean GetLowStockProductsUseCase getLowStock;
-    @MockitoBean GetSalesSummaryUseCase getSalesSummary;
-    @MockitoBean CreateRestockOrderUseCase createRestock;
-    @MockitoBean GetRestockOrdersUseCase getRestockOrders;
+    @MockitoBean com.localagent.arena.service.BattleUseCase battles;
+    @MockitoBean com.localagent.arena.service.GemmaTurnUseCase gemmaTurn;
+    @MockitoBean com.localagent.arena.service.BattleSummaryUseCase summaries;
 
     private String stream(String body) throws Exception {
         MvcResult started = mvc.perform(post("/api/agent/query/stream").contentType(MediaType.APPLICATION_JSON).content(body))

@@ -5,15 +5,8 @@ import org.mockito.ArgumentCaptor;
 import com.localagent.common.service.PageResult;
 import com.localagent.common.service.PageQuery;
 import com.localagent.config.JsonConfig;
-import com.localagent.restock.service.RestockOrderResult;
 import com.localagent.agent.service.AskAgentUseCase;
-import com.localagent.restock.service.CreateRestockOrderUseCase;
 import com.localagent.agent.service.EvaluateAgentUseCase;
-import com.localagent.inventory.service.GetLowStockProductsUseCase;
-import com.localagent.inventory.service.GetProductUseCase;
-import com.localagent.restock.service.GetRestockOrdersUseCase;
-import com.localagent.sales.service.GetSalesSummaryUseCase;
-import com.localagent.inventory.model.ProductNotFoundException;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -54,12 +47,9 @@ class ApiContractHttpTest {
     @MockitoBean com.localagent.image.service.CreateImageUseCase createImage;
     @MockitoBean com.localagent.image.service.ImageJobUseCase imageJobs;
     @MockitoBean com.localagent.voice.service.TranscribeAudioUseCase transcribeAudio;
-    @MockitoBean com.localagent.receipt.service.ReadReceiptUseCase readReceipt;
-    @MockitoBean GetProductUseCase getProduct;
-    @MockitoBean GetLowStockProductsUseCase getLowStock;
-    @MockitoBean GetSalesSummaryUseCase getSalesSummary;
-    @MockitoBean CreateRestockOrderUseCase createRestock;
-    @MockitoBean GetRestockOrdersUseCase getRestockOrders;
+    @MockitoBean com.localagent.arena.service.BattleUseCase battles;
+    @MockitoBean com.localagent.arena.service.GemmaTurnUseCase gemmaTurn;
+    @MockitoBean com.localagent.arena.service.BattleSummaryUseCase summaries;
 
     private ResultActions postJson(String path, String json) throws Exception {
         return mvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content(json));
@@ -85,63 +75,19 @@ class ApiContractHttpTest {
     // ---------- entrada estricta ----------
 
     @Test
-    void unItemNuloEnLaListaEsUn400YNoUn500() throws Exception {
-        assertError(postJson("/api/restock-orders", "{\"items\":[null]}"), 400, "VALIDATION_ERROR");
-    }
-
-    @Test
-    void unaCantidadDecimalSeRechazaEnLugarDeTruncarla() throws Exception {
-        assertError(postJson("/api/restock-orders", "{\"items\":[{\"productId\":2,\"quantity\":2.5}]}"),
-                400, "MALFORMED_REQUEST");
-    }
-
-    @Test
-    void unaCantidadComoTextoSeRechaza() throws Exception {
-        assertError(postJson("/api/restock-orders", "{\"items\":[{\"productId\":2,\"quantity\":\"abc\"}]}"),
-                400, "MALFORMED_REQUEST");
-        assertError(postJson("/api/restock-orders", "{\"items\":[{\"productId\":2,\"quantity\":\"5\"}]}"),
-                400, "MALFORMED_REQUEST");
-    }
-
-    @Test
-    void unaCantidadFueraDeRangoDeEnteroSeRechaza() throws Exception {
-        assertError(postJson("/api/restock-orders", "{\"items\":[{\"productId\":2,\"quantity\":2147483648}]}"),
-                400, "MALFORMED_REQUEST");
-    }
-
-    @Test
     void unMensajeNumericoNoSeEnviaAlModelo() throws Exception {
         assertError(postJson("/api/agent/query", "{\"message\":123}"), 400, "MALFORMED_REQUEST");
     }
 
     @Test
     void validacionesDeCampos() throws Exception {
-        assertError(postJson("/api/restock-orders", "{\"items\":[]}"), 400, "VALIDATION_ERROR");
-        assertError(postJson("/api/restock-orders", "{}"), 400, "VALIDATION_ERROR");
-        assertError(postJson("/api/restock-orders", "{\"items\":[{\"productId\":0,\"quantity\":1}]}"), 400, "VALIDATION_ERROR");
-        assertError(postJson("/api/restock-orders", "{\"items\":[{\"productId\":2,\"quantity\":0}]}"), 400, "VALIDATION_ERROR");
+        assertError(postJson("/api/arena/battles/current/player-move", "{}"), 400, "VALIDATION_ERROR");
+        assertError(postJson("/api/arena/battles/current/player-move", "{\"move\":\"   \"}"), 400, "VALIDATION_ERROR");
         assertError(postJson("/api/agent/query", "{\"message\":\"   \"}"), 400, "VALIDATION_ERROR");
         assertError(postJson("/api/agent/query", "{\"message\":\"" + "a".repeat(2001) + "\"}"), 400, "VALIDATION_ERROR");
     }
 
     // ---------- errores de validación legibles por máquina (details) ----------
-
-    @Test
-    void laValidacionDelCuerpoListaCadaCampoInvalidoEnDetails() throws Exception {
-        assertError(postJson("/api/restock-orders", "{\"items\":[{\"productId\":0,\"quantity\":0}]}"), 400, "VALIDATION_ERROR")
-                .andExpect(jsonPath("$.details.length()").value(2))
-                .andExpect(jsonPath("$.details[?(@.field=='items[0].productId')].message").value("productId debe ser mayor a 0"))
-                .andExpect(jsonPath("$.details[?(@.field=='items[0].quantity')].message").value("quantity debe ser mayor a 0"))
-                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("items[0].quantity")));
-    }
-
-    @Test
-    void elIdDeRutaDebeSerPositivo() throws Exception {
-        for (String id : List.of("0", "-5")) {
-            assertError(mvc.perform(get("/api/products/" + id)), 400, "VALIDATION_ERROR")
-                    .andExpect(jsonPath("$.details[0].field").value("id"));
-        }
-    }
 
     @Test
     void unErrorSinCamposNoTrataDetailsEnLaRespuesta() throws Exception {
@@ -202,20 +148,6 @@ class ApiContractHttpTest {
     }
 
     @Test
-    void todaReglaDeNegocioIncumplidaEsUn422ConElMismoCodigo() throws Exception {
-        String body = "{\"items\":[{\"productId\":2,\"quantity\":1}]}";
-        for (RuntimeException e : List.of(
-                new com.localagent.restock.model.InvalidQuantityException("cantidad inválida"),
-                new com.localagent.inventory.model.InvalidStockException("stock inválido"),
-                new com.localagent.restock.model.RestockOrderException("demasiados productos"),
-                new com.localagent.restock.model.RestockNotNeededException("ya alcanza el objetivo"))) {
-            org.mockito.Mockito.doThrow(e).when(createRestock).create(anyList());   // doThrow: el mock ya lanza de la vuelta anterior
-            assertError(postJson("/api/restock-orders", body), 422, "BUSINESS_RULE_VIOLATION")
-                    .andExpect(jsonPath("$.message").value(e.getMessage()));
-        }
-    }
-
-    @Test
     void unFalloDelAgenteNoFiltraElTextoInternoDelProveedor() throws Exception {
         when(askAgent.ask(any(), any())).thenThrow(new com.localagent.agent.service.AgentExecutionException(
                 "Error al ejecutar el modelo", new IllegalStateException("HTTP 500 - {\"error\":\"clave interna abc123\"}")));
@@ -225,36 +157,6 @@ class ApiContractHttpTest {
     }
 
     // ---------- paginación: el tamaño tiene tope y la respuesta un contrato fijo ----------
-
-    @Test
-    void elListadoDeProductosUsaLaPaginaPorDefectoYAcotaElTamanio() throws Exception {
-        when(getProduct.getPage(any())).thenReturn(new PageResult<>(List.of(), 0, 20, 0));
-        ArgumentCaptor<PageQuery> query = ArgumentCaptor.forClass(PageQuery.class);
-
-        mvc.perform(get("/api/products")).andExpect(status().isOk());
-        mvc.perform(get("/api/products").param("page", "2").param("size", "5")).andExpect(status().isOk());
-        mvc.perform(get("/api/products").param("size", "100000")).andExpect(status().isOk());
-
-        org.mockito.Mockito.verify(getProduct, org.mockito.Mockito.times(3)).getPage(query.capture());
-        assertEquals(new PageQuery(0, 20), query.getAllValues().get(0));      // por defecto
-        assertEquals(new PageQuery(2, 5), query.getAllValues().get(1));
-        assertEquals(new PageQuery(0, 100), query.getAllValues().get(2));     // 100000 se recorta al máximo
-    }
-
-    @Test
-    void elListadoDeOrdenesDevuelveElContratoDePaginacion() throws Exception {
-        when(getRestockOrders.getPage(any())).thenReturn(new PageResult<>(List.of(new RestockOrderResult(12L, "CREATED",
-                LocalDateTime.parse("2026-10-06T10:30:00"), List.of(new RestockOrderResult.Item(2, "Teclado", 3, 17)))), 1, 10, 25));
-        mvc.perform(get("/api/restock-orders").param("page", "1").param("size", "10"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.content[0].id").value(12))
-                .andExpect(jsonPath("$.content[0].items[0].quantity").value(17))
-                .andExpect(jsonPath("$.page").value(1))
-                .andExpect(jsonPath("$.size").value(10))
-                .andExpect(jsonPath("$.totalElements").value(25))
-                .andExpect(jsonPath("$.totalPages").value(3))
-                .andExpect(jsonPath("$.last").value(false));
-    }
 
     @Test
     void unModeloOcupadoEsUn429ConRetryAfterYSuCodigo() throws Exception {
@@ -267,58 +169,24 @@ class ApiContractHttpTest {
 
     @Test
     void jsonRotoYCuerpoVacio() throws Exception {
-        assertError(postJson("/api/restock-orders", "{\"items\": ["), 400, "MALFORMED_REQUEST");
-        assertError(postJson("/api/restock-orders", ""), 400, "MALFORMED_REQUEST");
+        assertError(postJson("/api/arena/battles/current/player-move", "{\"move\": ["), 400, "MALFORMED_REQUEST");
+        assertError(postJson("/api/arena/battles/current/player-move", ""), 400, "MALFORMED_REQUEST");
     }
 
     @Test
     void tipoDeContenidoIncorrectoSaleConFormatoUniforme() throws Exception {
-        assertError(mvc.perform(post("/api/restock-orders").contentType(MediaType.TEXT_PLAIN).content("{}")),
+        assertError(mvc.perform(post("/api/arena/battles/current/player-move").contentType(MediaType.TEXT_PLAIN).content("{}")),
                 415, "UNSUPPORTED_MEDIA_TYPE");
     }
 
     @Test
     void metodoNoPermitidoYRutaInexistente() throws Exception {
-        assertError(mvc.perform(delete("/api/restock-orders")), 405, "METHOD_NOT_ALLOWED");
+        assertError(mvc.perform(delete("/api/arena/battles")), 405, "METHOD_NOT_ALLOWED");
         assertError(mvc.perform(get("/api/agent/query")), 405, "METHOD_NOT_ALLOWED");
         assertError(mvc.perform(get("/api/nada")), 404, "NOT_FOUND");
     }
 
-    @Test
-    void parametrosDeFechaYDeRuta() throws Exception {
-        assertError(mvc.perform(get("/api/sales/summary")), 400, "MISSING_PARAMETER");
-        assertError(mvc.perform(get("/api/sales/summary").param("date", "ayer")), 400, "INVALID_PARAMETER");
-        assertError(mvc.perform(get("/api/products/abc")), 400, "INVALID_PARAMETER");
-    }
-
     // ---------- negocio y fallos internos ----------
-
-    @Test
-    void productoInexistenteEsUn404ConSuCodigo() throws Exception {
-        when(getProduct.byId(anyLong())).thenThrow(ProductNotFoundException.withId(99));
-        assertError(mvc.perform(get("/api/products/99")), 404, "PRODUCT_NOT_FOUND")
-                .andExpect(jsonPath("$.message").value("No existe un producto con id 99"));
-    }
-
-    @Test
-    void unaExcepcionInesperadaNoFiltraDetallesInternos() throws Exception {
-        when(createRestock.create(anyList())).thenThrow(new IllegalStateException("clave interna: abc123"));
-        assertError(postJson("/api/restock-orders", "{\"items\":[{\"productId\":2,\"quantity\":1}]}"),
-                500, "INTERNAL_ERROR")
-                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("abc123"))));
-    }
-
-    @Test
-    void crearUnaOrdenValidaDevuelve201() throws Exception {
-        when(createRestock.create(anyList())).thenReturn(new RestockOrderResult(12L, "CREATED",
-                LocalDateTime.parse("2026-10-06T10:30:00"),
-                List.of(new RestockOrderResult.Item(2, "Teclado Logitech", 3, 17))));
-        postJson("/api/restock-orders", "{\"items\":[{\"productId\":2,\"quantity\":17}]}")
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.id").value(12))
-                .andExpect(jsonPath("$.status").value("CREATED"))
-                .andExpect(jsonPath("$.items[0].quantity").value(17));
-    }
 
     @Test
     void laRespuestaDelAgenteIncluyeCuandoTerminoCadaHerramienta() throws Exception {
@@ -368,68 +236,6 @@ class ApiContractHttpTest {
 
         postJson("/api/agent/query", "{\"message\":\"hola\"}").andExpect(status().isOk())
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.cost").value(org.hamcrest.Matchers.nullValue()));
-    }
-
-    // ---------- POST /api/receipts/read ----------
-
-    @Test
-    void leerUnaBoletaDevuelveLineasTotalesAvisosYElProductoDelInventario() throws Exception {
-        when(readReceipt.read(any(), any())).thenReturn(new com.localagent.receipt.service.ReceiptResult(
-                java.util.List.of(new com.localagent.receipt.service.ReceiptResult.Line("tecl. logitech 3u", 1.0, 180.0, 180.0,
-                                new com.localagent.receipt.service.ReceiptResult.Match(2, "Teclado Logitech")),
-                        new com.localagent.receipt.service.ReceiptResult.Line("Cargador", 1.0, 50.0, 50.0, null)),
-                1230.0, 230.0, false, java.util.List.of("Las líneas suman 230 pero la boleta dice 1230"), "gemma4:e2b", 9500,
-                new com.localagent.common.service.TokenUsage(812, 140),
-                java.util.List.of(new com.localagent.agent.service.Stage("Modelo", 9300), new com.localagent.agent.service.Stage("Verificar", 200))));
-
-        postJson("/api/receipts/read", "{\"text\":\"tecl. logitech 3u 180.00\"}").andExpect(status().isOk())
-                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.lines[0].match.productName").value("Teclado Logitech"))
-                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.lines[0].match.productId").value(2))
-                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.lines[1].match").value(org.hamcrest.Matchers.nullValue()))
-                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.declaredTotal").value(1230.0))
-                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.computedTotal").value(230.0))
-                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.balanced").value(false))
-                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.warnings[0]").value(org.hamcrest.Matchers.containsString("suman 230")))
-                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.model").value("gemma4:e2b"))
-                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.tokens.prompt").value(812))
-                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.tokens.completion").value(140))
-                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.tokens.total").value(952))
-                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.stages[0].name").value("Modelo"))
-                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.stages[1].ms").value(200))
-                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.cost").value(org.hamcrest.Matchers.nullValue()));
-    }
-
-    @Test
-    void laBoletaSeValidaAntesDeLlegarAlModeloVaciaDemasiadoLargaOConModeloInvalido() throws Exception {
-        assertError(postJson("/api/receipts/read", "{\"text\":\"   \"}"), 400, "VALIDATION_ERROR");
-        assertError(postJson("/api/receipts/read", "{}"), 400, "VALIDATION_ERROR");
-        assertError(postJson("/api/receipts/read", "{\"text\":\"" + "a".repeat(4001) + "\"}"), 400, "VALIDATION_ERROR");
-        assertError(postJson("/api/receipts/read", "{\"text\":\"x\",\"model\":\"../../etc x\"}"), 400, "VALIDATION_ERROR");
-        assertError(postJson("/api/receipts/read", "{\"text\":123}"), 400, "MALFORMED_REQUEST");
-        org.mockito.Mockito.verifyNoInteractions(readReceipt);
-    }
-
-    @Test
-    void elTextoMaximoDeLaBoletaSeAcepta() throws Exception {
-        when(readReceipt.read(any(), any())).thenReturn(new com.localagent.receipt.service.ReceiptResult(
-                java.util.List.of(), null, 0, false, java.util.List.of("No se encontró ningún producto en el texto."), "m", 1, null, java.util.List.of()));
-
-        postJson("/api/receipts/read", "{\"text\":\"" + "a".repeat(4000) + "\"}").andExpect(status().isOk());
-    }
-
-    @Test
-    void erroresDeLaLecturaDeBoletasUsanElContratoComun() throws Exception {
-        org.mockito.Mockito.doThrow(new com.localagent.receipt.model.InvalidReceiptException("La boleta no tiene texto que leer.")).when(readReceipt).read(any(), any());
-        assertError(postJson("/api/receipts/read", "{\"text\":\"x\"}"), 422, "BUSINESS_RULE_VIOLATION");
-
-        org.mockito.Mockito.doThrow(new com.localagent.common.service.ModelUnavailableException("Ollama apagado", null)).when(readReceipt).read(any(), any());
-        assertError(postJson("/api/receipts/read", "{\"text\":\"x\"}"), 503, "MODEL_UNAVAILABLE");
-
-        org.mockito.Mockito.doThrow(new com.localagent.common.service.ModelBusyException()).when(readReceipt).read(any(), any());
-        assertError(postJson("/api/receipts/read", "{\"text\":\"x\"}"), 429, "MODEL_BUSY");
-
-        org.mockito.Mockito.doThrow(new com.localagent.agent.service.AgentExecutionException("Error al ejecutar el modelo 'm'", null)).when(readReceipt).read(any(), any());
-        assertError(postJson("/api/receipts/read", "{\"text\":\"x\"}"), 500, "AGENT_EXECUTION_ERROR");
     }
 
     // ---------- POST /api/voice/transcribe ----------
