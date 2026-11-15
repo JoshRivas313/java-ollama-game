@@ -3,18 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Local Agent · registro de vuelo</title>
-<meta name="description" content="Agente de inventario y ventas con Gemma local: muestra qué herramienta decidió usar el modelo y los datos reales que devolvió.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23f3efe4'/%3E%3Crect x='3' y='11' width='10' height='10' fill='none' stroke='%2317150f' stroke-width='3'/%3E%3Cpath d='M13 16h6' stroke='%2317150f' stroke-width='3'/%3E%3Crect x='19' y='11' width='10' height='10' fill='%23b4310d'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="app.css?v=7">
+<title>Arena · Gemma local</title>
+<meta name="description" content="Una batalla por turnos contra Gemma, un modelo de IA que corre en tu laptop sin internet: ella elige su jugada con herramientas Java y el servidor decide si se puede.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2314121f'/%3E%3Cpath d='M16 4 6 8v8c0 6 4 10 10 12 6-2 10-6 10-12V8z' fill='%23ffb23e'/%3E%3Cpath d='M16 9v14M10 14h12' stroke='%2314121f' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="app.css?v=8">
 </head>
 <body>
 <a class="skip" href="#main">Saltar al contenido</a>
 
-<header class="strip">
-  <div class="strip-in">
-    <h1 class="brand"><span class="brand-mark" aria-hidden="true"><i></i></span>Local Agent <span class="brand-sub">registro de vuelo</span></h1>
+<header class="bar">
+  <div class="bar-in">
+    <h1 class="brand"><span class="brand-mark" aria-hidden="true"></span>Arena <span class="brand-sub">tú contra Gemma, sin internet</span></h1>
     <div class="status">
+      <span id="score" class="stat score" title="Batallas terminadas, guardadas en SQLite"><span class="mk" aria-hidden="true"></span><span>marcador 0 – 0</span></span>
       <span id="b-model" class="stat"><span class="mk" aria-hidden="true"></span><span>comprobando modelo…</span></span>
       <span id="b-net" class="stat"><span class="mk" aria-hidden="true"></span><span>red</span></span>
       <button class="btn btn-quiet" id="theme" type="button" aria-label="Cambiar entre tema claro y oscuro">Tema</button>
@@ -23,98 +24,72 @@
 </header>
 
 <main id="main" class="layout">
-  <section aria-labelledby="h-ask">
-    <div class="step"><span class="step-n" aria-hidden="true">01</span><h2 id="h-ask">¿Qué quieres hacer?</h2></div>
+  <section class="stage" aria-labelledby="h-stage">
+    <h2 id="h-stage" class="sr-only">La batalla</h2>
 
-    <div class="taskbar">
-      <div class="tabs" role="tablist" aria-label="Qué quieres hacer">
-        <button class="tab" role="tab" id="tab-ask" type="button" aria-controls="panel-ask" aria-selected="true"><span class="task-symbol" aria-hidden="true">↗</span><span class="task-name">Preguntar</span><span class="task-desc">Inventario y ventas</span></button>
-        <button class="tab" role="tab" id="tab-receipt" type="button" aria-controls="panel-receipt" aria-selected="false" tabindex="-1"><span class="task-symbol" aria-hidden="true">≡</span><span class="task-name">Leer boleta</span><span class="task-desc">Revisar sus importes</span></button>
-        <button class="tab" role="tab" id="tab-image" type="button" aria-controls="panel-image" aria-selected="false" tabindex="-1"><span class="task-symbol" aria-hidden="true">◇</span><span class="task-name">Crear imagen</span><span class="task-desc">Extra · dibujar una idea</span></button>
-      </div>
-      <details class="model-options" id="model-options">
-        <summary>Opciones del modelo</summary>
-        <label class="model-pick">Modelo local <input type="text" id="model" list="models" placeholder="Usar el predeterminado" autocomplete="off" spellcheck="false">
-          <datalist id="models"><option value="gemma4:e2b"><option value="gemma4:e4b"></datalist>
-        </label>
-      </details>
-      <p id="task-busy-note" class="hint" role="status" hidden>Una tarea está en curso. Las demás opciones estarán disponibles al terminar.</p>
+    <div class="fighters">
+      <article class="fighter" id="f-player" aria-label="Tú">
+        <h3 class="fname">Tú</h3>
+        <div class="meter hp" role="img" id="hp-player-meter" aria-label="Vida"><div class="fill" id="hp-player"></div></div>
+        <p class="nums"><span id="hp-player-n">100 / 100</span> de vida <span class="shield" id="shield-player" hidden>escudo</span></p>
+        <div class="meter en" role="img" id="en-player-meter" aria-label="Energía"><div class="fill" id="en-player"></div></div>
+        <p class="nums"><span id="en-player-n">30 / 50</span> de energía</p>
+      </article>
+      <p class="versus" aria-hidden="true">VS</p>
+      <article class="fighter rival" id="f-gemma" aria-label="Gemma">
+        <h3 class="fname">Gemma <span class="tag">modelo local</span></h3>
+        <div class="meter hp" role="img" id="hp-gemma-meter" aria-label="Vida"><div class="fill" id="hp-gemma"></div></div>
+        <p class="nums"><span id="hp-gemma-n">100 / 100</span> de vida <span class="shield" id="shield-gemma" hidden>escudo</span></p>
+        <div class="meter en" role="img" id="en-gemma-meter" aria-label="Energía"><div class="fill" id="en-gemma"></div></div>
+        <p class="nums"><span id="en-gemma-n">30 / 50</span> de energía</p>
+      </article>
     </div>
 
-    <div class="panel" role="tabpanel" id="panel-ask" aria-labelledby="tab-ask">
-      <div class="task-intro"><h3>Consulta tu inventario</h3><p>Pregunta con tus palabras. Gemma elegirá las herramientas para buscar datos o crear una orden.</p></div>
-      <label for="msg" class="sr-only">Tu pregunta o tarea para el agente</label>
-      <textarea id="msg" rows="3" placeholder="¿Qué quieres saber o hacer?"></textarea>
+    <p id="banner" class="banner" role="status">Empieza una batalla.</p>
+    <p id="notice" class="callout" role="alert" hidden></p>
+
+    <section class="moves" aria-labelledby="h-moves">
+      <h2 id="h-moves" class="label">Tus jugadas</h2>
+      <div id="moves" class="move-list"></div>
+    </section>
+
+    <div class="talk">
+      <label class="field" for="hint">Díselo a Gemma antes de que juegue <span class="option-hint">(opcional: es una sugerencia, no una orden)</span></label>
+      <input id="hint" type="text" maxlength="200" placeholder="Por ejemplo: «¡Cúrate ya!»" autocomplete="off">
       <div class="controls">
-        <label><input type="checkbox" id="thinking"> Razonamiento ampliado <span class="option-hint">· más lento</span></label>
-        <button class="btn btn-quiet" id="rec" type="button" aria-pressed="false" title="Extra: se graba en el navegador y Gemma lo transcribe en tu equipo: el audio no sale de él">Hablar</button>
+        <label><input type="checkbox" id="thinking"> Ver cómo piensa Gemma <span class="option-hint">· más lento</span></label>
+        <details class="model-options" id="model-options">
+          <summary>Modelo</summary>
+          <label class="model-pick">Modelo local <input type="text" id="model" list="models" placeholder="Usar el predeterminado" autocomplete="off" spellcheck="false">
+            <datalist id="models"><option value="gemma4:e2b"><option value="gemma4:e4b"></datalist>
+          </label>
+        </details>
         <span class="spacer"></span>
-        <button class="btn" id="cancel" type="button" hidden>Cancelar</button>
-        <button class="btn btn-primary" id="send" type="button">Preguntar <kbd aria-hidden="true">Ctrl ⏎</kbd></button>
-      </div>
-
-      <p id="voice-note" class="hint" role="status" hidden></p>
-
-      <details class="examples" id="examples" open>
-        <summary>Ejemplos</summary>
-        <ul class="ex-list" id="chips"></ul>
-        <p class="ex-note">Trampas: buscan provocar una herramienta de más.</p>
-        <ul class="ex-list trap" id="chips-trap"></ul>
-      </details>
-    </div>
-
-    <div class="panel receipt" role="tabpanel" id="panel-receipt" aria-labelledby="tab-receipt" hidden>
-      <div class="task-intro"><h3>Comprueba una boleta</h3><p>Pega el texto y revisa sus productos e importes. Esta tarea no registra ventas ni cambia el inventario.</p></div>
-      <label for="receipt-text" class="sr-only">Texto de la boleta</label>
-      <textarea id="receipt-text" rows="6" placeholder="Pega aquí el texto de una boleta o factura…"></textarea>
-      <div class="controls">
-        <button class="link" id="receipt-ex1" type="button">Ejemplo que cuadra</button>
-        <button class="link" id="receipt-ex2" type="button">Ejemplo con delivery</button>
-        <span class="spacer"></span>
-        <button class="btn btn-primary" id="receipt-read" type="button">Leer boleta</button>
+        <button class="btn" id="summary" type="button" hidden>Resumen de Gemma</button>
+        <button class="btn btn-primary" id="new" type="button">Nueva batalla</button>
       </div>
     </div>
-
-    <div class="panel image" role="tabpanel" id="panel-image" aria-labelledby="tab-image" hidden>
-      <div class="task-intro"><h3>Dale forma a una idea</h3><p>Describe una escena o un objeto. Gemma crea un dibujo vectorial sencillo, no una fotografía.</p></div>
-      <label for="image-text" class="sr-only">Qué quieres dibujar</label>
-      <textarea id="image-text" rows="2" maxlength="300" placeholder="Describe qué dibujar…"></textarea>
-      <label class="image-style">Estilo
-        <select id="image-style">
-          <option value="ILLUSTRATION">Ilustración</option>
-          <option value="ICON">Icono</option>
-          <option value="DIAGRAM">Diagrama</option>
-        </select>
-      </label>
-      <p class="hint style-help" id="image-style-help">Una escena con un protagonista y un fondo sencillo.</p>
-      <p class="task-footnote">Los ejemplos guardados de ilustración son instantáneos. Un dibujo nuevo puede tardar de 1 a 2 minutos.</p>
-      <div class="controls">
-        <button class="link" id="image-ex1" type="button">Los Andes de Ayacucho</button>
-        <button class="link" id="image-ex2" type="button">Inventario con stock bajo</button>
-        <button class="link" id="image-ex3" type="button">IA sin internet</button>
-        <span class="spacer"></span>
-        <button class="btn" id="image-cancel" type="button" hidden>Cancelar</button>
-        <button class="btn btn-primary" id="image-draw" type="button">Dibujar</button>
-      </div>
-    </div>
-
-    <div id="result" tabindex="-1" aria-busy="false"></div>
-    <div id="live" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
   </section>
 
-  <aside class="ledger" aria-label="Base de datos local">
-    <section aria-labelledby="h-prod">
-      <div class="step"><span class="step-n" aria-hidden="true">A</span><h2 id="h-prod">Inventario</h2></div>
-      <div id="products" class="empty">Cargando…</div>
-      <p class="note">Las órdenes registran el pedido; el stock no cambia.</p>
+  <aside class="side" aria-label="Lo que ocurre">
+    <section class="panel" aria-labelledby="h-gemma">
+      <h2 id="h-gemma" class="label">Lo que hace Gemma</h2>
+      <div id="gemma-panel">
+        <p class="empty">Cuando sea su turno verás aquí qué herramientas llama, en orden, y si el servidor se lo permite.</p>
+      </div>
     </section>
-    <section aria-labelledby="h-ord">
-      <div class="step"><span class="step-n" aria-hidden="true">B</span><h2 id="h-ord">Órdenes de reposición</h2></div>
-      <div id="orders" class="empty">Cargando…</div>
+    <section class="panel" aria-labelledby="h-log">
+      <h2 id="h-log" class="label">Registro de la batalla</h2>
+      <ol id="events" class="events"><li class="empty">Todavía no hay jugadas.</li></ol>
+    </section>
+    <section class="panel" id="summary-panel" aria-labelledby="h-sum" hidden>
+      <h2 id="h-sum" class="label">Resumen (salida estructurada)</h2>
+      <div id="summary-card"></div>
     </section>
   </aside>
 </main>
 
-<script src="app.js?v=9" defer></script>
+<div id="live" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+<script src="app.js?v=10" defer></script>
 </body>
 </html>

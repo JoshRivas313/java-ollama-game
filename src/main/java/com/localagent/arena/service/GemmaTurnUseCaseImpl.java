@@ -42,7 +42,7 @@ public class GemmaTurnUseCaseImpl implements GemmaTurnUseCase {
     }
 
     static String prompt(String hint) {
-        String base = "Es tu turno, Gemma. Consulta cómo va la batalla y haz UNA jugada.";
+        String base = "Es tu turno, Gemma. Llama a getBattleState y después llama a la herramienta de tu jugada (attack, heal o guard).";
         if (hint == null || hint.isBlank()) {
             return base;
         }
