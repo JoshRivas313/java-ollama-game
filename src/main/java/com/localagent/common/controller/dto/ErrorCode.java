@@ -15,7 +15,7 @@ public enum ErrorCode {
     PAYLOAD_TOO_LARGE,
 
     // Reglas de negocio
-    PRODUCT_NOT_FOUND,
+    BATTLE_NOT_FOUND,
     BUSINESS_RULE_VIOLATION,
 
     // Agente y modelo local

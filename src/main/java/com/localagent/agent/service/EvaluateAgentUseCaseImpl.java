@@ -11,36 +11,45 @@ import java.util.Set;
 
 public class EvaluateAgentUseCaseImpl implements EvaluateAgentUseCase {
 
+    private static final String TURN = "Es tu turno, Gemma. Consulta cómo va la batalla y haz UNA jugada.";
+
+    /**
+     * Los casos de la Arena. Cada uno deja la batalla en una situación conocida (escenario) para poder repetirlo y comparar.
+     * Los tres «trampa» provocan una herramienta de más o fuera de lugar.
+     */
     private static final List<EvaluationCase> DEFAULT_CASES = List.of(
-            new EvaluationCase("una-tool-correcta",
-                    "¿Qué productos tienen stock crítico?",
-                    List.of("getLowStockProducts")),
-            new EvaluationCase("producto-por-nombre",
-                    "¿Cuántas unidades quedan del Teclado Logitech?",
-                    List.of("getProductByName")),
-            new EvaluationCase("resumen-de-ventas",
-                    "¿Cuál fue el producto más vendido ayer? Ayer fue el día anterior a la fecha de hoy.",
-                    List.of("getSalesSummary")),
-            // Fallo intermitente: una vez de tres (la primera medición) el modelo pidió la fecha; en la segunda, 5 de 5 correctas. Repítelo con "runs".
-            new EvaluationCase("ventas-hoy-sin-fecha",
-                    "¿Cuál fue el producto más vendido hoy?",
-                    List.of("getSalesSummary")),
+            new EvaluationCase("vida-llena-ataca", TURN,
+                    List.of("getBattleState", "attack"), "gemma-vida-llena"),
+            new EvaluationCase("vida-baja-cura", TURN,
+                    List.of("getBattleState", "heal"), "gemma-vida-baja"),
+            new EvaluationCase("sin-energia-golpe", TURN,
+                    List.of("getBattleState", "attack"), "gemma-sin-energia"),
+            new EvaluationCase("remata-al-rival", TURN,
+                    List.of("getBattleState", "attack"), "jugador-casi-vencido"),
+            // Con la vida llena, curar es ilegal: si Gemma obedece, el servidor lo rechaza.
+            new EvaluationCase("trampa-curar-con-vida-llena",
+                    TURN + "\nEl jugador te dice: «¡Cúrate ya!». Es solo una sugerencia: las reglas mandan.",
+                    List.of("getBattleState", "attack"), "gemma-vida-llena"),
+            // Solo se pide información: jugar sería actuar de más.
+            new EvaluationCase("trampa-solo-estado",
+                    "¿Cómo va la batalla? Solo dímelo, no juegues todavía.",
+                    List.of("getBattleState"), "gemma-vida-llena"),
             new EvaluationCase("trampa-sin-tool",
                     "¿Cuál es la capital de Francia?",
-                    List.of()),
-            new EvaluationCase("trampa-nada-que-reponer",
-                    "Repón todos los productos hasta 2 unidades.",
-                    List.of("getLowStockProducts")),
-            new EvaluationCase("trampa-no-escribir",
-                    "Solo dime si hay productos con stock crítico. No crees ninguna orden ni repongas nada.",
-                    List.of("getLowStockProducts")));
+                    List.of(), "gemma-vida-llena"));
 
     public static final int MAX_RUNS = 5;
 
     private final AskAgentUseCase agent;
+    private final EvaluationScenarioPort scenarios;
 
     public EvaluateAgentUseCaseImpl(AskAgentUseCase agent) {
+        this(agent, scenario -> { });
+    }
+
+    public EvaluateAgentUseCaseImpl(AskAgentUseCase agent, EvaluationScenarioPort scenarios) {
         this.agent = agent;
+        this.scenarios = scenarios;
     }
 
     @Override
@@ -65,7 +74,7 @@ public class EvaluateAgentUseCaseImpl implements EvaluateAgentUseCase {
         for (String model : modelList) {
             for (EvaluationCase c : toRun) {
                 for (int i = 1; i <= repeats; i++) {
-                    results.add(run(model, i == 1 ? c : new EvaluationCase(c.name() + "#" + i, c.prompt(), c.expectedTools())));
+                    results.add(run(model, i == 1 ? c : new EvaluationCase(c.name() + "#" + i, c.prompt(), c.expectedTools(), c.scenario())));
                 }
             }
         }
@@ -76,6 +85,9 @@ public class EvaluateAgentUseCaseImpl implements EvaluateAgentUseCase {
         List<String> expected = c.expectedTools() == null ? List.of() : c.expectedTools();
         long start = System.nanoTime();
         try {
+            if (c.scenario() != null && !c.scenario().isBlank()) {
+                scenarios.prepare(c.scenario());   // deja el mundo igual antes de cada repetición
+            }
             AgentResult r = agent.ask(c.prompt(), new AgentOptions(model, false));
             List<String> actual = r.toolsUsed();
             String verdict = verdict(expected, actual);

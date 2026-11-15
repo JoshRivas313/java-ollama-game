@@ -7,7 +7,7 @@ import com.localagent.common.service.ModelBusyException;
 import com.localagent.common.service.ModelNotAllowedException;
 import com.localagent.common.service.ModelUnavailableException;
 import com.localagent.common.model.DomainException;
-import com.localagent.inventory.model.ProductNotFoundException;
+import com.localagent.arena.model.BattleNotFoundException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
@@ -38,9 +38,9 @@ public class GlobalExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
-    @ExceptionHandler(ProductNotFoundException.class)
-    ResponseEntity<ErrorResponse> notFound(ProductNotFoundException e) {
-        return build(HttpStatus.NOT_FOUND, ErrorCode.PRODUCT_NOT_FOUND, e.getMessage());
+    @ExceptionHandler(BattleNotFoundException.class)
+    ResponseEntity<ErrorResponse> notFound(BattleNotFoundException e) {
+        return build(HttpStatus.NOT_FOUND, ErrorCode.BATTLE_NOT_FOUND, e.getMessage());
     }
 
     /**

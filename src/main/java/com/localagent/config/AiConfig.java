@@ -1,8 +1,6 @@
 package com.localagent.config;
 
-import com.localagent.inventory.tools.InventoryTools;
-import com.localagent.restock.tools.RestockTools;
-import com.localagent.sales.tools.SalesTools;
+import com.localagent.arena.tools.ArenaTools;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -12,9 +10,8 @@ public class AiConfig {
 
     /** Único punto donde se decide qué tools puede ver el modelo. */
     @Bean
-    ChatClient toolChatClient(ChatClient.Builder builder, InventoryTools inventory, SalesTools sales,
-                              RestockTools restock) {
-        return builder.clone().defaultTools(inventory, sales, restock).build();
+    ChatClient toolChatClient(ChatClient.Builder builder, ArenaTools arena) {
+        return builder.clone().defaultTools(arena).build();
     }
 
     /** Cliente sin tools: solo convierte la respuesta final a un objeto tipado. */

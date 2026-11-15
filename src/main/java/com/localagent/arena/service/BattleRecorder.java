@@ -1,0 +1,22 @@
+package com.localagent.arena.service;
+
+import com.localagent.arena.model.Battle;
+import com.localagent.arena.model.Side;
+
+import java.time.Clock;
+import java.time.LocalDateTime;
+
+/** Guarda el resultado una sola vez, justo cuando la batalla termina. */
+final class BattleRecorder {
+
+    private BattleRecorder() {
+    }
+
+    static void recordIfOver(Battle battle, BattleResultPort results, Clock clock) {
+        if (!battle.over()) {
+            return;
+        }
+        results.save(new BattleRecord(battle.winner().name(), battle.round(), battle.fighter(Side.PLAYER).hp(),
+                battle.fighter(Side.GEMMA).hp(), LocalDateTime.now(clock)));
+    }
+}

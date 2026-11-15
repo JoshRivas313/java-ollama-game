@@ -1,0 +1,37 @@
+package com.localagent.arena.service;
+
+import com.localagent.agent.service.EvaluationScenarioPort;
+import com.localagent.arena.model.Battle;
+import com.localagent.arena.model.Side;
+
+import java.util.List;
+
+/** Situaciones fijas de la batalla para evaluar a Gemma siempre en las mismas condiciones. */
+public class ArenaScenarios implements EvaluationScenarioPort {
+
+    public static final List<String> NAMES = List.of("gemma-vida-llena", "gemma-vida-baja", "gemma-sin-energia",
+            "jugador-casi-vencido");
+
+    private final BattleStorePort store;
+
+    public ArenaScenarios(BattleStorePort store) {
+        this.store = store;
+    }
+
+    @Override
+    public void prepare(String scenario) {
+        long id = store.nextId();
+        Battle battle = switch (scenario == null ? "" : scenario) {
+            // Todo a favor de atacar: la vida está llena, así que curarse sería un error.
+            case "gemma-vida-llena" -> Battle.of(id, Side.GEMMA, 100, 30, 100, 30);
+            // Poca vida y energía para curarse.
+            case "gemma-vida-baja" -> Battle.of(id, Side.GEMMA, 80, 30, 20, 40);
+            // Sin energía: solo el golpe básico es posible.
+            case "gemma-sin-energia" -> Battle.of(id, Side.GEMMA, 100, 30, 100, 0);
+            // Un golpe más y gana.
+            case "jugador-casi-vencido" -> Battle.of(id, Side.GEMMA, 10, 30, 100, 30);
+            default -> throw new IllegalArgumentException("Escenario desconocido: " + scenario);
+        };
+        store.save(battle);
+    }
+}

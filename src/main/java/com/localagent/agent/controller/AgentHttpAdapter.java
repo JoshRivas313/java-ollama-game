@@ -43,7 +43,6 @@ import java.util.concurrent.Executors;
 @Tag(name = "Agente", description = "Consultas en lenguaje natural resueltas por Gemma local con tools Java")
 public class AgentHttpAdapter {
 
-    private static final String RESTOCK_TOOL = "createRestockOrder";
     /** El modelo local puede tardar minutos; coincide con el margen de lectura hacia Ollama. */
     private static final long STREAM_TIMEOUT_MS = 600_000;
 
@@ -105,17 +104,6 @@ public class AgentHttpAdapter {
         }
     }
 
-    @Operation(summary = "Pedir una acción de reposición",
-            description = "Igual que /query, pero responde 201 cuando el agente realmente creó una orden de "
-                    + "reposición (modifica la base de datos).")
-    @PostMapping("/actions/restock")
-    public ResponseEntity<AgentResponse<Map<String, Object>>> restock(
-            @Valid @RequestBody AgentQueryRequest request) {
-        AgentResult result = ask(request);
-        boolean created = result.data().containsKey(RESTOCK_TOOL);
-        return ResponseEntity.status(created ? HttpStatus.CREATED : HttpStatus.OK).body(toResponse(result));
-    }
-
     @Operation(summary = "Estado del modelo local",
             description = "READY si Ollama responde y el modelo está descargado; UNAVAILABLE en otro caso.")
     @GetMapping("/status")
@@ -140,7 +128,7 @@ public class AgentHttpAdapter {
     public EvaluationReportResponse evaluate(@Valid @RequestBody(required = false) EvaluateRequest request) {
         List<EvaluationCase> cases = request == null || request.cases() == null ? null
                 : request.cases().stream()
-                .map(c -> new EvaluationCase(c.name(), c.prompt(), c.expectedTools())).toList();
+                .map(c -> new EvaluationCase(c.name(), c.prompt(), c.expectedTools(), c.scenario())).toList();
         return EvaluationReportResponse.from(evaluateAgent.evaluate(cases, request == null ? null : request.models(),
                 request == null || request.runs() == null ? 1 : request.runs()));
     }
@@ -151,9 +139,6 @@ public class AgentHttpAdapter {
     }
 
     private AgentResponse<Map<String, Object>> toResponse(AgentResult r) {
-        return new AgentResponse<>(r.success(), r.message(), r.intent() == null ? null : r.intent().name(),
-                r.model(), r.thinking(), r.toolsUsed(), r.executionTimeMs(), r.data(), r.toolErrors(),
-                r.toolCalls().stream().map(c -> new AgentResponse.ToolCall(c.tool(), c.atMs(), c.failed())).toList(),
-                UsageViews.tokens(r.tokens()), UsageViews.cost(costs, r.tokens(), r.executionTimeMs()));
+        return AgentResponse.from(r, costs);
     }
 }

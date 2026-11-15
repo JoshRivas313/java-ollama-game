@@ -1,52 +1,47 @@
 package com.localagent.config;
 
-import com.localagent.agent.service.AskAgentUseCase;
-import com.localagent.restock.service.CreateRestockOrderUseCase;
-import com.localagent.agent.service.EvaluateAgentUseCase;
-import com.localagent.inventory.service.GetLowStockProductsUseCase;
-import com.localagent.inventory.service.GetProductUseCase;
-import com.localagent.restock.service.GetRestockOrdersUseCase;
-import com.localagent.sales.service.GetSalesSummaryUseCase;
 import com.localagent.agent.service.AgentTracePort;
 import com.localagent.agent.service.AiModelPort;
-import com.localagent.inventory.service.ProductPersistencePort;
-import com.localagent.restock.service.RestockOrderPersistencePort;
-import com.localagent.sales.service.SalePersistencePort;
+import com.localagent.agent.service.AskAgentUseCase;
 import com.localagent.agent.service.AskAgentUseCaseImpl;
-import com.localagent.restock.service.CreateRestockOrderUseCaseImpl;
+import com.localagent.agent.service.EvaluateAgentUseCase;
 import com.localagent.agent.service.EvaluateAgentUseCaseImpl;
-import com.localagent.inventory.service.GetLowStockProductsUseCaseImpl;
-import com.localagent.inventory.service.GetProductUseCaseImpl;
-import com.localagent.restock.service.GetRestockOrdersUseCaseImpl;
-import com.localagent.sales.service.GetSalesSummaryUseCaseImpl;
+import com.localagent.agent.service.EvaluationScenarioPort;
+import com.localagent.arena.service.ArenaScenarios;
+import com.localagent.arena.service.BattleNarratorPort;
+import com.localagent.arena.service.BattleResultPort;
+import com.localagent.arena.service.BattleStorePort;
+import com.localagent.arena.service.BattleSummaryUseCase;
+import com.localagent.arena.service.BattleSummaryUseCaseImpl;
+import com.localagent.arena.service.BattleUseCase;
+import com.localagent.arena.service.BattleUseCaseImpl;
+import com.localagent.arena.service.GemmaActionsUseCase;
+import com.localagent.arena.service.GemmaActionsUseCaseImpl;
+import com.localagent.arena.service.GemmaTurnUseCase;
+import com.localagent.arena.service.GemmaTurnUseCaseImpl;
 import com.localagent.common.service.CostEstimator;
 import com.localagent.common.service.ModelGate;
-import com.localagent.image.service.CreateImageUseCase;
-import com.localagent.image.service.ImageJobUseCase;
-import com.localagent.image.service.ImageJobService;
-import com.localagent.image.service.ImageDrawerPort;
-import com.localagent.image.service.CreateImageUseCaseImpl;
-import com.localagent.voice.service.TranscribeAudioUseCase;
-import com.localagent.voice.service.SpeechTranscriberPort;
-import com.localagent.voice.service.TranscribeAudioUseCaseImpl;
-import com.localagent.receipt.service.ReadReceiptUseCaseImpl;
-import com.localagent.receipt.service.ReceiptExtractorPort;
-import com.localagent.receipt.service.ReadReceiptUseCase;
 import com.localagent.common.service.ModelPolicy;
+import com.localagent.image.service.CreateImageUseCase;
+import com.localagent.image.service.CreateImageUseCaseImpl;
+import com.localagent.image.service.ImageDrawerPort;
+import com.localagent.image.service.ImageJobService;
+import com.localagent.image.service.ImageJobUseCase;
+import com.localagent.voice.service.SpeechTranscriberPort;
+import com.localagent.voice.service.TranscribeAudioUseCase;
+import com.localagent.voice.service.TranscribeAudioUseCaseImpl;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.transaction.PlatformTransactionManager;
 
 import java.time.Clock;
 import java.util.HashSet;
 import java.util.Set;
 
-/** Registra los casos de uso como beans; así la capa application queda libre de Spring. */
+/** Registra los casos de uso como beans; así la capa de servicios queda libre de Spring. */
 @Configuration
-@EnableConfigurationProperties({RestockProperties.class, StoreProperties.class, PricingProperties.class, AgentModelProperties.class,
-        AgentConcurrencyProperties.class})
+@EnableConfigurationProperties({PricingProperties.class, AgentModelProperties.class, AgentConcurrencyProperties.class})
 public class UseCaseConfig {
 
     @Bean
@@ -74,16 +69,10 @@ public class UseCaseConfig {
         return new ModelGate(concurrency.maxConcurrent(), concurrency.queueWait());
     }
 
+    /** Sin transacción a propósito: la llamada al modelo dura segundos y no debe retener la única conexión de SQLite. */
     @Bean
     AskAgentUseCase askAgentUseCase(AiModelPort model, AgentTracePort trace, ModelPolicy modelPolicy, ModelGate gate) {
         return new AskAgentUseCaseImpl(model, trace, modelPolicy, gate);
-    }
-
-    /** Sin transacción a propósito: igual que AskAgentUseCase, no debe retener la única conexión mientras espera al modelo. */
-    @Bean
-    ReadReceiptUseCase readReceiptUseCase(ReceiptExtractorPort extractor, ProductPersistencePort products,
-                                          ModelPolicy modelPolicy, ModelGate gate) {
-        return new ReadReceiptUseCaseImpl(extractor, products, modelPolicy, gate);
     }
 
     /** Sin transacción a propósito: no toca la base y no debe retener la única conexión mientras espera al modelo. */
@@ -107,40 +96,38 @@ public class UseCaseConfig {
         return new ImageJobService(createImage, java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor(), 20);
     }
 
+    // ---------- Arena ----------
+
     @Bean
-    EvaluateAgentUseCase evaluateAgentUseCase(AskAgentUseCase askAgent) {
-        return new EvaluateAgentUseCaseImpl(askAgent);
+    BattleUseCase battleUseCase(BattleStorePort store, BattleResultPort results, Clock clock) {
+        return new BattleUseCaseImpl(store, results, clock);
+    }
+
+    /** Lo que ejecutan las herramientas de Gemma. */
+    @Bean
+    GemmaActionsUseCase gemmaActionsUseCase(BattleStorePort store, BattleResultPort results, Clock clock) {
+        return new GemmaActionsUseCaseImpl(store, results, clock);
     }
 
     @Bean
-    GetProductUseCase getProductUseCase(ProductPersistencePort products, PlatformTransactionManager tm) {
-        return TransactionalUseCases.readOnly(GetProductUseCase.class, new GetProductUseCaseImpl(products), tm);
+    GemmaTurnUseCase gemmaTurnUseCase(AskAgentUseCase askAgent, BattleStorePort store) {
+        return new GemmaTurnUseCaseImpl(askAgent, store);
+    }
+
+    /** Sin transacción a propósito: espera al modelo y no debe retener la única conexión de SQLite. */
+    @Bean
+    BattleSummaryUseCase battleSummaryUseCase(BattleNarratorPort narrator, BattleStorePort store, ModelPolicy modelPolicy,
+                                              ModelGate gate) {
+        return new BattleSummaryUseCaseImpl(narrator, store, modelPolicy, gate);
     }
 
     @Bean
-    GetLowStockProductsUseCase getLowStockProductsUseCase(ProductPersistencePort products, PlatformTransactionManager tm) {
-        return TransactionalUseCases.readOnly(GetLowStockProductsUseCase.class, new GetLowStockProductsUseCaseImpl(products), tm);
+    EvaluationScenarioPort evaluationScenarioPort(BattleStorePort store) {
+        return new ArenaScenarios(store);
     }
 
     @Bean
-    GetSalesSummaryUseCase getSalesSummaryUseCase(SalePersistencePort sales, ProductPersistencePort products,
-                                                  StoreProperties store, PlatformTransactionManager tm) {
-        return TransactionalUseCases.readOnly(GetSalesSummaryUseCase.class,
-                new GetSalesSummaryUseCaseImpl(sales, products, store.currency()), tm);
-    }
-
-    @Bean
-    CreateRestockOrderUseCase createRestockOrderUseCase(RestockOrderPersistencePort orders,
-                                                        ProductPersistencePort products, Clock clock,
-                                                        RestockProperties limits, PlatformTransactionManager tm) {
-        return TransactionalUseCases.readWrite(CreateRestockOrderUseCase.class,
-                new CreateRestockOrderUseCaseImpl(orders, products, clock, limits.toPolicy()), tm);
-    }
-
-    @Bean
-    GetRestockOrdersUseCase getRestockOrdersUseCase(RestockOrderPersistencePort orders,
-                                                    ProductPersistencePort products, PlatformTransactionManager tm) {
-        return TransactionalUseCases.readOnly(GetRestockOrdersUseCase.class,
-                new GetRestockOrdersUseCaseImpl(orders, products), tm);
+    EvaluateAgentUseCase evaluateAgentUseCase(AskAgentUseCase askAgent, EvaluationScenarioPort scenarios) {
+        return new EvaluateAgentUseCaseImpl(askAgent, scenarios);
     }
 }

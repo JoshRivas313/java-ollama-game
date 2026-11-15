@@ -42,6 +42,10 @@ public record EvaluateRequest(
             @Schema(description = "Tools que debería usar; lista vacía = ninguna", example = "[]")
             @NotNull(message = "expectedTools es obligatorio (usa [] si no debería usar ninguna)")
             @Size(max = 4, message = "expectedTools admite como máximo 4 herramientas")
-            List<@NotBlank(message = "el nombre de la herramienta no puede estar vacío") String> expectedTools) {
+            List<@NotBlank(message = "el nombre de la herramienta no puede estar vacío") String> expectedTools,
+
+            @Schema(description = "Situación en la que se deja la batalla antes del caso (por ejemplo gemma-vida-llena); opcional",
+                    example = "gemma-vida-llena", nullable = true)
+            @Size(max = 64, message = "scenario admite como máximo 64 caracteres") String scenario) {
     }
 }
