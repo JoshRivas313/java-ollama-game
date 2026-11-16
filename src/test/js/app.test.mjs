@@ -187,11 +187,12 @@ test("jugar manda tu jugada y después le da el turno a Gemma viendo cada paso",
   assert.equal(app.$("hp-player").style.width, "70%", "se dibuja cómo quedó la batalla tras el turno de Gemma");
   assert.equal(app.$("banner").textContent, "Ronda 2 · tu turno");
   const panel = app.$("gemma-panel");
-  assert.match(panel.textContent, /¡Toma esto!/);
   assert.match(panel.textContent, /→ getBattleState\(\)\s+✓/);
   assert.match(panel.textContent, /→ attack\(\)\s+✓/);
   assert.match(panel.textContent, /gemma4:e2b/);
   assert.match(panel.textContent, /9\.0 s · 1700 tokens/);
+  assert.match(panel.textContent, /entrada/);
+  assert.match(panel.textContent, /salida/);
   assert.ok(buttons(app).some((b) => !b.disabled), "al volver a ser tu turno, las jugadas se vuelven a encender");
 });
 
@@ -211,26 +212,24 @@ test("una jugada ilegal muestra el motivo del servidor y sigue siendo tu turno",
   assert.equal(buttons(app)[0].disabled, false);
 });
 
-test("cada «no» del servidor a Gemma se ve con su razón y la herramienta tachada", async () => {
+test("cada «no» del servidor a Gemma se ve en el JSON de salida y la herramienta sale tachada", async () => {
   const done = battle({ events: [{ round: 1, actor: "GEMMA", skipped: true, text: "Gemma pierde el turno: no logró elegir una jugada válida" }] });
+  const debug = { toolCalls: [{ tool: "getBattleState", arguments: {}, result: {} }, { tool: "heal", arguments: {}, result: { error: "La vida ya está completa (100/100): curar no sirve de nada" } }] };
   const app = load({ fetchImpl: backend({
     "GET /api/arena/battles/current": json(battle()),
     "POST /api/arena/battles/current/player-move": json(battle({ turn: "GEMMA" })),
     "POST /api/arena/battles/current/gemma-turn/stream": sse([["result", turnResult(done, {
-      success: false, message: "Me curo.", errors: ["heal: La vida ya está completa (100/100): curar no sirve de nada"],
+      success: false, message: "Me curo.", errors: ["heal: La vida ya está completa (100/100): curar no sirve de nada"], debug,
       toolCalls: [{ tool: "getBattleState", atMs: 2000, failed: false }, { tool: "heal", atMs: 4000, failed: true }] }, true)]]),
   }) });
   await tick();
 
   await buttons(app)[2].onclick();
 
-  const panel = app.$("gemma-panel"), verdict = app.$("verdict");
-  assert.match(verdict.textContent, /✗ El servidor dijo no: La vida ya está completa/);
-  assert.doesNotMatch(verdict.textContent, /dijo no: heal:/, "se quita el nombre de la herramienta delante del motivo");
-  assert.match(panel.textContent, /→ heal\(\)\s+✗/);
+  const panel = app.$("gemma-panel");
+  assert.match(panel.textContent, /→ heal\(\)\s+✗ el servidor dijo no/);
+  assert.match(panel.textContent, /"error": "La vida ya está completa/, "el motivo sale en el JSON que vuelve a Gemma");
   assert.ok(all(panel).some((n) => n.className === "tcall failed"), "la herramienta rechazada se marca");
-  assert.match(verdict.textContent, /perdió el turno/);
-  assert.equal(verdict.hidden, false);
 });
 
 test("el razonamiento y el modelo elegido viajan en la petición del turno", async () => {
@@ -588,31 +587,6 @@ test("las pestañas muestran una sola vista y se recorren con las flechas", asyn
   assert.equal(app.$("tab-play").__focused, true);
 });
 
-test("la franja de pruebas se enciende con lo que Gemma hizo de verdad", async () => {
-  const history = { yourWins: 3, rivalWins: 1, source: "SQLite" };
-  const app = load({ fetchImpl: backend({
-    "GET /api/arena/battles/current": json(battle()),
-    "POST /api/arena/battles/current/player-move": json(battle({ turn: "GEMMA" })),
-    "POST /api/arena/battles/current/gemma-turn/stream": sse([["result", turnResult(battle(), { thinking: "Pienso.", data: { getBattleState: { history } } })]]),
-  }) });
-  await tick();
-
-  await buttons(app)[0].onclick();
-
-  assert.equal(app.$("p-reason").className, "proof-item on");
-  assert.equal(app.$("p-tool").className, "proof-item on");
-  assert.match(app.$("p-tool-text").textContent, /llamó getBattleState\(\) → attack\(\)/);
-  assert.equal(app.$("p-data").className, "proof-item on");
-  assert.match(app.$("p-data-text").textContent, /Gemma 3 victorias · tú 1/);
-});
-
-test("sin red la prueba «Sin internet» se enciende", async () => {
-  const app = load({ onLine: false, fetchImpl: backend() });
-  await tick();
-  assert.equal(app.$("p-local").className, "proof-item on");
-  assert.match(app.$("p-local-text").textContent, /sin red: Gemma sigue jugando/);
-});
-
 test("la terminal enseña el JSON de cada llamada como texto y no como HTML", async () => {
   const debug = { toolCalls: [{ tool: "getBattleState", arguments: {}, result: { nota: "<b>x</b>" } }, { tool: "attack", arguments: { move: "golpe" }, result: "ok" }] };
   const app = load({ fetchImpl: backend({
@@ -623,21 +597,10 @@ test("la terminal enseña el JSON de cada llamada como texto y no como HTML", as
   await tick();
   await buttons(app)[0].onclick();
   const t = app.$("gemma-panel").textContent;
-  assert.ok(t.includes('attack({"move":"golpe"})'), "la terminal muestra la llamada con sus argumentos");
+  assert.match(t, /→ attack\(\)\s+✓/);
+  assert.match(t, /entrada[\s\S]*"move": "golpe"/, "el JSON de entrada lleva los argumentos que escribió el modelo");
+  assert.match(t, /salida/);
   assert.match(t, /"nota": "<b>x<\/b>"/, "lo que escribe el modelo se muestra literal");
-});
-
-test("el veredicto dice qué aplicó Java y, si hay tarifas, el costo estimado del turno", async () => {
-  const done = battle({ events: [{ round: 1, actor: "GEMMA", move: "GOLPE", amount: 15, skipped: false, text: "Gemma usa Golpe: 15 de daño a Tú" }] });
-  const app = load({ fetchImpl: backend({
-    "GET /api/arena/battles/current": json(battle()),
-    "POST /api/arena/battles/current/player-move": json(battle({ turn: "GEMMA" })),
-    "POST /api/arena/battles/current/gemma-turn/stream": sse([["result", turnResult(done, { cost: { currency: "USD", local: 0.0001, cloud: 0.002, estimated: true } })]]),
-  }) });
-  await tick();
-  await buttons(app)[0].onclick();
-  assert.match(app.$("verdict").textContent, /✓ Java aplicó: Gemma usa Golpe: 15 de daño a Tú/);
-  assert.match(app.$("verdict").textContent, /Costo estimado de este turno: tu laptop USD 0\.00010 · la nube USD 0\.0020 \(estimación/);
 });
 
 test("elegir el modelo grande cambia el aspecto de Gemma", async () => {

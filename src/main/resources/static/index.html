@@ -6,7 +6,7 @@
 <title>Arena · Gemma local</title>
 <meta name="description" content="Una batalla por turnos contra Gemma, un modelo de IA que corre en tu laptop sin internet: ella elige su jugada con herramientas Java y el servidor decide si se puede.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2314121f'/%3E%3Cpath d='M16 4 6 8v8c0 6 4 10 10 12 6-2 10-6 10-12V8z' fill='%23ffb23e'/%3E%3Cpath d='M16 9v14M10 14h12' stroke='%2314121f' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="app.css?v=23">
+<link rel="stylesheet" href="app.css?v=24">
 </head>
 <body>
 <a class="skip" href="#main">Saltar al contenido</a>
@@ -220,19 +220,9 @@
 
       <aside class="code-side" aria-label="Lo que pasa en el código, en vivo">
         <section class="panel live-panel" aria-labelledby="h-gemma">
-          <h2 id="h-gemma" class="label">En vivo · el código</h2>
+          <h2 id="h-gemma" class="label">Métodos que llama Gemma · JSON de entrada y salida</h2>
           <div id="gemma-panel" class="term">
-            <p class="term-empty">$ esperando el turno de Gemma…</p>
-          </div>
-          <div id="verdict" class="verdict" hidden></div>
-          <div class="checklist">
-            <h3 class="check-title">Qué demostró el último turno</h3>
-            <ul class="proof" id="proof">
-              <li class="proof-item" id="p-local"><span class="p-dot" aria-hidden="true"></span><span class="p-title">Sin internet</span><span class="p-text" id="p-local-text">comprobando…</span></li>
-              <li class="proof-item" id="p-tool"><span class="p-dot" aria-hidden="true"></span><span class="p-title">Eligió una herramienta</span><span class="p-text" id="p-tool-text">todavía no ha jugado</span></li>
-              <li class="proof-item" id="p-data"><span class="p-dot" aria-hidden="true"></span><span class="p-title">Leyó datos reales (SQLite)</span><span class="p-text" id="p-data-text">todavía no ha jugado</span></li>
-              <li class="proof-item" id="p-reason"><span class="p-dot" aria-hidden="true"></span><span class="p-title">Razonó</span><span class="p-text" id="p-reason-text">no pedido: actívalo en ⚙ Opciones › «Ver cómo piensa»</span></li>
-            </ul>
+            <p class="term-empty">Cuando Gemma juegue verás aquí, en vivo, cada método Java que llama con el JSON que entra y el JSON que sale.</p>
           </div>
         </section>
         <section class="panel" id="summary-panel" aria-labelledby="h-sum" hidden>
@@ -294,6 +284,6 @@
 </main>
 
 <div id="live" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
-<script src="app.js?v=22" defer></script>
+<script src="app.js?v=23" defer></script>
 </body>
 </html>

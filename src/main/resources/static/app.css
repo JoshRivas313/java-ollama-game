@@ -593,3 +593,11 @@
   .live-panel .p-dot { border-color: #8a82b3; }
   .live-panel .proof-item.on .p-dot { background: #4fd8c4; border-color: #4fd8c4; }
   .live-panel .proof-item.on .p-title::after { content: ""; }
+
+  /* El código (métodos y JSON) a la izquierda y el juego a la derecha; en pantallas estrechas, primero el juego */
+  @media (min-width: 901px) {
+    .play-grid { grid-template-columns: minmax(340px, 1fr) minmax(0, 1.5fr); }
+    .code-side { order: -1; }
+  }
+  .io-label { margin: var(--s-1) 0 2px; font: 700 .6875rem/1.2 var(--font-mono); text-transform: uppercase; letter-spacing: .06em; color: #b3acd0; }
+  .tcall .json { max-height: 260px; }

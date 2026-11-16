@@ -130,7 +130,6 @@
       announce(online ? "Hay red de nuevo. Gemma no la necesita." : "Sin internet. Gemma sigue jugando en local.");
     }
     wasOnline = online;
-    updateProofLocal(online);
   }
   window.addEventListener("online", refreshNet);
   window.addEventListener("offline", refreshNet);
@@ -437,20 +436,6 @@
     };
   });
 
-  /* ---------- lo que promete la charla, encendido por lo que pasa de verdad ---------- */
-  function proof(id, on, text) {
-    $("p-" + id).className = "proof-item" + (on ? " on" : "");
-    $("p-" + id + "-text").textContent = text;
-  }
-  const updateProofLocal = (online) => proof("local", !online, online ? "hay red conectada, pero Gemma no la usa. Apaga el Wi-Fi y se marca" : "sin red: Gemma sigue jugando en tu laptop");
-  function updateProof(r) {
-    const a = r.agent, calls = a.toolCalls || [];
-    proof("reason", !!a.thinking, a.thinking ? "escribió " + a.thinking.length + " caracteres de razonamiento antes de decidir" : "no pedido: actívalo en ⚙ Opciones › «Ver cómo piensa»");
-    proof("tool", calls.length > 0, calls.length ? "llamó " + calls.map((c) => c.tool + "()").join(" → ") : "no llamó a ninguna herramienta");
-    const state = a.data && a.data.getBattleState, history = state && state.history;
-    proof("data", !!history, history ? "leyó el historial guardado: Gemma " + history.yourWins + " victorias · tú " + history.rivalWins : "este turno no consultó la base de datos");
-  }
-
   /* ---------- JSON de entrada y salida ---------- */
   // El JSON se arma con nodos de texto, nunca con innerHTML: lo que escribe el modelo se muestra, no se interpreta.
   function jsonNodes(v, depth) {
@@ -473,46 +458,25 @@
   }
   const jsonView = (v) => el("pre", "json", null, ...jsonNodes(v, 0));
   const parseJson = (text) => { try { return JSON.parse(text); } catch (_) { return text; } };
-  /* ---------- el veredicto del servidor: lo que propuso Gemma y lo que Java hizo con eso ---------- */
-  function renderVerdict(r) {
-    const a = r.agent, ev = lastEventObj(r.battle);
-    const ok = ev && ev.actor === "GEMMA" && !ev.skipped;
-    const lines = [];
-    // Cada «no» del servidor, con su razón: es lo que impide que una jugada inventada o ilegal llegue a la batalla.
-    (a.errors || []).forEach((e) => lines.push(el("p", "verdict-bad", "✗ El servidor dijo no: " + e.replace(/^\w+:\s*/, ""))));
-    lines.push(ok ? el("p", "verdict-ok", "✓ Java aplicó: " + ev.text)
-      : el("p", "verdict-bad", "Gemma no logró una jugada válida y perdió el turno: decir que jugó no cuenta."));
-    const cost = a.cost;
-    if (cost && (cost.local != null || cost.cloud != null)) {
-      const money = (n) => cost.currency + " " + Number(n).toPrecision(2);
-      lines.push(el("p", "meta", "Costo estimado de este turno: " + [cost.local != null ? "tu laptop " + money(cost.local) : "", cost.cloud != null ? "la nube " + money(cost.cloud) : ""].filter(Boolean).join(" · ") + " (estimación, no un cobro)."));
-    }
-    $("verdict").replaceChildren(...lines);
-    $("verdict").hidden = false;
-  }
-
   /* ---------- lo que hace Gemma ---------- */
   function renderGemma(r) {
     const a = r.agent, dbg = a.debug || {};
     const calls = a.toolCalls || [], detail = dbg.toolCalls || [];
-    const kids = [el("p", "tline dim", "$ gemma.turn()  # " + (a.model || "modelo local"))];
+    const kids = [el("p", "tline dim", "$ gemma.turn()  # " + (a.model || "modelo local") + " · " + fmtSecs(a.executionTimeMs) + (a.tokens ? " · " + a.tokens.total + " tokens" : ""))];
     calls.forEach((c, i) => {
       const d = detail[i] || {};
-      const args = d.arguments && Object.keys(d.arguments).length ? JSON.stringify(d.arguments) : "";
+      const result = d.result === undefined ? undefined : (typeof d.result === "string" ? parseJson(d.result) : d.result);
       const row = el("details", "tcall " + (c.failed ? "failed" : WRITE_TOOLS.has(c.tool) ? "write" : "read"), null,
-        el("summary", "", "→ " + c.tool + "(" + args + ")  " + (c.failed ? "✗ el servidor dijo no" : "✓") + " · " + fmtSecs(c.atMs)));
-      row.append(d.result === undefined ? el("p", "meta", "Activa el inspector para ver la respuesta.")
-        : jsonView(typeof d.result === "string" ? parseJson(d.result) : d.result));
+        el("summary", "", "→ " + c.tool + "()  " + (c.failed ? "✗ el servidor dijo no" : "✓") + " · " + fmtSecs(c.atMs)),
+        el("p", "io-label", "entrada"), jsonView(d.arguments || {}),
+        el("p", "io-label", "salida"), result === undefined ? el("p", "meta", "(sin detalle)") : jsonView(result));
+      row.open = true;
       kids.push(row);
     });
-    if (!calls.length) kids.push(el("p", "tline dim", "# no llamó a ninguna herramienta"));
-    kids.push(el("p", "tline say", "« " + (a.message || "(sin texto)") + " »"));
+    if (!calls.length) kids.push(el("p", "tline dim", "# no llamó a ningún método"));
     if (a.thinking) {
       kids.push(el("details", "thinking", null, el("summary", "", "Cómo pensó"), el("pre", "", a.thinking)));
     }
-    const meta = [fmtSecs(a.executionTimeMs)];
-    if (a.tokens) meta.push(a.tokens.total + " tokens");
-    kids.push(el("p", "tline dim", "# " + meta.join(" · ")));
     $("gemma-panel").replaceChildren(...kids);
   }
 
@@ -543,7 +507,6 @@
     const t0 = performance.now();
     timer = setInterval(() => { clock.textContent = fmtClock(Math.round((performance.now() - t0) / 1000)); }, 500);
 
-    $("verdict").hidden = true;
     const body = {};
     if ($("thinking").checked) body.thinking = true;
     if (chosenModel) body.model = chosenModel;
@@ -565,8 +528,7 @@
       const gemmaEvent = lastEventObj(r.battle);
       if (gemmaEvent && gemmaEvent.actor === "GEMMA") showEvent(gemmaEvent);   // si no hubo jugada suya, no se repite la tuya
       renderGemma(r);
-      renderVerdict(r); updateProof(r);
-      showBubble(r.agent.message);
+            showBubble(r.agent.message);
       announce(r.skipped ? "Gemma perdió el turno." : lastEvent(r.battle));
       if (r.battle.status !== "IN_PROGRESS") await refreshScore();
     } catch (e) {
@@ -616,7 +578,6 @@
       $("bubble").hidden = true;
       render(await post("/api/arena/battles"));
       $("summary-panel").hidden = true;
-      $("verdict").hidden = true;
       $("gemma-panel").replaceChildren(el("p", "empty", "Cuando sea su turno verás aquí qué herramientas llama, en orden, y si el servidor se lo permite."));
       cue("gemma", "enter", 800); cue("player", "enter", 800);
       flash("intro");
