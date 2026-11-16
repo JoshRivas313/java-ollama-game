@@ -52,7 +52,7 @@ public class DuelHttpAdapter {
         this.errors = errors;
     }
 
-    public record SituationView(String key, String label, String hint, String scenario) {
+    public record SituationView(String key, String label, String hint, String scenario, String answer) {
     }
 
     @Operation(summary = "Las herramientas de Gemma, tal como las recibe el modelo",
@@ -73,7 +73,7 @@ public class DuelHttpAdapter {
     @Operation(summary = "Situaciones disponibles para el duelo")
     @GetMapping("/duel/situations")
     public List<SituationView> situations() {
-        return duel.situations().stream().map(s -> new SituationView(s.key(), s.label(), s.hint(), s.scenario())).toList();
+        return duel.situations().stream().map(s -> new SituationView(s.key(), s.label(), s.hint(), s.scenario(), s.answer())).toList();
     }
 
     @Operation(summary = "Duelo de modelos",

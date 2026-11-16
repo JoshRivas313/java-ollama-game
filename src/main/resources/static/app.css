@@ -621,13 +621,10 @@
   .stamp.ok { color: var(--you); }
   .stamp.bad { color: var(--error); }
   .stamp.none { color: var(--text-muted); }
-  .bench { margin-top: var(--s-3); }
-  .bench-table { width: 100%; border-collapse: separate; border-spacing: 0 4px; font-size: .875rem; }
-  .bench-table th { text-align: left; font-weight: 600; padding: var(--s-1) var(--s-2); }
-  .bench-table thead th { font: 700 .75rem/1.2 var(--font-mono); text-transform: uppercase; color: var(--text-muted); }
-  .bcell { text-align: center; font: 800 .875rem/1 var(--font-mono); padding: var(--s-2); border-radius: 6px; }
-  .bcell.full { background: rgba(79, 216, 196, .22); color: var(--text); }
-  .bcell.zero { background: rgba(255, 122, 112, .25); color: var(--text); }
-  .bcell.part { background: rgba(255, 178, 62, .25); color: var(--text); }
-  .bcell.none { color: var(--text-muted); }
-  .bench-table .total th, .bench-table .total td { border-top: 2px solid var(--rule-strong); }
+
+  /* ---- Respuesta correcta e interpretación del duelo ---- */
+  .answer { display: inline-flex; align-items: center; gap: var(--s-2); margin: 0; padding: var(--s-2) var(--s-4); border: 3px solid var(--you); border-radius: var(--r); background: var(--surface-2); font-weight: 600; width: fit-content; }
+  .answer strong { font: 800 1.375rem/1.1 var(--font-mono); color: var(--you); letter-spacing: .04em; }
+  .result { border-color: var(--gemma); }
+  .result .say { font-size: 1.125rem; font-style: normal; font-weight: 600; margin: 0; line-height: 1.5; }
+  .stamp.ok { color: var(--you); }

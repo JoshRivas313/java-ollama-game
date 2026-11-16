@@ -56,7 +56,9 @@ public class DuelUseCaseImpl implements DuelUseCase {
         } finally {
             scenarios.finish();   // el duelo no deja la batalla de nadie reemplazada por un escenario de prueba
         }
-        return new DuelReport(situation.key(), situation.label(), situation.hint(), repeats, List.copyOf(runs), summaries(models, runs));
+        List<DuelSummary> summaries = summaries(models, runs);
+        return new DuelReport(situation.key(), situation.label(), situation.hint(), repeats, List.copyOf(runs), summaries,
+                situation.answer(), DuelInterpreter.interpret(situation, summaries));
     }
 
     private DuelRun play(DuelSituation situation, String model, int round, DuelListener listener) {
@@ -75,7 +77,8 @@ public class DuelUseCaseImpl implements DuelUseCase {
         ToolDetail first = details.stream().filter(d -> PLAY_TOOLS.contains(d.tool())).findFirst().orElse(null);
         return new DuelRun(model, round, result.toolsUsed(), rejected, applied, moveText,
                 result.executionTimeMs(), tokens, result.message(), verdict, result.toolErrors(),
-                first == null ? null : describe(first), first != null && !first.failed());
+                first == null ? null : describe(first), first != null && !first.failed(),
+                situation.isCorrect(first == null ? null : describe(first)));
     }
 
     private static String describe(ToolDetail call) {
@@ -92,7 +95,8 @@ public class DuelUseCaseImpl implements DuelUseCase {
             }
             long ms = mine.stream().mapToLong(DuelRun::ms).sum() / mine.size();
             long tokens = (long) mine.stream().filter(r -> r.tokens() != null).mapToInt(DuelRun::tokens).average().orElse(0);
-            out.add(new DuelSummary(model, mine.size(), count(mine, "CLEAN"), count(mine, "BLOCKED"), count(mine, "NO_MOVE"), ms, tokens));
+            out.add(new DuelSummary(model, mine.size(), count(mine, "CLEAN"), count(mine, "BLOCKED"), count(mine, "NO_MOVE"), ms, tokens,
+                    (int) mine.stream().filter(DuelRun::correct).count()));
         }
         return out;
     }

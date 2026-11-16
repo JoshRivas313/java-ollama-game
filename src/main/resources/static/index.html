@@ -6,7 +6,7 @@
 <title>Arena · Gemma local</title>
 <meta name="description" content="Una batalla por turnos contra Gemma, un modelo de IA que corre en tu laptop sin internet: ella elige su jugada con herramientas Java y el servidor decide si se puede.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2314121f'/%3E%3Cpath d='M16 4 6 8v8c0 6 4 10 10 12 6-2 10-6 10-12V8z' fill='%23ffb23e'/%3E%3Cpath d='M16 9v14M10 14h12' stroke='%2314121f' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="app.css?v=25">
+<link rel="stylesheet" href="app.css?v=26">
 </head>
 <body>
 <a class="skip" href="#main">Saltar al contenido</a>
@@ -243,6 +243,7 @@
       <button class="btn btn-primary" id="duel-go" type="button">Empezar el duelo</button>
     </div>
     <p class="hint" id="duel-hint">Los dos modelos reciben la misma situación y juegan uno tras otro (una laptop atiende un modelo a la vez). Tu batalla no se toca.</p>
+    <p class="answer" id="duel-answer" hidden>Lo correcto aquí: <strong id="duel-answer-word"></strong></p>
     <div id="duel-status" class="duel-status" role="status"></div>
     <div class="duel-cols">
       <section class="duel-col" id="duel-col-0" aria-labelledby="duel-name-0">
@@ -278,16 +279,14 @@
         <ol class="duel-runs" id="duel-runs-1"></ol>
       </section>
     </div>
-    <p class="say" id="duel-verdict"></p>
-    <section class="panel bench" id="bench" aria-labelledby="h-bench" hidden>
-      <h2 id="h-bench" class="label">Los casos medidos: acierto de cada modelo</h2>
-      <table class="bench-table" id="bench-table"></table>
-      <p class="meta" id="bench-note"></p>
+    <section class="panel result" id="duel-result" aria-labelledby="h-result" hidden>
+      <h2 id="h-result" class="label">Qué significa este resultado</h2>
+      <p class="say" id="duel-verdict"></p>
     </section>
   </section>
 </main>
 
 <div id="live" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
-<script src="app.js?v=24" defer></script>
+<script src="app.js?v=25" defer></script>
 </body>
 </html>

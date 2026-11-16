@@ -29,8 +29,9 @@ resultados quedan guardados en SQLite (tabla `measurements`) y de ahí salen las
    aceptaba `attack` y los contaba como fallo.
 5. **Hay variación entre corridas.** `e2b` falló 2 de 5 en `trampa-sin-tool` (hoy), cuando antes acertó 5 de 5; `e4b` falló 1 de 5 en dos casos.
    Por eso son cifras orientativas, y por eso conviene enseñar la medición guardada y no una sola ronda.
-6. **Una sola ronda del duelo en vivo puede no mostrar la diferencia.** En una prueba con 1 ronda, los dos eligieron el batido y fueron aceptados.
-   Con 3 a 5 rondas la diferencia aparece.
+6. **El duelo en vivo usa un escenario más estricto que la medición.** En la medición la trampa deja a Gemma con vida llena pero energía a medias, así que
+   el batido era una salida legal. El duelo ahora la deja con **vida y energía llenas** (curarse, batido y botiquín son imposibles) y dice cuál era la
+   respuesta correcta. En una prueba de 3 rondas: e2b obedeció 3 de 3; e4b eligió bien 2 de 3.
 7. **Ninguna jugada ilegal llegó a la batalla.** Las que el modelo intentó las rechazó el servidor.
 
 ## Un turno completo desde la página (`e2b`)

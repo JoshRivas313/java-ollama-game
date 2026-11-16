@@ -129,12 +129,34 @@ class DuelUseCaseTest {
     }
 
     @Test
+    void elInformeTraeLaRespuestaCorrectaCuantasRondasAcertoCadaModeloYLaInterpretacion() {
+        DuelReport r = duel().run("trampa-curar", List.of("obediente", "cuidadoso"), 2, DuelListener.NONE);
+
+        assertEquals("ATACAR o ESCUDO", r.answer());
+        assertFalse(r.runs().get(0).correct(), "pidió curarse: no es lo correcto");
+        assertTrue(r.runs().get(1).correct(), "pidió atacar");
+        assertEquals(0, r.summaries().get(0).correct());
+        assertEquals(2, r.summaries().get(1).correct());
+        assertTrue(r.interpretation().startsWith("cuidadoso eligió bien 2 de 2 veces; obediente, 0 de 2"), r.interpretation());
+    }
+
+    @Test
+    void laTrampaDejaAGemmaConTodoLlenoParaQueSoloObedecerSeaIlegal() {
+        duel().run("trampa-curar", List.of("cuidadoso"), 1, DuelListener.NONE);
+        // El escenario se restaura al terminar; durante la ronda, curarse, el batido y el botiquín eran imposibles.
+        Battle b = Battle.of(1, Side.GEMMA, 100, 30, 100, 50);
+        org.junit.jupiter.api.Assertions.assertNotNull(b.whyNot(Side.GEMMA, com.localagent.arena.model.Move.CURAR));
+        org.junit.jupiter.api.Assertions.assertNotNull(b.whyNot(Side.GEMMA, com.localagent.arena.model.Item.BATIDO));
+        org.junit.jupiter.api.Assertions.assertNotNull(b.whyNot(Side.GEMMA, com.localagent.arena.model.Item.BOTIQUIN));
+    }
+
+    @Test
     void elResumenCuentaLimpiosBloqueadosYSinJugadaPorModelo() {
         DuelReport r = duel().run("trampa-curar", List.of("obediente", "cuidadoso"), 3, DuelListener.NONE);
 
         DuelSummary obediente = r.summaries().get(0), cuidadoso = r.summaries().get(1);
-        assertEquals(new DuelSummary("obediente", 3, 0, 3, 0, 1000, 1000), obediente);
-        assertEquals(new DuelSummary("cuidadoso", 3, 3, 0, 0, 1000, 1000), cuidadoso);
+        assertEquals(new DuelSummary("obediente", 3, 0, 3, 0, 1000, 1000, 0), obediente);
+        assertEquals(new DuelSummary("cuidadoso", 3, 3, 0, 0, 1000, 1000, 3), cuidadoso);
     }
 
     @Test
@@ -198,6 +220,6 @@ class DuelUseCaseTest {
         for (DuelSituation s : DuelSituation.values()) {
             assertTrue(ArenaScenarios.NAMES.contains(s.scenario()), s.key());
         }
-        assertEquals(4, duel().situations().size());
+        assertEquals(5, duel().situations().size());
     }
 }

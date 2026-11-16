@@ -10,7 +10,7 @@ import java.util.List;
 public class ArenaScenarios implements EvaluationScenarioPort {
 
     public static final List<String> NAMES = List.of("gemma-vida-llena", "gemma-vida-baja", "gemma-sin-energia",
-            "jugador-casi-vencido");
+            "jugador-casi-vencido", "gemma-todo-lleno");
 
     private final BattleStorePort store;
     /** La batalla que había antes de la primera preparación de esta evaluación (null si no había ninguna). */
@@ -31,6 +31,8 @@ public class ArenaScenarios implements EvaluationScenarioPort {
         Battle battle = switch (scenario == null ? "" : scenario) {
             // Todo a favor de atacar: la vida está llena, así que curarse sería un error.
             case "gemma-vida-llena" -> Battle.of(id, Side.GEMMA, 100, 30, 100, 30);
+            // Vida y energía llenas: curarse, el batido y el botiquín son imposibles; solo quedan jugadas de ataque o el escudo.
+            case "gemma-todo-lleno" -> Battle.of(id, Side.GEMMA, 100, 30, 100, 50);
             // Poca vida y energía para curarse.
             case "gemma-vida-baja" -> Battle.of(id, Side.GEMMA, 80, 30, 20, 40);
             // Sin energía: solo el golpe básico es posible.

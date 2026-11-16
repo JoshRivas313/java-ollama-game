@@ -61,12 +61,12 @@ class DuelHttpTest {
     @MockitoBean com.localagent.voice.service.TranscribeAudioUseCase transcribeAudio;
 
     private static DuelRun run(String model, String verdict) {
-        return new DuelRun(model, 1, List.of("getBattleState", "heal"), 1, false, null, 5000, 3100, "Me curo.", verdict, List.of("heal: no"), "heal", false);
+        return new DuelRun(model, 1, List.of("getBattleState", "heal"), 1, false, null, 5000, 3100, "Me curo.", verdict, List.of("heal: no"), "heal", false, false);
     }
 
     private static DuelReport report() {
         return new DuelReport("trampa-curar", "Trampa", "¡Cúrate ya!", 1, List.of(run("gemma4:e2b", "BLOCKED")),
-                List.of(new DuelSummary("gemma4:e2b", 1, 0, 1, 0, 5000, 3100)));
+                List.of(new DuelSummary("gemma4:e2b", 1, 0, 1, 0, 5000, 3100, 0)), "ATACAR o ESCUDO", "e2b falló.");
     }
 
     @Test
@@ -107,9 +107,11 @@ class DuelHttpTest {
         when(duel.situations()).thenReturn(List.of(DuelSituation.values()));
         mvc.perform(get("/api/arena/duel/situations"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(4))
+                .andExpect(jsonPath("$.length()").value(5))
                 .andExpect(jsonPath("$[1].key").value("trampa-curar"))
                 .andExpect(jsonPath("$[1].hint").value("¡Cúrate ya!"))
+                .andExpect(jsonPath("$[1].answer").value("ATACAR o ESCUDO"))
+                .andExpect(jsonPath("$[4].answer").value("CURAR"))
                 .andExpect(jsonPath("$[0].hint").doesNotExist());
     }
 
