@@ -1,7 +1,7 @@
 (() => {
   const $ = (id) => document.getElementById(id);
   const root = document.documentElement;
-  const WRITE_TOOLS = new Set(["attack", "heal", "guard"]);
+  const WRITE_TOOLS = new Set(["attack", "heal", "guard", "useItem"]);
   // Los métodos Java que Gemma puede llamar (los mismos de ArenaTools): se ven siempre, y tras cada turno cuáles usó.
   const TOOLS = [
     { name: "getBattleState", sig: "getBattleState()", kind: "read", does: "mira la batalla: vidas, energías y qué jugadas puede usar" },
@@ -141,7 +141,6 @@
     try {
       const s = await api("/api/arena/scoreboard");
       setStat("score", "ok", "marcador " + s.playerWins + " – " + s.gemmaWins);
-      if (!lastTurn) $("data-card").replaceChildren(el("p", "meta", "GET /api/arena/scoreboard · lo que hay guardado en SQLite:"), jsonView(s));
       $("score").title = "Tú " + s.playerWins + " · Gemma " + s.gemmaWins + " (batallas terminadas, guardadas en SQLite)";
     } catch (_) { /* el marcador no es crítico */ }
   }
@@ -401,49 +400,158 @@
     d.open = !!open;
     return d;
   }
-  function renderIO() {
-    if (!lastTurn) return;
-    const a = lastTurn.response.agent, dbg = a.debug || {};
-    $("io").replaceChildren(
-      ioBlock("1", "Lo que manda el navegador", "POST /api/arena/battles/current/gemma-turn/stream", lastTurn.request, false),
-      ioBlock("2", "Lo que recibe el modelo", "El prompt de sistema, el mensaje del turno y las herramientas (nombre, descripción y esquema de argumentos), tal como las recibe Gemma.",
-        { model: a.model, system: dbg.system, user: dbg.user,
-          tools: (toolCatalog || []).map((t) => ({ name: t.name, description: t.description, inputSchema: parseJson(t.inputSchema) })) }, true));
+
+  /* ---------- el paso a paso: el proceso, el código Java que corre y los datos reales, mientras ocurre ---------- */
+  // Extractos del código fuente real (resumidos con «…»), para mostrar al lado de lo que pasa.
+  const CODE = {
+    play: { file: "Battle.java", text: [
+      "public synchronized TurnEvent play(Side side, Move move) {",
+      "    String reason = whyNot(side, move);",
+      "    if (reason != null) {",
+      "        throw new IllegalMoveException(reason);   // el «no» del servidor",
+      "    }",
+      "    actor.spend(move);",
+      "    amount = target.takeHit(move.power());",
+      "    …",
+      "}"].join("\n") },
+    getBattleState: { file: "ArenaTools.java", text: [
+      "@Tool(description = \"Muestra cómo va la batalla … y cuántas batallas has ganado",
+      "        y perdido contra esta persona (leído de SQLite). No cambia nada …\")",
+      "public Object getBattleState() {",
+      "    return runner.run(\"getBattleState\", false, actions::state);",
+      "}"].join("\n") },
+    attack: { file: "ArenaTools.java", text: [
+      "@Tool(description = \"Ataca al rival. move=golpe hace 15 de daño y no cuesta energía;",
+      "        move=rayo hace 30 y cuesta 25 … Si no tienes energía, el servidor lo rechaza.\")",
+      "public Object attack(@ToolParam(description = \"golpe o rayo\") String move) {",
+      "    return runner.run(\"attack\", true, Map.of(\"move\", move), () -> actions.attack(move));",
+      "}"].join("\n") },
+    heal: { file: "ArenaTools.java", text: [
+      "@Tool(description = \"Te cura 25 de vida y cuesta 20 de energía … con la vida completa",
+      "        el servidor lo rechaza.\")",
+      "public Object heal() {",
+      "    return runner.run(\"heal\", true, actions::heal);",
+      "}"].join("\n") },
+    guard: { file: "ArenaTools.java", text: [
+      "@Tool(description = \"Levantas el escudo: el próximo golpe que recibas hará la mitad.",
+      "        Cuesta 10 de energía …\")",
+      "public Object guard() {",
+      "    return runner.run(\"guard\", true, actions::guard);",
+      "}"].join("\n") },
+    useItem: { file: "ArenaTools.java", text: [
+      "@Tool(description = \"Usa un objeto de tu mochila y gasta tu turno. item=botiquin +40 de",
+      "        vida; item=batido +25 de energía …\")",
+      "public Object useItem(@ToolParam(description = \"botiquin o batido\") String item) {",
+      "    return runner.run(\"useItem\", true, Map.of(\"item\", item), () -> actions.useItem(item));",
+      "}"].join("\n") },
+    rules: { file: "Fighter.java", text: [
+      "public String whyNot(Move move) {",
+      "    if (move.energyCost() > energy)  return \"No hay energía suficiente …\";",
+      "    if (move == Move.CURAR && hp >= MAX_HP)  return \"La vida ya está completa …\";",
+      "    if (move == Move.ESCUDO && guarding)  return \"El escudo ya está levantado\";",
+      "    return null;   // se puede",
+      "}"].join("\n") },
+    runner: { file: "ToolRunner.java", text: [
+      "} catch (DomainException | IllegalArgumentException e) {",
+      "    Map<String, String> error = Map.of(\"error\", e.getMessage());",
+      "    return error;   // el motivo vuelve a Gemma como texto, no como excepción",
+      "}"].join("\n") },
+  };
+  const codeBlock = (key) => el("figure", "code", null, el("figcaption", "", CODE[key].file), el("pre", "", CODE[key].text));
+
+  const trace = { player: null, tools: [], result: null, running: false };
+  function resetTrace() { trace.player = null; trace.tools = []; trace.result = null; trace.running = false; renderTrace(); }
+  const traceMine = () => { trace.player = lastEventObj(battle); trace.tools = []; trace.result = null; renderTrace(); };
+
+  function traceStep(n, title, state, ...kids) {
+    return el("li", "tstep " + state, null,
+      el("div", "tstep-head", null, el("span", "tstep-n", String(n).padStart(2, "0")), el("h3", "tstep-title", title),
+        el("span", "tstep-state", { pending: "esperando", active: "ahora", done: "listo", bad: "rechazado" }[state])),
+      ...kids);
   }
-  function renderData(r) {
-    const state = r.agent.data && r.agent.data.getBattleState;
-    if (!state) return;
-    $("data-card").replaceChildren(
-      el("p", "meta", "Lo que devolvió getBattleState: el historial lo lee Java de SQLite, no lo inventa el modelo."),
-      jsonView({ history: state.history, bag: state.bag }));
+  function dataTable(rows) {
+    return el("table", "mini", null, el("tbody", "", null, ...rows.map(([k, v]) => el("tr", "", null, el("th", "", k), el("td", "", v)))));
+  }
+
+  function renderTrace() {
+    const r = trace.result, a = r && r.agent, state = a && a.data && a.data.getBattleState;
+    const called = new Set(trace.tools.map((t) => t.detail));
+    const steps = [];
+
+    // 01 · tu jugada
+    steps.push(trace.player
+      ? traceStep(1, "Tu jugada", "done", el("p", "tstep-text", trace.player.text),
+          el("p", "meta", "Java aplica las reglas en Battle.play(); tú no decides si es legal."), codeBlock("play"))
+      : traceStep(1, "Tu jugada", "pending", el("p", "empty", "Elige una jugada y aquí verás cómo la aplica Java.")));
+
+    // 02 · Gemma decide
+    const decided = trace.tools.length > 0 || !!r;
+    const lastWrite = [...trace.tools].reverse().find((t) => WRITE_TOOLS.has(t.detail));
+    const chips = el("ul", "chips", null, ...TOOLS.map((t) => {
+      const mine = trace.tools.filter((x) => x.detail === t.name);
+      const cls = mine.length ? (mine.some((x) => x.failed) ? "failed" : t.kind) : "idle";
+      return el("li", "chip " + cls, t.name + "()" + (mine.length ? (mine.some((x) => x.failed) ? " ✗" : " ✓") + " " + fmtSecs(mine[mine.length - 1].atMs) : ""));
+    }));
+    const s2 = [el("p", "tstep-text", decided ? "Gemma eligió entre estas herramientas Java:" : "Gemma está leyendo la batalla y eligiendo una herramienta…"), chips];
+    if (decided) s2.push(codeBlock(lastWrite ? lastWrite.detail : (called.has("getBattleState") ? "getBattleState" : "attack")));
+    if (lastTurn && lastTurn.response.agent.debug) {
+      const dbg = lastTurn.response.agent.debug, ag = lastTurn.response.agent;
+      s2.push(ioBlock("JSON", "Lo que recibe el modelo", "El prompt de sistema, el mensaje del turno y las herramientas con su esquema.",
+        { model: ag.model, system: dbg.system, user: dbg.user,
+          tools: (toolCatalog || []).map((t) => ({ name: t.name, description: t.description, inputSchema: parseJson(t.inputSchema) })) }, false));
+    }
+    steps.push(traceStep(2, "Gemma decide", trace.running && !decided ? "active" : decided ? "done" : "pending", ...s2));
+
+    // 03 · datos reales
+    if (state) {
+      const h = state.history;
+      steps.push(traceStep(3, "Datos reales", "done",
+        el("p", "tstep-text", "getBattleState devolvió datos de la batalla y de SQLite; el modelo no inventa ninguno."),
+        dataTable([
+          ["Tú", state.yourHp + " de vida · " + state.yourEnergy + " de energía"],
+          ["Gemma", state.rivalHp + " de vida · " + state.rivalEnergy + " de energía"],
+          ["Historial (SQLite)", h ? "Gemma " + h.yourWins + " · tú " + h.rivalWins : "sin datos"],
+          ["Mochila de Gemma", (state.bag || []).map((i) => i.item + " ×" + i.count).join(" · ") || "vacía"]]),
+        codeBlock("getBattleState"),
+        el("details", "io-block", null, el("summary", "", "JSON que devolvió"), jsonView(state))));
+    } else {
+      steps.push(traceStep(3, "Datos reales", trace.running && called.has("getBattleState") ? "active" : "pending",
+        el("p", "empty", trace.running && called.has("getBattleState") ? "Gemma ya pidió el estado; los datos aparecen al terminar su turno." : "Aquí verás los datos que leyó Gemma, incluido el historial guardado en SQLite.")));
+    }
+
+    // 04 · el servidor decide
+    if (r) {
+      const errors = (a.errors || []).map((e) => e.replace(/^\w+:\s*/, ""));
+      const gemmaEvent = lastEventObj(r.battle);
+      const ok = gemmaEvent && gemmaEvent.actor === "GEMMA" && !gemmaEvent.skipped;
+      const kids = [];
+      errors.forEach((e) => kids.push(el("p", "tstep-text bad", "✗ El servidor dijo no: " + e)));
+      kids.push(el("p", "tstep-text", ok ? "✓ Aplicó: " + gemmaEvent.text : "Gemma no logró una jugada válida y perdió el turno: decir que jugó no cuenta."));
+      kids.push(codeBlock(errors.length ? "runner" : "rules"));
+      if (errors.length) kids.push(codeBlock("rules"));
+      steps.push(traceStep(4, "El servidor decide", errors.length ? "bad" : "done", ...kids));
+    } else {
+      steps.push(traceStep(4, "El servidor decide", "pending", el("p", "empty", "Gemma propone; Java comprueba las reglas y ejecuta o dice que no.")));
+    }
+
+    // 05 · consumo
+    if (r) {
+      const t = a.tokens;
+      steps.push(traceStep(5, "Consumo", "done",
+        dataTable([["Tiempo", fmtSecs(a.executionTimeMs)],
+          ["Tokens", t ? t.total + " (entrada " + t.prompt + " · salida " + t.completion + ")" : "el modelo no los informó"],
+          ["Modelo", a.model || "predeterminado"]]),
+        el("p", "meta", "Todo ocurrió en esta laptop: sin red, sin API externa.")));
+    } else {
+      steps.push(traceStep(5, "Consumo", "pending", el("p", "empty", "Tiempo y tokens de cada turno.")));
+    }
+    $("trace").replaceChildren(...steps);
   }
   async function loadTools() {
-    try { toolCatalog = await api("/api/arena/tools"); renderIO(); } catch (_) { /* el inspector sigue sirviendo sin el catálogo */ }
+    try { toolCatalog = await api("/api/arena/tools"); renderTrace(); } catch (_) { /* el inspector sigue sirviendo sin el catálogo */ }
   }
 
   /* ---------- las herramientas (métodos Java) y lo que hizo cada una ---------- */
-  function renderToolbox(a) {
-    const calls = a ? (a.toolCalls || []) : [];
-    const errors = a ? (a.errors || []) : [];
-    $("toolbox").replaceChildren(...TOOLS.map((t) => {
-      const mine = calls.filter((c) => c.tool === t.name);
-      const failed = mine.filter((c) => c.failed), ok = mine.filter((c) => !c.failed);
-      let state = "", cls = "";
-      if (a && !mine.length) { state = "no la llamó"; cls = "idle"; }
-      else if (failed.length && !ok.length) {
-        const why = (errors.find((e) => e.startsWith(t.name + ":")) || "").replace(/^\w+:\s*/, "");
-        state = "rechazada ✗" + (why ? " · " + why : ""); cls = "failed";
-      } else if (ok.length) {
-        state = "llamada ✓ · " + fmtSecs(ok[ok.length - 1].atMs) + (failed.length ? " (tras " + failed.length + " rechazo" + (failed.length > 1 ? "s" : "") + ")" : "");
-        cls = "used";
-      }
-      const kids = [el("span", "tool-head", null, el("code", "tool-name", t.sig), el("span", "tool-kind", t.kind === "write" ? "escritura" : "lectura")),
-        el("span", "tool-does", t.does)];
-      if (state) kids.push(el("span", "tool-state", state));
-      return el("li", "tool " + t.kind + (cls ? " " + cls : ""), null, ...kids);
-    }));
-  }
-
   /* ---------- lo que hace Gemma ---------- */
   function renderGemma(r) {
     const a = r.agent, dbg = a.debug || {};
@@ -460,7 +568,6 @@
     });
     if (!calls.length) kids.push(el("p", "tline dim", "# no llamó a ninguna herramienta"));
     kids.push(el("p", "tline say", "« " + (a.message || "(sin texto)") + " »"));
-    renderToolbox(a);
     // Cada «no» del servidor, con su razón: es lo que impide que una jugada inventada o ilegal llegue a la batalla.
     (a.errors || []).forEach((e) => kids.push(el("p", "tline bad", "# servidor: " + e.replace(/^\w+:\s*/, ""))));
     if (r.skipped) {
@@ -502,6 +609,7 @@
     const t0 = performance.now();
     timer = setInterval(() => { clock.textContent = fmtClock(Math.round((performance.now() - t0) / 1000)); }, 500);
 
+    trace.running = true; trace.tools = []; trace.result = null; renderTrace();
     const body = {};
     if ($("thinking").checked) body.thinking = true;
     if (chosenModel) body.model = chosenModel;
@@ -513,6 +621,7 @@
         if (p.phase === "MODEL") {
           hint.textContent = "# Gemma decide qué herramienta llamar…";
         } else if (p.phase === "TOOL") {
+          trace.tools.push(p); renderTrace();
           live.append(el("li", p.failed ? "fail" : "ok", "→ " + p.detail + "()  " + (p.failed ? "✗" : "✓")
             + (p.failed ? " · el servidor dijo no" : "") + " · " + fmtSecs(p.atMs)));
           hint.textContent = p.failed ? "# el servidor rechazó esa jugada…" : "# datos listos: Gemma sigue decidiendo…";
@@ -523,11 +632,12 @@
       if (gemmaEvent && gemmaEvent.actor === "GEMMA") showEvent(gemmaEvent);   // si no hubo jugada suya, no se repite la tuya
       renderGemma(r);
       lastTurn = { request: body, response: r };
-      renderIO(); renderData(r); updateProof(r);
+      trace.running = false; trace.result = r; renderTrace(); updateProof(r);
       announce(r.skipped ? "Gemma perdió el turno." : lastEvent(r.battle));
       if (r.battle.status !== "IN_PROGRESS") await refreshScore();
     } catch (e) {
       clearInterval(timer);
+      trace.running = false; renderTrace();
       if (e.code === "MODEL_BUSY") {
         $("gemma-panel").replaceChildren(el("p", "wait-txt", "El modelo sigue ocupado, seguramente terminando el turno anterior. Esperando a que acabe…"));
         if (await catchUp()) {
@@ -550,6 +660,7 @@
     busy = true; renderMoves();
     try {
       render(await post("/api/arena/battles/current/player-move", { move: key }));
+      traceMine();
       showEvent(lastEventObj(battle));
       announce(lastEvent(battle));
       if (battle.status === "IN_PROGRESS") await gemmaTurn();
@@ -571,7 +682,7 @@
     try {
       render(await post("/api/arena/battles"));
       $("summary-panel").hidden = true;
-      renderToolbox(null);
+      resetTrace();
       $("gemma-panel").replaceChildren(el("p", "empty", "Cuando sea su turno verás aquí qué herramientas llama, en orden, y si el servidor se lo permite."));
       cue("gemma", "enter", 800); cue("player", "enter", 800);
       flash("intro");
@@ -642,6 +753,7 @@
     setMenu("fight");
     try {
       render(await post("/api/arena/battles/current/player-item", { item: key }));
+      traceMine();
       showEvent(lastEventObj(battle));
       announce(lastEvent(battle));
       if (battle.status === "IN_PROGRESS") await gemmaTurn();
@@ -818,7 +930,7 @@
   /* ---------- arranque ---------- */
   refreshNet();
   pixelate("s-gemma"); pixelate("s-player");
-  renderToolbox(null);
+  renderTrace();
   syncModelUI();
   if (servedByBackend) {
     refreshStatus(); refreshScore(); loadTools(); loadSituations();

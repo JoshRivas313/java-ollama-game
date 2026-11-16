@@ -34,7 +34,7 @@ Pensada para una charla en vivo con el Wi-Fi apagado. Todo lo medido es en CPU d
 - Mira la franja de arriba: **Sin internet ✓ · Razonó · Eligió herramienta ✓ · Datos reales ✓** (se enciende sola con lo que pasó en el turno).
 - No cambias de pantalla: la terminal de la derecha ya lo muestra: cada llamada es una línea y al hacer clic se despliega su JSON. Bloque 1: lo que manda el navegador. Bloque 2: lo que Java le manda al modelo (prompt y herramientas con su esquema).
   Bloque 3: cada llamada de Gemma con los argumentos que **escribió el modelo** y la respuesta del servidor.
-- En «Más detalle» (desplegable; ahí está también el JSON completo de la petición y el prompt) está **«Datos reales (SQLite)»**: el historial que Gemma leyó en `getBattleState`. Lo lee Java de la base, no lo inventa el modelo.
+- El panel **«Paso a paso»** va llenándose solo: 01 tu jugada, 02 Gemma decide, 03 **datos reales** (incluido el historial de SQLite), 04 el servidor decide, 05 consumo. Cada paso trae el **código Java real** que corre en ese momento. Lo lee Java de la base, no lo inventa el modelo.
 - Frase: *«Estos son los métodos Java de `ArenaTools`. Gemma solo puede pedir lo que está en esta lista.»*
 
 ### 4. El duelo de modelos (2–3 min) — el momento fuerte

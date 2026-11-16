@@ -466,54 +466,6 @@ test("una batalla nueva levanta a los dos personajes, que entran en escena, y Ge
 
 const toolStates = (app) => app.$("toolbox").children.map((li) => li.textContent);
 
-test("las cinco herramientas se ven siempre, con si leen o escriben", async () => {
-  const app = load({ fetchImpl: backend({ "GET /api/arena/battles/current": json(battle()) }) });
-  await tick();
-  const items = app.$("toolbox").children;
-  assert.equal(items.length, 5);
-  assert.match(items[0].textContent, /getBattleState\(\).*lectura/);
-  assert.match(items[1].textContent, /attack\(String move\).*escritura/);
-  assert.ok(items.every((li) => !li.textContent.includes("llamada") && !li.textContent.includes("no la llamó")), "antes de jugar no hay estado");
-});
-
-test("tras un turno cada herramienta dice si la llamó, cuándo y si el servidor la rechazó", async () => {
-  const done = battle({ events: [ev("GEMMA", null, 0, "Gemma pierde el turno: no logró elegir una jugada válida", true)] });
-  const app = load({ fetchImpl: backend({
-    "GET /api/arena/battles/current": json(battle()),
-    "POST /api/arena/battles/current/player-move": json(battle({ turn: "GEMMA" })),
-    "POST /api/arena/battles/current/gemma-turn/stream": sse([["result", turnResult(done, {
-      success: false, errors: ["heal: La vida ya está completa (100/100): curar no sirve de nada"],
-      toolCalls: [{ tool: "getBattleState", atMs: 2000, failed: false }, { tool: "heal", atMs: 4000, failed: true }] }, true)]]),
-  }) });
-  await tick();
-
-  await buttons(app)[2].onclick();
-
-  const [state, attack, heal, guard] = toolStates(app);
-  assert.match(state, /llamada ✓ · 2\.0 s/);
-  assert.match(attack, /no la llamó/);
-  assert.match(heal, /rechazada ✗ · La vida ya está completa/);
-  assert.match(guard, /no la llamó/);
-  const items = app.$("toolbox").children;
-  assert.equal(items[0].className, "tool read used");
-  assert.equal(items[2].className, "tool write failed");
-  assert.equal(items[1].className, "tool write idle");
-});
-
-test("una herramienta rechazada y luego aceptada cuenta los rechazos", async () => {
-  const done = battle({ events: [ev("GEMMA", "GOLPE", 15, "Gemma usa Golpe: 15 de daño a Tú")] });
-  const app = load({ fetchImpl: backend({
-    "GET /api/arena/battles/current": json(battle()),
-    "POST /api/arena/battles/current/player-move": json(battle({ turn: "GEMMA" })),
-    "POST /api/arena/battles/current/gemma-turn/stream": sse([["result", turnResult(done, {
-      errors: ["attack: No hay energía suficiente para Rayo"],
-      toolCalls: [{ tool: "getBattleState", atMs: 1000, failed: false }, { tool: "attack", atMs: 2000, failed: true }, { tool: "attack", atMs: 3000, failed: false }] })]]),
-  }) });
-  await tick();
-  await buttons(app)[0].onclick();
-  assert.match(toolStates(app)[1], /llamada ✓ · 3\.0 s \(tras 1 rechazo\)/);
-});
-
 test("siempre hay un modelo activo: el predeterminado del servidor hasta que se elige otro", async () => {
   const app = load({ fetchImpl: backend({
     "GET /api/arena/battles/current": json(battle()),
@@ -671,8 +623,7 @@ test("el inspector enseña el JSON que entra y sale, como texto y no como HTML",
   await tick();
   await buttons(app)[0].onclick();
 
-  const io = app.$("io").textContent;
-  assert.match(io, /"debug": true/);
+  const io = app.$("trace").textContent;
   assert.match(io, /Eres Gemma <b>x<\/b>/, "lo que escribe el modelo se muestra literal");
   assert.ok(app.$("gemma-panel").textContent.includes('attack({"move":"golpe"})'), "la terminal muestra la llamada con sus argumentos");
   assert.match(io, /"inputSchema": \{/);
@@ -916,4 +867,44 @@ test("las opciones quedan tras el engranaje y se abren y cierran", async () => {
   assert.equal(app.$("settings-toggle").getAttribute("aria-expanded"), "true");
   app.$("settings-toggle").onclick();
   assert.equal(app.$("settings").hidden, true);
+});
+
+// ---------- el paso a paso: proceso, código y datos ----------
+
+test("el paso a paso muestra tu jugada, el código que corre y los datos reales que leyó Gemma", async () => {
+  const state = { yourHp: 85, yourEnergy: 40, rivalHp: 100, rivalEnergy: 30, history: { yourWins: 3, rivalWins: 1, source: "SQLite" }, bag: [{ item: "botiquin", count: 2 }] };
+  const played = battle({ turn: "GEMMA", events: [{ round: 1, actor: "PLAYER", move: "GOLPE", amount: 15, skipped: false, text: "Tú usas Golpe: 15 de daño a Gemma" }] });
+  const done = battle({ events: [...played.events, { round: 1, actor: "GEMMA", move: "GOLPE", amount: 15, skipped: false, text: "Gemma usa Golpe: 15 de daño a Tú" }] });
+  const app = load({ fetchImpl: backend({
+    "GET /api/arena/battles/current": json(battle()),
+    "POST /api/arena/battles/current/player-move": json(played),
+    "POST /api/arena/battles/current/gemma-turn/stream": sse([
+      ["progress", { phase: "TOOL", detail: "getBattleState", failed: false, atMs: 800 }],
+      ["result", turnResult(done, { data: { getBattleState: state } })]]),
+  }) });
+  await tick();
+  assert.equal(app.$("trace").children.length, 5);
+
+  await buttons(app)[0].onclick();
+
+  const t = app.$("trace").textContent;
+  assert.match(t, /Tú usas Golpe: 15 de daño a Gemma/);
+  assert.match(t, /public synchronized TurnEvent play\(Side side, Move move\)/, "el código real de Battle.play");
+  assert.match(t, /Historial \(SQLite\)Gemma 3 · tú 1/);
+  assert.match(t, /Aplicó: Gemma usa Golpe/);
+  assert.match(t, /9\.0 s/);
+});
+
+test("si el servidor rechaza la jugada, el paso 4 sale rechazado con el motivo y el código del rechazo", async () => {
+  const app = load({ fetchImpl: backend({
+    "GET /api/arena/battles/current": json(battle()),
+    "POST /api/arena/battles/current/player-move": json(battle({ turn: "GEMMA" })),
+    "POST /api/arena/battles/current/gemma-turn/stream": sse([["result", turnResult(battle(), { errors: ["heal: La vida ya está completa"], toolsUsed: ["getBattleState", "heal"] }, true)]]),
+  }) });
+  await tick();
+  await buttons(app)[0].onclick();
+  const step4 = app.$("trace").children[3];
+  assert.match(step4.className, /bad/);
+  assert.match(step4.textContent, /El servidor dijo no: La vida ya está completa/);
+  assert.match(step4.textContent, /Map\.of\("error", e\.getMessage\(\)\)/);
 });

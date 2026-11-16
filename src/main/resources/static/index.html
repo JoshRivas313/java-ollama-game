@@ -6,7 +6,7 @@
 <title>Arena · Gemma local</title>
 <meta name="description" content="Una batalla por turnos contra Gemma, un modelo de IA que corre en tu laptop sin internet: ella elige su jugada con herramientas Java y el servidor decide si se puede.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2314121f'/%3E%3Cpath d='M16 4 6 8v8c0 6 4 10 10 12 6-2 10-6 10-12V8z' fill='%23ffb23e'/%3E%3Cpath d='M16 9v14M10 14h12' stroke='%2314121f' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="app.css?v=16">
+<link rel="stylesheet" href="app.css?v=17">
 </head>
 <body>
 <a class="skip" href="#main">Saltar al contenido</a>
@@ -170,21 +170,10 @@
           <h2 id="h-sum" class="label">Resumen (salida estructurada)</h2>
           <div id="summary-card"></div>
         </section>
-        <details class="panel more">
-          <summary class="label">Más detalle: prompt, herramientas y datos</summary>
-          <section class="panel" aria-labelledby="h-io">
-            <h2 id="h-io" class="label">Lo que Java le manda al modelo</h2>
-            <div id="io"><p class="empty">Tras el primer turno de Gemma: la petición, el prompt de sistema y las herramientas con su esquema.</p></div>
-          </section>
-          <section class="panel" aria-labelledby="h-tools">
-            <h2 id="h-tools" class="label">Sus herramientas (métodos Java)</h2>
-            <ul id="toolbox" class="toolbox"></ul>
-          </section>
-          <section class="panel" aria-labelledby="h-data">
-            <h2 id="h-data" class="label">Datos reales (SQLite)</h2>
-            <div id="data-card"><p class="empty">Gemma lee el historial de batallas de la base de datos en cada turno.</p></div>
-          </section>
-        </details>
+        <section class="panel trace-panel" aria-labelledby="h-trace">
+          <h2 id="h-trace" class="label">Paso a paso · el proceso y su código</h2>
+          <ol id="trace" class="trace" aria-live="off"></ol>
+        </section>
       </aside>
     </div>
   </section>
@@ -221,6 +210,6 @@
 </main>
 
 <div id="live" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
-<script src="app.js?v=17" defer></script>
+<script src="app.js?v=18" defer></script>
 </body>
 </html>

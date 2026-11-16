@@ -473,3 +473,28 @@
   .tcall > summary::-webkit-details-marker { display: none; }
   .tcall > summary::after { content: " ▾"; opacity: .6; }
   .tcall[open] > summary::after { content: " ▴"; }
+
+  /* ---- Paso a paso: proceso, código y datos ---- */
+  .trace-panel { background: var(--surface); }
+  .trace { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-2); counter-reset: none; }
+  .tstep { border: 1px solid var(--rule); border-left-width: 4px; border-radius: 8px; padding: var(--s-2) var(--s-3); background: var(--surface-2); display: grid; gap: var(--s-2); }
+  .tstep.pending { border-style: dashed; border-left-style: dashed; opacity: .8; }
+  .tstep.active { border-left-color: var(--gemma); }
+  .tstep.done { border-left-color: var(--you); }
+  .tstep.bad { border-left-color: var(--error); }
+  .tstep-head { display: flex; align-items: center; gap: var(--s-2); }
+  .tstep-n { font: 800 .8125rem/1 var(--font-mono); color: var(--text-muted); }
+  .tstep-title { font-size: .9375rem; font-weight: 800; flex: 1; }
+  .tstep-state { font: 700 .6875rem/1 var(--font-mono); text-transform: uppercase; color: var(--text-muted); }
+  .tstep.active .tstep-state { color: var(--gemma); }
+  .tstep.done .tstep-state { color: var(--you); }
+  .tstep.bad .tstep-state { color: var(--error); }
+  .tstep-text { font-size: .875rem; }
+  .tstep-text.bad { color: var(--error); font-weight: 700; }
+  .chip.idle { border-style: dashed; border-color: var(--rule); color: var(--text-muted); }
+  .code { margin: 0; border-radius: 8px; overflow: hidden; border: 1px solid var(--rule); }
+  .code figcaption { font: 700 .6875rem/1 var(--font-mono); padding: 5px 8px; background: var(--surface-3); color: var(--text-muted); }
+  .code pre { margin: 0; padding: var(--s-2) var(--s-3); background: var(--p-platform-edge); color: #e9e4ff; font: .75rem/1.5 var(--font-mono); overflow: auto; white-space: pre; }
+  table.mini { width: 100%; border-collapse: collapse; font-size: .8125rem; }
+  table.mini th, table.mini td { text-align: left; padding: 3px var(--s-2); border-bottom: 1px solid var(--rule); font-family: var(--font-mono); font-weight: 400; }
+  table.mini th { color: var(--text-muted); width: 38%; }
