@@ -580,3 +580,11 @@
   .ficha { list-style: none; margin: var(--s-2) 0 0; padding: 0; display: grid; gap: 2px; font: .8125rem/1.4 var(--font-mono); }
   .ficha li::before { content: "▸ "; color: var(--gemma); }
   .gal-art, .ready-sprite { background: linear-gradient(to bottom, var(--p-sky-2) 62%, var(--p-ground-1) 62%); border-radius: 6px; }
+
+  /* Pantallas estrechas: va al final para ganar a las reglas de escritorio de arriba (mismo peso, gana la última) */
+  @media (max-width: 900px) {
+    .play-grid { grid-template-columns: minmax(0, 1fr); }
+    .code-side { position: static; max-height: none; }
+  }
+  /* La terminal es oscura en los dos temas: gana a `.code-side .panel` (que pinta el fondo del tema) por especificidad */
+  .code-side .live-panel { background: var(--p-platform-edge); }

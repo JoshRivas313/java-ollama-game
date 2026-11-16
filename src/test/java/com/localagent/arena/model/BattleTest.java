@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -232,6 +233,28 @@ class BattleTest {
                 assertEquals(Weather.DESPEJADO, Weather.forRound(id, round));
             }
         }
+    }
+
+    @Test
+    void cadaTramoDeTresRondasTieneUnClimaDistintoAlAnterior() {
+        for (long id = 1; id < 200; id++) {
+            for (int block = 1; block <= 8; block++) {
+                Weather before = Weather.forRound(id, (block - 1) * 3 + 1);
+                Weather now = Weather.forRound(id, block * 3 + 1);
+                assertNotEquals(before, now, "batalla " + id + ", tramo " + block);
+            }
+        }
+    }
+
+    @Test
+    void todosLosClimasSalenAlgunaVez() {
+        java.util.Set<Weather> seen = java.util.EnumSet.noneOf(Weather.class);
+        for (long id = 1; id < 60; id++) {
+            for (int round = 4; round <= 13; round += 3) {
+                seen.add(Weather.forRound(id, round));
+            }
+        }
+        assertEquals(java.util.EnumSet.allOf(Weather.class), seen);
     }
 
     @Test

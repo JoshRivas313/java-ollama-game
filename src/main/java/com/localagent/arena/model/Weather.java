@@ -1,7 +1,5 @@
 package com.localagent.arena.model;
 
-import java.util.Random;
-
 /**
  * El clima de la Arena: cambia cada tres rondas y altera las reglas. Lo decide el servidor (no el modelo) y Gemma lo lee en
  * getBattleState, igual que las vidas. Es determinista: la misma batalla y la misma ronda dan el mismo clima.
@@ -46,12 +44,28 @@ public enum Weather {
         };
     }
 
-    /** El clima de una ronda de una batalla: el primer tramo siempre es despejado, para que empiece tranquila. */
+    /**
+     * El clima de una ronda de una batalla: el primer tramo siempre es despejado, para que empiece tranquila, y cada tramo siguiente es
+     * distinto del anterior (si no, «cambia cada tres rondas» sería mentira). Es determinista: no usa azar real.
+     */
     public static Weather forRound(long battleId, int round) {
         int block = (round - 1) / ROUNDS_PER_WEATHER;
-        if (block == 0) {
-            return DESPEJADO;
+        Weather current = DESPEJADO;
+        for (int b = 1; b <= block; b++) {
+            int index = (int) Math.floorMod(mix(battleId, b), (long) values().length);
+            if (values()[index] == current) {
+                index = (index + 1) % values().length;
+            }
+            current = values()[index];
         }
-        return values()[new Random(battleId * 7919L + block).nextInt(values().length)];
+        return current;
+    }
+
+    /** Mezcla bien los bits (semillas casi iguales dan resultados distintos); java.util.Random no lo hace con la primera salida. */
+    private static long mix(long battleId, int block) {
+        long z = battleId * 0x9E3779B97F4A7C15L + block * 0xBF58476D1CE4E5B9L;
+        z = (z ^ (z >>> 30)) * 0xBF58476D1CE4E5B9L;
+        z = (z ^ (z >>> 27)) * 0x94D049BB133111EBL;
+        return z ^ (z >>> 31);
     }
 }
