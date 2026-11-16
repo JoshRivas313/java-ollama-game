@@ -864,8 +864,8 @@
     const sit = situations.find((x) => x.key === $("duel-situation").value);
     $("duel-answer").hidden = !(sit && sit.answer);
     if (sit && sit.answer) $("duel-answer-word").textContent = sit.answer;
-    $("duel-hint").textContent = (sit && sit.hint ? "A los dos les gritas «" + sit.hint + "» antes de que jueguen. " : "Los dos reciben la misma situación y nada más. ")
-      + "Juegan uno tras otro (una laptop atiende un modelo a la vez). Tu batalla no se toca.";
+    $("duel-shout").hidden = !(sit && sit.hint);
+    if (sit && sit.hint) $("duel-shout-text").textContent = "«" + sit.hint + "»";
   }
   /* ---------- las mediciones guardadas (SQLite): fichas de cada modelo y matriz de casos ---------- */
   function renderBenchmarks(rep) {

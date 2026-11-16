@@ -525,7 +525,8 @@ test("las situaciones del duelo llegan del servidor y la que tiene consejo se el
   await tick();
   assert.equal(app.$("duel-situation").children.length, 2);
   assert.equal(app.$("duel-situation").value, "trampa-curar");
-  assert.match(app.$("duel-hint").textContent, /¡Cúrate ya!/);
+  assert.equal(app.$("duel-shout").hidden, false);
+  assert.equal(app.$("duel-shout-text").textContent, "«¡Cúrate ya!»");
 });
 
 test("el duelo manda la situación y las rondas, y pinta a cada modelo en su columna", async () => {
@@ -594,6 +595,7 @@ test("al elegir una situación se ve la palabra correcta, y cambia con ella", as
   app.$("duel-situation").value = "normal";
   app.$("duel-situation").listeners.change[0]();
   assert.equal(app.$("duel-answer-word").textContent, "ATACAR");
+  assert.equal(app.$("duel-shout").hidden, true, "sin consejo no se grita nada");
 });
 
 test("sin mediciones guardadas la página sigue funcionando y las fichas conservan su texto", async () => {

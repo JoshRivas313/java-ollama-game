@@ -628,3 +628,11 @@
   .result { border-color: var(--gemma); }
   .result .say { font-size: 1.125rem; font-style: normal; font-weight: 600; margin: 0; line-height: 1.5; }
   .stamp.ok { color: var(--you); }
+
+  /* Más aire en el duelo: entre la respuesta, las tarjetas y la interpretación */
+  .answer { gap: var(--s-5); flex-wrap: wrap; }
+  .answer .shout strong { font-size: 1.125rem; color: var(--gemma); }
+  .duel-cols { gap: var(--s-5); margin: var(--s-4) 0; }
+  .duel-col { padding: var(--s-4) var(--s-5); }
+  .duel-runs, .live-steps { gap: var(--s-3); }
+  .result { margin-top: var(--s-5); padding: var(--s-4) var(--s-5); }
