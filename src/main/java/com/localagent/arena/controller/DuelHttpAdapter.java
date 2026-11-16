@@ -1,6 +1,8 @@
 package com.localagent.arena.controller;
 
 import com.localagent.arena.controller.dto.DuelRequest;
+import com.localagent.arena.service.BenchmarkReport;
+import com.localagent.arena.service.BenchmarkUseCase;
 import com.localagent.arena.service.DuelListener;
 import com.localagent.arena.service.DuelReport;
 import com.localagent.arena.service.DuelRun;
@@ -38,12 +40,14 @@ public class DuelHttpAdapter {
     static final List<String> DEFAULT_MODELS = List.of("gemma4:e2b", "gemma4:e4b");
 
     private final DuelUseCase duel;
+    private final BenchmarkUseCase benchmarks;
     private final ToolCatalogPort catalog;
     private final GlobalExceptionHandler errors;
     private final ExecutorService streams = Executors.newVirtualThreadPerTaskExecutor();
 
-    public DuelHttpAdapter(DuelUseCase duel, ToolCatalogPort catalog, GlobalExceptionHandler errors) {
+    public DuelHttpAdapter(DuelUseCase duel, BenchmarkUseCase benchmarks, ToolCatalogPort catalog, GlobalExceptionHandler errors) {
         this.duel = duel;
+        this.benchmarks = benchmarks;
         this.catalog = catalog;
         this.errors = errors;
     }
@@ -56,6 +60,14 @@ public class DuelHttpAdapter {
     @GetMapping("/tools")
     public List<ToolInfo> tools() {
         return catalog.tools();
+    }
+
+    @Operation(summary = "La última medición de los modelos",
+            description = "Por modelo y caso: cuántas veces eligió bien la herramienta y cuánto tardó de media, tal como la guardó la última "
+                    + "evaluación con los casos por defecto (POST /api/agent/evaluate). 204 si todavía no hay ninguna.")
+    @GetMapping("/benchmarks")
+    public ResponseEntity<BenchmarkReport> latestBenchmark() {
+        return benchmarks.latest().map(ResponseEntity::ok).orElseGet(() -> ResponseEntity.noContent().build());
     }
 
     @Operation(summary = "Situaciones disponibles para el duelo")

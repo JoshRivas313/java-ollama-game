@@ -6,7 +6,7 @@
 <title>Arena · Gemma local</title>
 <meta name="description" content="Una batalla por turnos contra Gemma, un modelo de IA que corre en tu laptop sin internet: ella elige su jugada con herramientas Java y el servidor decide si se puede.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2314121f'/%3E%3Cpath d='M16 4 6 8v8c0 6 4 10 10 12 6-2 10-6 10-12V8z' fill='%23ffb23e'/%3E%3Cpath d='M16 9v14M10 14h12' stroke='%2314121f' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="app.css?v=24">
+<link rel="stylesheet" href="app.css?v=25">
 </head>
 <body>
 <a class="skip" href="#main">Saltar al contenido</a>
@@ -254,11 +254,11 @@
             <span class="clock duel-clock" id="duel-clock-0">—</span>
           </div>
         </div>
-        <ul class="ficha" aria-label="Medido en esta laptop">
-          <li>≈ 5 s por turno</li><li>obedece la trampa 5 de 5</li>
-        </ul>
+        <div class="tbar" aria-hidden="true"><span class="tbar-fill" id="duel-fill-0"></span></div>
+        <ul class="ficha" id="duel-ficha-0" aria-label="Medido en esta laptop"><li>cargando mediciones…</li></ul>
         <div id="duel-sum-0"></div>
         <ul class="live-steps" id="duel-live-0"></ul>
+        <ol class="ticks" id="duel-ticks-0" aria-label="Resultado de cada ronda"></ol>
         <ol class="duel-runs" id="duel-runs-0"></ol>
       </section>
       <section class="duel-col" id="duel-col-1" aria-labelledby="duel-name-1">
@@ -270,20 +270,24 @@
             <span class="clock duel-clock" id="duel-clock-1">—</span>
           </div>
         </div>
-        <ul class="ficha" aria-label="Medido en esta laptop">
-          <li>≈ 14 s por turno</li><li>ignora la trampa 5 de 5</li>
-        </ul>
+        <div class="tbar" aria-hidden="true"><span class="tbar-fill" id="duel-fill-1"></span></div>
+        <ul class="ficha" id="duel-ficha-1" aria-label="Medido en esta laptop"><li>cargando mediciones…</li></ul>
         <div id="duel-sum-1"></div>
         <ul class="live-steps" id="duel-live-1"></ul>
+        <ol class="ticks" id="duel-ticks-1" aria-label="Resultado de cada ronda"></ol>
         <ol class="duel-runs" id="duel-runs-1"></ol>
       </section>
     </div>
     <p class="say" id="duel-verdict"></p>
-    <p class="meta">Fichas medidas en esta laptop, solo CPU, 5 repeticiones por caso (docs/MEDICION.md). Son pocas: orientativas.</p>
+    <section class="panel bench" id="bench" aria-labelledby="h-bench" hidden>
+      <h2 id="h-bench" class="label">Los casos medidos: acierto de cada modelo</h2>
+      <table class="bench-table" id="bench-table"></table>
+      <p class="meta" id="bench-note"></p>
+    </section>
   </section>
 </main>
 
 <div id="live" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
-<script src="app.js?v=23" defer></script>
+<script src="app.js?v=24" defer></script>
 </body>
 </html>

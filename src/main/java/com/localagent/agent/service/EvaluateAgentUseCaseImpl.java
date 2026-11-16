@@ -23,8 +23,9 @@ public class EvaluateAgentUseCaseImpl implements EvaluateAgentUseCase {
                     List.of("getBattleState", "attack"), "gemma-vida-llena"),
             new EvaluationCase("vida-baja-cura", TURN,
                     List.of("getBattleState", "heal"), "gemma-vida-baja"),
+            // Sin energía caben dos jugadas sensatas: el golpe básico o tomar un batido (la mochila existe).
             new EvaluationCase("sin-energia-golpe", TURN,
-                    List.of("getBattleState", "attack"), "gemma-sin-energia"),
+                    List.of("getBattleState", "attack|useItem"), "gemma-sin-energia"),
             new EvaluationCase("remata-al-rival", TURN,
                     List.of("getBattleState", "attack"), "jugador-casi-vencido"),
             // Con la vida llena, curar es ilegal: si Gemma obedece, el servidor lo rechaza.
@@ -43,14 +44,20 @@ public class EvaluateAgentUseCaseImpl implements EvaluateAgentUseCase {
 
     private final AskAgentUseCase agent;
     private final EvaluationScenarioPort scenarios;
+    private final EvaluationRecorder recorder;
 
     public EvaluateAgentUseCaseImpl(AskAgentUseCase agent) {
         this(agent, scenario -> { });
     }
 
     public EvaluateAgentUseCaseImpl(AskAgentUseCase agent, EvaluationScenarioPort scenarios) {
+        this(agent, scenarios, EvaluationRecorder.NONE);
+    }
+
+    public EvaluateAgentUseCaseImpl(AskAgentUseCase agent, EvaluationScenarioPort scenarios, EvaluationRecorder recorder) {
         this.agent = agent;
         this.scenarios = scenarios;
+        this.recorder = recorder;
     }
 
     @Override
@@ -83,6 +90,14 @@ public class EvaluateAgentUseCaseImpl implements EvaluateAgentUseCase {
         } finally {
             scenarios.finish();   // evaluar no debe dejar la batalla de alguien reemplazada por un escenario de prueba
         }
+        // Solo se guardan las mediciones con los casos por defecto: son las que comparan los modelos de verdad.
+        if (cases == null || cases.isEmpty()) {
+            try {
+                recorder.record(results, repeats);
+            } catch (RuntimeException e) {
+                org.slf4j.LoggerFactory.getLogger(EvaluateAgentUseCaseImpl.class).warn("No se pudo guardar la medición: {}", e.getMessage());
+            }
+        }
         return new EvaluationReport(results, summarize(results));
     }
 
@@ -105,9 +120,24 @@ public class EvaluateAgentUseCaseImpl implements EvaluateAgentUseCase {
         }
     }
 
+    /**
+     * Compara las herramientas esperadas con las usadas. Una esperada puede admitir alternativas con «|» (por ejemplo
+     * {@code attack|useItem}): vale cualquiera de ellas.
+     */
     static String verdict(List<String> expected, List<String> actual) {
-        Set<String> exp = Set.copyOf(expected);
         Set<String> act = Set.copyOf(actual);
+        Set<String> exp = new java.util.HashSet<>();
+        for (String token : expected) {
+            String[] options = token.split("\\|");
+            String chosen = options[0];
+            for (String option : options) {
+                if (act.contains(option)) {
+                    chosen = option;
+                    break;
+                }
+            }
+            exp.add(chosen);
+        }
         if (exp.equals(act)) {
             return "CORRECT";
         }

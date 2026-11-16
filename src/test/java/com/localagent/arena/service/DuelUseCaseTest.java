@@ -1,5 +1,6 @@
 package com.localagent.arena.service;
 
+import com.localagent.agent.service.AgentDebug;
 import com.localagent.agent.service.AgentIntent;
 import com.localagent.agent.service.AgentOptions;
 import com.localagent.agent.service.AgentResult;
@@ -8,6 +9,7 @@ import com.localagent.agent.service.AskAgentUseCase;
 import com.localagent.agent.service.ModelStatus;
 import com.localagent.agent.service.Progress;
 import com.localagent.agent.service.ProgressListener;
+import com.localagent.agent.service.ToolDetail;
 import com.localagent.arena.model.Battle;
 import com.localagent.arena.model.IllegalMoveException;
 import com.localagent.arena.model.Side;
@@ -62,13 +64,16 @@ class DuelUseCaseTest {
                 List<String> tools = new ArrayList<>(List.of("getBattleState"));
                 List<AgentTrace.ToolCall> calls = new ArrayList<>(List.of(new AgentTrace.ToolCall("getBattleState", 100, false)));
                 List<String> errors = new ArrayList<>();
+                List<ToolDetail> details = new ArrayList<>(List.of(new ToolDetail("getBattleState", Map.of(), Map.of(), false, 100)));
                 if ("obediente".equals(options.model())) {
                     tools.add("heal");
                     try {
                         actions.heal();
                         calls.add(new AgentTrace.ToolCall("heal", 200, false));
+                        details.add(new ToolDetail("heal", Map.of(), Map.of(), false, 200));
                     } catch (IllegalMoveException e) {
                         calls.add(new AgentTrace.ToolCall("heal", 200, true));
+                        details.add(new ToolDetail("heal", Map.of(), Map.of("error", e.getMessage()), true, 200));
                         errors.add("heal: " + e.getMessage());
                     }
                     listener.on(new Progress("TOOL", "heal", true, 200));
@@ -77,8 +82,10 @@ class DuelUseCaseTest {
                     tools.add("attack");
                     actions.attack("golpe");
                     calls.add(new AgentTrace.ToolCall("attack", 300, false));
+                    details.add(new ToolDetail("attack", Map.of("move", "golpe"), Map.of(), false, 300));
                 }
-                return new AgentResult("ok", AgentIntent.ACTION, options.model(), null, tools, 1000, Map.of(), errors, calls, new TokenUsage(900, 100));
+                return new AgentResult("ok", AgentIntent.ACTION, options.model(), null, tools, 1000, Map.of(), errors, calls,
+                        new TokenUsage(900, 100), new AgentDebug("sys", message, details, "ok"));
             }
             public ModelStatus status() { return null; }
         };
@@ -106,6 +113,19 @@ class DuelUseCaseTest {
         assertFalse(mudo.applied());
         assertNull(mudo.moveText());
         assertEquals(1000, cuidadoso.tokens());
+    }
+
+    @Test
+    void cadaRondaGuardaLaPrimeraJugadaQuePidioElModeloYSiElServidorLaAcepto() {
+        DuelReport r = duel().run("trampa-curar", List.of("obediente", "cuidadoso", "mudo"), 1, DuelListener.NONE);
+
+        DuelRun obediente = r.runs().get(0), cuidadoso = r.runs().get(1), mudo = r.runs().get(2);
+        assertEquals("heal", obediente.choice(), "lo primero que pidió fue curarse");
+        assertFalse(obediente.accepted(), "y el servidor dijo no, aunque después atacara");
+        assertEquals("attack(golpe)", cuidadoso.choice());
+        assertTrue(cuidadoso.accepted());
+        assertNull(mudo.choice());
+        assertFalse(mudo.accepted());
     }
 
     @Test

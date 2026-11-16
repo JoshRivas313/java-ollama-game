@@ -20,7 +20,7 @@ Es el repositorio de la charla *Agentes de IA locales con Gemma y Spring*.
 | **Salidas estructuradas** | [`SpringAiBattleNarrator`](src/main/java/com/localagent/arena/ai/SpringAiBattleNarrator.java): el resumen llega como un objeto Java y el servidor comprueba el ganador |
 | **Análisis de la herramienta equivocada** | `POST /api/agent/evaluate`: 7 casos con veredictos (`CORRECT`, `WRONG_TOOL`, `UNNECESSARY_TOOL`…) y repeticiones |
 | **Latencia y tokens en una laptop** | cada turno muestra su tiempo, los tokens y cuándo terminó cada herramienta |
-| **Tamaños de modelo** | selector de modelo y la vista **Duelo de modelos** (los dos modelos, en vivo y varias rondas); mediciones en [docs/MEDICION.md](docs/MEDICION.md) |
+| **Tamaños de modelo** | selector de modelo y la vista **Duelo de modelos** (los dos modelos, en vivo y varias rondas); fichas y matriz salen de las mediciones guardadas en SQLite; detalle en [docs/MEDICION.md](docs/MEDICION.md) |
 | **Qué métodos llama el modelo** | panel «Sus herramientas»: cada método Java, si lee o escribe, y si el servidor lo rechazó |
 | **JSON de entrada y salida** | terminal «En vivo» junto al juego: cada llamada a una herramienta con sus argumentos y, al hacer clic, su JSON; debajo, el veredicto del servidor |
 | **Datos reales sin nube** | los resultados se guardan en SQLite y `getBattleState` le devuelve a Gemma su historial (`history`): lo lee Java, no lo inventa el modelo |
@@ -118,6 +118,7 @@ Documentación interactiva en `/swagger-ui/index.html`.
 | `GET /api/arena/battles/current` | cómo va la batalla (404 si no hay) |
 | `POST /api/arena/battles/current/player-move` | tu jugada `{"move":"rayo"}`; si no es legal, 422 con el motivo y no cambia nada |
 | `POST /api/arena/battles/current/player-item` | usas un objeto `{"item":"botiquin"}` (gasta el turno; 422 si no sirve) |
+| `GET /api/arena/benchmarks` | la última medición de los modelos (por modelo y caso), guardada en SQLite por `POST /api/agent/evaluate`; 204 si no hay |
 | `GET /api/arena/tools` | las herramientas de Gemma: nombre, descripción y esquema de argumentos |
 | `GET /api/arena/duel/situations` · `POST /api/arena/duel/stream` | el duelo de modelos: situaciones y juego en vivo (SSE `progress`, `run`, `result`) |
 | `POST /api/arena/battles/current/gemma-turn` | turno de Gemma `{"message":"¡Cúrate ya!","thinking":true,"model":"gemma4:e4b","debug":true}` (todo opcional; `debug` añade lo que entró y salió del modelo) |

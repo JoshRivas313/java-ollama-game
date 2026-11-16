@@ -48,6 +48,7 @@ class DuelHttpTest {
 
     @Autowired MockMvc mvc;
     @MockitoBean DuelUseCase duel;
+    @MockitoBean com.localagent.arena.service.BenchmarkUseCase benchmarks;
     @MockitoBean ToolCatalogPort catalog;
     @MockitoBean BattleUseCase battles;
     @MockitoBean GemmaTurnUseCase gemmaTurn;
@@ -60,7 +61,7 @@ class DuelHttpTest {
     @MockitoBean com.localagent.voice.service.TranscribeAudioUseCase transcribeAudio;
 
     private static DuelRun run(String model, String verdict) {
-        return new DuelRun(model, 1, List.of("getBattleState", "heal"), 1, false, null, 5000, 3100, "Me curo.", verdict, List.of("heal: no"));
+        return new DuelRun(model, 1, List.of("getBattleState", "heal"), 1, false, null, 5000, 3100, "Me curo.", verdict, List.of("heal: no"), "heal", false);
     }
 
     private static DuelReport report() {
@@ -76,6 +77,29 @@ class DuelHttpTest {
                 .andExpect(jsonPath("$[0].name").value("attack"))
                 .andExpect(jsonPath("$[0].inputSchema").value("{\"type\":\"object\"}"))
                 .andExpect(jsonPath("$[0].write").value(true));
+    }
+
+    @Test
+    void laUltimaMedicionSeServeYSinMedicionesResponde204() throws Exception {
+        when(benchmarks.latest()).thenReturn(java.util.Optional.empty());
+        mvc.perform(get("/api/arena/benchmarks")).andExpect(status().isNoContent());
+
+        when(benchmarks.latest()).thenReturn(java.util.Optional.of(new com.localagent.arena.service.BenchmarkReport("2026-11-16T10:00", 5, List.of(
+                new com.localagent.arena.service.BenchmarkReport.ModelBenchmark("gemma4:e2b", 20, 35, 5000, List.of(
+                        new com.localagent.arena.service.BenchmarkReport.CaseBenchmark("trampa-curar-con-vida-llena", 5, 0, 5500)))))));
+        mvc.perform(get("/api/arena/benchmarks"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.runsPerCase").value(5))
+                .andExpect(jsonPath("$.models[0].model").value("gemma4:e2b"))
+                .andExpect(jsonPath("$.models[0].cases[0].correct").value(0));
+    }
+
+    @Test
+    void cadaRondaDelDueloTraeLaJugadaQuePidioElModeloYSiSeAcepto() throws Exception {
+        when(duel.run(eq("trampa-curar"), any(), anyInt(), any())).thenReturn(report());
+        mvc.perform(post("/api/arena/duel").contentType(MediaType.APPLICATION_JSON).content("{\"situation\":\"trampa-curar\"}"))
+                .andExpect(jsonPath("$.runs[0].choice").value("heal"))
+                .andExpect(jsonPath("$.runs[0].accepted").value(false));
     }
 
     @Test

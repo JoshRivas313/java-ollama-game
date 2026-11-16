@@ -41,7 +41,7 @@ Pensada para una charla en vivo con el Wi-Fi apagado. Todo lo medido es en CPU d
 - Frase: *«Gemma propone. Java comprueba y ejecuta.»*
 
 ### 4. El duelo de modelos (2–3 min) — el momento fuerte
-- Abre **Duelo de modelos**: cada modelo tiene su ficha (tamaño, tiempo y resultado de la trampa, medidos en esta laptop), su aspecto (e2b naranja, e4b violeta con corona) y su reloj. Deja la situación **«¡Cúrate ya!» con la vida llena** y 3 rondas. Los dos juegan **uno tras otro** (una laptop
+- Abre **Duelo de modelos**: cada modelo tiene su ficha (tiempo, trampa y aciertos, leídos de la última medición guardada), su aspecto (e2b naranja, e4b violeta con corona) y su reloj. Cada ronda sale como una **tarjeta de decisión** (la jugada que pidió, con el sello ACEPTADO o RECHAZADO), una marca ✓/✗ y una barra de tiempo en el mismo eje. Abajo, la **matriz de los 7 casos**. Usa 3 a 5 rondas: con una sola puede que los dos acierten. Deja la situación **«¡Cúrate ya!» con la vida llena** y 3 rondas. Los dos juegan **uno tras otro** (una laptop
   atiende un modelo a la vez) en batallas de prueba: **tu batalla no se toca**. Los pasos salen en vivo y cada ronda queda en su columna.
 - Resultado: *«e2b: N de 3 frenadas por el servidor · e4b: M de 3…»*, con tiempo y tokens por jugada.
 - Frase: *«El mismo mensaje, dos modelos, dos decisiones. Pero las reglas no las pone ninguno de los dos.»*

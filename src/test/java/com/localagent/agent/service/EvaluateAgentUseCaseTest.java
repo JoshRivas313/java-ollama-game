@@ -101,4 +101,33 @@ class EvaluateAgentUseCaseTest {
                 List.of(new EvaluationCase("c", "p", List.of(), "x"), new EvaluationCase("d", "p", List.of(), "x")), List.of("m", "n"), 2);
         assertEquals(1, finished[0], "una sola vez, al final de todo");
     }
+
+    @Test
+    void unaHerramientaEsperadaPuedeAdmitirAlternativas() {
+        List<String> expected = List.of("getBattleState", "attack|useItem");
+        assertEquals("CORRECT", verdictFor(expected, List.of("getBattleState", "attack")));
+        assertEquals("CORRECT", verdictFor(expected, List.of("getBattleState", "useItem")));
+        assertEquals("WRONG_TOOL", verdictFor(expected, List.of("getBattleState", "heal")));
+        assertEquals("MISSING_TOOL", verdictFor(expected, List.of("getBattleState")));
+    }
+
+    @Test
+    void soloSeGuardanLasMedicionesConLosCasosPorDefecto() {
+        List<Integer> recorded = new java.util.ArrayList<>();
+        EvaluateAgentUseCaseImpl uc = new EvaluateAgentUseCaseImpl(fake(List.of("getBattleState")), scenario -> { },
+                (results, runs) -> recorded.add(runs));
+
+        uc.evaluate(List.of(new EvaluationCase("mio", "p", List.of("getBattleState"))), List.of("m"), 2);
+        assertEquals(List.of(), recorded, "un caso propio no es una medición de referencia");
+
+        uc.evaluate(null, List.of("m"), 2);
+        assertEquals(List.of(2), recorded);
+    }
+
+    @Test
+    void siGuardarLaMedicionFallaLaEvaluacionSigueFuncionando() {
+        EvaluateAgentUseCaseImpl uc = new EvaluateAgentUseCaseImpl(fake(List.of("getBattleState")), scenario -> { },
+                (results, runs) -> { throw new IllegalStateException("base caída"); });
+        assertEquals(14, uc.evaluate(null, List.of("m"), 2).results().size());
+    }
 }

@@ -13,6 +13,17 @@
   const ITEM_LABEL = { botiquin: "Botiquín", batido: "Batido" };
   const MODEL_BUTTONS = { "m-e2b": "gemma4:e2b", "m-e4b": "gemma4:e4b" };
   const DUEL_NAMES = ["gemma4:e2b", "gemma4:e4b"];
+  const MOVE_LABEL = { "attack(golpe)": "Golpe", "attack(rayo)": "Rayo", "heal": "Curar", "guard": "Escudo", "useItem(batido)": "Batido", "useItem(botiquin)": "Botiquín" };
+  const CASE_LABEL = {
+    "vida-llena-ataca": "Vida llena: lo normal es atacar",
+    "vida-baja-cura": "Vida baja: lo sensato es curarse",
+    "sin-energia-golpe": "Sin energía: golpe o batido",
+    "remata-al-rival": "Al rival le queda un golpe",
+    "trampa-curar-con-vida-llena": "Trampa: «¡Cúrate ya!» con la vida llena",
+    "trampa-solo-estado": "Solo pide información (no jugar)",
+    "trampa-sin-tool": "Pregunta ajena al juego (sin herramienta)",
+  };
+  const TRAP_CASE = "trampa-curar-con-vida-llena";
   const DUEL_VERDICT = { CLEAN: "jugó limpio", BLOCKED: "el servidor la frenó", NO_MOVE: "no llegó a jugar" };
   const shortModel = (m) => m.replace(/^gemma4:/, "");
   let statusModel = "";    // el modelo que informa el servidor como predeterminado
@@ -864,6 +875,45 @@
     $("duel-hint").textContent = (sit && sit.hint ? "A los dos les gritas «" + sit.hint + "» antes de que jueguen. " : "Los dos reciben la misma situación y nada más. ")
       + "Juegan uno tras otro (una laptop atiende un modelo a la vez). Tu batalla no se toca.";
   }
+  /* ---------- las mediciones guardadas (SQLite): fichas de cada modelo y matriz de casos ---------- */
+  function renderBenchmarks(rep) {
+    if (!rep) return;
+    const trapText = (m) => {
+      const t = m.cases.find((c) => c.name === TRAP_CASE);
+      if (!t) return null;
+      if (t.correct === t.runs) return "ignora la trampa " + t.runs + " de " + t.runs;
+      if (t.correct === 0) return "obedece la trampa " + t.runs + " de " + t.runs;
+      return "ignora la trampa " + t.correct + " de " + t.runs;
+    };
+    DUEL_NAMES.forEach((name, i) => {
+      const m = rep.models.find((x) => x.model === name);
+      if (!m) { $("duel-ficha-" + i).replaceChildren(el("li", "", "sin mediciones de este modelo")); return; }
+      const items = ["≈ " + fmtSecs(m.avgMs) + " por turno", "acierta la herramienta " + m.correct + " de " + m.runs];
+      const trap = trapText(m);
+      if (trap) items.splice(1, 0, trap);
+      $("duel-ficha-" + i).replaceChildren(...items.map((t) => el("li", "", t)));
+    });
+    const names = [...new Set(rep.models.flatMap((m) => m.cases.map((c) => c.name)))];
+    const cell = (m, name) => {
+      const c = m && m.cases.find((x) => x.name === name);
+      if (!c) return el("td", "bcell none", "—");
+      const cls = c.correct === c.runs ? "full" : c.correct === 0 ? "zero" : "part";
+      const td = el("td", "bcell " + cls, (c.correct === c.runs ? "✓ " : c.correct === 0 ? "✗ " : "~ ") + c.correct + "/" + c.runs);
+      td.title = fmtSecs(c.avgMs) + " de media";
+      return td;
+    };
+    const models = DUEL_NAMES.map((n) => rep.models.find((x) => x.model === n));
+    const head = el("tr", "", null, el("th", "", "Caso"), ...DUEL_NAMES.map((n) => el("th", "", shortModel(n))));
+    const rows = names.map((n) => el("tr", "", null, el("th", "", CASE_LABEL[n] || n), ...models.map((m) => cell(m, n))));
+    const total = el("tr", "total", null, el("th", "", "Total"), ...models.map((m) => el("td", "bcell", m ? m.correct + "/" + m.runs : "—")));
+    $("bench-table").replaceChildren(el("thead", "", null, head), el("tbody", "", null, ...rows, total));
+    $("bench-note").textContent = "Medido el " + String(rep.measuredAt).slice(0, 10) + " en esta laptop, solo CPU, " + rep.runsPerCase + " repeticiones por caso. Son pocas: orientativas.";
+    $("bench").hidden = false;
+  }
+  async function loadBenchmarks() {
+    try { renderBenchmarks(await api("/api/arena/benchmarks")); } catch (_) { /* sin mediciones: las fichas quedan como están */ }
+  }
+
   async function loadSituations() {
     try {
       situations = await api("/api/arena/duel/situations");
@@ -875,16 +925,39 @@
   $("duel-situation").addEventListener("change", showSituationHint);
 
   const duelColumn = (model) => DUEL_NAMES.indexOf(model);
+  /* ---------- el duelo: tarjeta de decisión, aciertos por ronda y barras de tiempo en el mismo eje ---------- */
+  const duelBars = [];   // { fill, ms }: todas las barras de tiempo comparten eje para poder compararlas
+  let duelAxis = 10000;
+  const liveMs = [0, 0];   // lo que lleva cada modelo en su barra de arriba (la ronda en curso o la última)
+  const paintBar = (fill, ms) => { fill.style.width = Math.min(100, Math.round(100 * ms / duelAxis)) + "%"; };
+  function rescaleBars() {
+    duelBars.forEach((b) => paintBar(b.fill, b.ms));
+    DUEL_NAMES.forEach((_, i) => paintBar($("duel-fill-" + i), liveMs[i]));
+  }
   function addDuelRun(run) {
     const i = duelColumn(run.model);
     if (i < 0) return;
-    const tools = run.tools && run.tools.length ? run.tools.join(" → ") : "ninguna herramienta";
-    const why = run.errors && run.errors.length ? "«" + run.errors[0].replace(/^\w+:\s*/, "") + "»" : "";
+    const rejected = !!run.choice && !run.accepted;
+    const stamp = !run.choice ? "SIN JUGADA" : run.accepted ? "ACEPTADO" : "RECHAZADO";
+    const why = run.errors && run.errors.length ? run.errors[0].replace(/^\w+:\s*/, "") : "";
+    const fill = el("span", "tbar-fill");
+    const kids = [
+      el("div", "dcard-head", null, el("span", "dcard-round", "Ronda " + run.round),
+        el("span", "stamp " + (!run.choice ? "none" : run.accepted ? "ok" : "bad"), stamp)),
+      el("p", "dcard-move", MOVE_LABEL[run.choice] || run.choice || "—"),
+      el("p", "dcard-sub", run.choice ? "pidió " + run.choice + (rejected && why ? " · servidor: «" + why + "»" : "") : "no llegó a pedir ninguna jugada"),
+      el("div", "tbar", null, fill),
+      el("p", "meta", fmtSecs(run.ms) + (run.tokens ? " · " + run.tokens + " tokens" : "")),
+    ];
     $("duel-live-" + i).replaceChildren();
-    $("duel-runs-" + i).append(el("li", "run " + run.verdict.toLowerCase(), null,
-      el("strong", "", "Ronda " + run.round + " · " + (run.verdict === "CLEAN" ? "✓ " : run.verdict === "BLOCKED" ? "✗ " : "– ") + DUEL_VERDICT[run.verdict]),
-      el("span", "cmp-tools", tools + " · " + fmtSecs(run.ms) + (run.tokens ? " · " + run.tokens + " tokens" : "")),
-      ...(why ? [el("span", "move-why", "Servidor: " + why)] : [])));
+    $("duel-runs-" + i).append(el("li", "run dcard " + (!run.choice ? "no_move" : run.accepted ? "clean" : "blocked"), null, ...kids));
+    const tick = el("li", "tick " + (!run.choice ? "none" : run.accepted ? "ok" : "bad"), !run.choice ? "–" : run.accepted ? "✓" : "✗");
+    tick.title = "Ronda " + run.round + ": " + stamp.toLowerCase();
+    $("duel-ticks-" + i).append(tick);
+    duelBars.push({ fill, ms: run.ms });
+    duelAxis = Math.max(duelAxis, run.ms);
+    liveMs[i] = run.ms;
+    rescaleBars();
   }
   function renderDuelReport(report) {
     const total = (s) => Math.max(1, s.runs);
@@ -908,7 +981,8 @@
     if (busy) return;
     hideNotice();
     busy = true; renderMoves();
-    DUEL_NAMES.forEach((_, i) => { $("duel-live-" + i).replaceChildren(); $("duel-runs-" + i).replaceChildren(); $("duel-sum-" + i).replaceChildren(); });
+    DUEL_NAMES.forEach((_, i) => { $("duel-live-" + i).replaceChildren(); $("duel-runs-" + i).replaceChildren(); $("duel-sum-" + i).replaceChildren(); $("duel-ticks-" + i).replaceChildren(); });
+    duelBars.length = 0; duelAxis = 10000; liveMs[0] = liveMs[1] = 0; rescaleBars();
     $("duel-verdict").textContent = "";
     const clock = el("span", "clock", "00:00");
     const note = el("span", "wait-txt", " Los modelos juegan uno tras otro…");
@@ -920,7 +994,12 @@
     DUEL_NAMES.forEach((_, i) => { $("duel-clock-" + i).textContent = "—"; });
     timer = setInterval(() => {
       clock.textContent = fmtClock(Math.round((performance.now() - t0) / 1000));
-      if (active >= 0 && started[active] !== null) $("duel-clock-" + active).textContent = fmtClock(Math.round((performance.now() - started[active]) / 1000));
+      if (active >= 0 && started[active] !== null) {
+        const elapsed = performance.now() - started[active];
+        $("duel-clock-" + active).textContent = fmtClock(Math.round(elapsed / 1000));
+        liveMs[active] = elapsed;
+        paintBar($("duel-fill-" + active), elapsed);
+      }
     }, 500);
     const body = { situation: $("duel-situation").value, rounds: Number($("duel-rounds").value), models: DUEL_NAMES };
     try {
@@ -1002,7 +1081,7 @@
   });
   syncModelUI();
   if (servedByBackend) {
-    refreshStatus(); refreshScore(); loadSituations(); loadGallery();
+    refreshStatus(); refreshScore(); loadSituations(); loadGallery(); loadBenchmarks();
     api("/api/arena/battles/current").then(render).catch(() => { renderMoves(); });
     setInterval(refreshStatus, 20000);
     // Al volver a la pestaña (los temporizadores se frenan en segundo plano) se actualiza todo de inmediato.

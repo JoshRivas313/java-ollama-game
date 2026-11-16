@@ -7,7 +7,11 @@ import com.localagent.agent.service.AskAgentUseCaseImpl;
 import com.localagent.agent.service.EvaluateAgentUseCase;
 import com.localagent.agent.service.EvaluateAgentUseCaseImpl;
 import com.localagent.agent.service.EvaluationScenarioPort;
+import com.localagent.agent.service.EvaluationRecorder;
 import com.localagent.arena.service.ArenaScenarios;
+import com.localagent.arena.service.BenchmarkPort;
+import com.localagent.arena.service.BenchmarkUseCase;
+import com.localagent.arena.service.BenchmarkUseCaseImpl;
 import com.localagent.arena.service.BattleNarratorPort;
 import com.localagent.arena.service.BattleResultPort;
 import com.localagent.arena.service.BattleStorePort;
@@ -135,7 +139,13 @@ public class UseCaseConfig {
     }
 
     @Bean
-    EvaluateAgentUseCase evaluateAgentUseCase(AskAgentUseCase askAgent, EvaluationScenarioPort scenarios) {
-        return new EvaluateAgentUseCaseImpl(askAgent, scenarios);
+    BenchmarkUseCase benchmarkUseCase(BenchmarkPort port) {
+        return new BenchmarkUseCaseImpl(port);
+    }
+
+    /** Sin transacción a propósito: espera al modelo durante minutos. La medición se guarda en su propia transacción al final. */
+    @Bean
+    EvaluateAgentUseCase evaluateAgentUseCase(AskAgentUseCase askAgent, EvaluationScenarioPort scenarios, EvaluationRecorder recorder) {
+        return new EvaluateAgentUseCaseImpl(askAgent, scenarios, recorder);
     }
 }

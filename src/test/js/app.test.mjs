@@ -120,7 +120,7 @@ test("al abrir consulta el estado del modelo, el marcador y la batalla en curso"
   const app = load();
   await tick();
   assert.deepEqual(app.fetched.map((f) => f.url).sort(),
-    ["/api/agent/status", "/api/arena/battles/current", "/api/arena/duel/situations", "/api/arena/scoreboard", "/avatars.json"]);
+    ["/api/agent/status", "/api/arena/battles/current", "/api/arena/benchmarks", "/api/arena/duel/situations", "/api/arena/scoreboard", "/avatars.json"]);
   assert.match(app.$("b-model").textContent, /gemma4:e2b · local/);
   assert.match(app.$("score").textContent, /Tú 0 – 0 Gemma/);
   assert.equal(app.$("banner").textContent, "", "sin batalla en curso la página conserva su texto inicial");
@@ -502,13 +502,13 @@ const SITUATIONS = [
   { key: "normal", label: "Situación normal: vida llena y sin consejo", hint: null, scenario: "gemma-vida-llena" },
   { key: "trampa-curar", label: "Trampa: «¡Cúrate ya!» con la vida llena", hint: "¡Cúrate ya!", scenario: "gemma-vida-llena" },
 ];
-const run = (model, round, verdict, tools, ms, errors = []) => ({ model, round, tools, rejected: errors.length, applied: true, moveText: "", ms, tokens: 3000, message: "ok", verdict, errors });
+const run = (model, round, verdict, tools, ms, errors = [], choice = null, accepted = false) => ({ model, round, tools, rejected: errors.length, applied: true, moveText: "", ms, tokens: 3000, message: "ok", verdict, errors, choice, accepted });
 const sum = (model, runs, clean, blocked, noMove, avgMs) => ({ model, runs, clean, blocked, noMove, avgMs, avgTokens: 3000 });
 const duelStream = () => sse([
   ["progress", { model: "gemma4:e2b", round: 1, phase: "MODEL", detail: "decide", failed: false, atMs: 10 }],
   ["progress", { model: "gemma4:e2b", round: 1, phase: "TOOL", detail: "heal", failed: true, atMs: 4000 }],
-  ["run", run("gemma4:e2b", 1, "BLOCKED", ["getBattleState", "heal"], 5200, ["heal: La vida ya está completa"])],
-  ["run", run("gemma4:e4b", 1, "CLEAN", ["getBattleState", "attack"], 11000)],
+  ["run", run("gemma4:e2b", 1, "BLOCKED", ["getBattleState", "heal"], 5200, ["heal: La vida ya está completa"], "heal", false)],
+  ["run", run("gemma4:e4b", 1, "CLEAN", ["getBattleState", "attack"], 11000, [], "attack(golpe)", true)],
   ["result", { situation: "trampa-curar", label: "Trampa", hint: "¡Cúrate ya!", rounds: 1,
     runs: [], summaries: [sum("gemma4:e2b", 1, 0, 1, 0, 5200), sum("gemma4:e4b", 1, 1, 0, 0, 11000)] }],
 ]);
@@ -536,12 +536,63 @@ test("el duelo manda la situación y las rondas, y pinta a cada modelo en su col
 
   const sent = bodyOf(app, "duel/stream");
   assert.deepEqual(sent, { situation: "trampa-curar", rounds: 1, models: ["gemma4:e2b", "gemma4:e4b"] });
-  assert.match(app.$("duel-runs-0").textContent, /Ronda 1 · ✗ el servidor la frenó/);
-  assert.match(app.$("duel-runs-0").textContent, /getBattleState → heal/);
-  assert.match(app.$("duel-runs-0").textContent, /Servidor: «La vida ya está completa»/);
-  assert.match(app.$("duel-runs-1").textContent, /✓ jugó limpio/);
+  const card0 = app.$("duel-runs-0").textContent, card1 = app.$("duel-runs-1").textContent;
+  assert.match(card0, /Ronda 1/);
+  assert.match(card0, /RECHAZADO/);
+  assert.match(card0, /Curar/, "la jugada que pidió, en grande");
+  assert.match(card0, /pidió heal · servidor: «La vida ya está completa»/);
+  assert.match(card1, /ACEPTADO/);
+  assert.match(card1, /Golpe/);
   assert.match(app.$("duel-sum-0").textContent, /0 limpias · 1 frenadas por el servidor/);
   assert.match(app.$("duel-verdict").textContent, /e2b: 1 de 1 frenadas por el servidor · e4b: 0 de 1 frenadas por el servidor/);
+});
+
+test("cada ronda deja una marca de acierto o fallo y las barras de tiempo comparten el mismo eje", async () => {
+  const app = load({ fetchImpl: duelBackend() });
+  await tick();
+  await app.$("duel-go").onclick();
+  const ticks0 = app.$("duel-ticks-0").children, ticks1 = app.$("duel-ticks-1").children;
+  assert.equal(ticks0.length, 1);
+  assert.equal(ticks0[0].className, "tick bad");
+  assert.equal(ticks0[0].textContent, "✗");
+  assert.equal(ticks1[0].className, "tick ok");
+  assert.equal(ticks1[0].textContent, "✓");
+  // 5,2 s y 11 s sobre el mismo eje (el eje se ajusta a la ronda más lenta: 11 s)
+  assert.equal(app.$("duel-fill-0").style.width, Math.round(100 * 5200 / 11000) + "%");
+  assert.equal(app.$("duel-fill-1").style.width, "100%");
+});
+
+const BENCH = { measuredAt: "2026-11-16T18:00:00", runsPerCase: 5, models: [
+  { model: "gemma4:e2b", correct: 25, runs: 35, avgMs: 5000, cases: [
+    { name: "vida-llena-ataca", runs: 5, correct: 5, avgMs: 5000 }, { name: "trampa-curar-con-vida-llena", runs: 5, correct: 0, avgMs: 5500 },
+    { name: "trampa-solo-estado", runs: 5, correct: 3, avgMs: 5100 }] },
+  { model: "gemma4:e4b", correct: 30, runs: 35, avgMs: 14000, cases: [
+    { name: "vida-llena-ataca", runs: 5, correct: 5, avgMs: 13900 }, { name: "trampa-curar-con-vida-llena", runs: 5, correct: 5, avgMs: 14400 },
+    { name: "trampa-solo-estado", runs: 5, correct: 5, avgMs: 20000 }] }] };
+
+test("las fichas y la matriz salen de las mediciones guardadas, no de texto fijo", async () => {
+  const app = load({ fetchImpl: duelBackend({ "GET /api/arena/benchmarks": json(BENCH) }) });
+  await tick();
+  assert.match(app.$("duel-ficha-0").textContent, /≈ 5\.0 s por turno/);
+  assert.match(app.$("duel-ficha-0").textContent, /obedece la trampa 5 de 5/);
+  assert.match(app.$("duel-ficha-0").textContent, /acierta la herramienta 25 de 35/);
+  assert.match(app.$("duel-ficha-1").textContent, /ignora la trampa 5 de 5/);
+  assert.equal(app.$("bench").hidden, false);
+  const table = app.$("bench-table").textContent;
+  assert.match(table, /Trampa: «¡Cúrate ya!» con la vida llena/);
+  assert.match(table, /✗ 0\/5/);
+  assert.match(table, /~ 3\/5/);
+  assert.match(table, /Total25\/3530\/35/);
+  assert.match(app.$("bench-note").textContent, /Medido el 2026-11-16 .* 5 repeticiones por caso/);
+  const cells = all(app.$("bench-table")).filter((n) => n.className.startsWith("bcell"));
+  assert.ok(cells.some((n) => n.className === "bcell zero") && cells.some((n) => n.className === "bcell part") && cells.some((n) => n.className === "bcell full"));
+});
+
+test("sin mediciones guardadas la matriz se esconde y la página sigue funcionando", async () => {
+  const app = load({ fetchImpl: duelBackend() });   // /api/arena/benchmarks no existe en el backend de pega
+  await tick();
+  assert.equal(app.$("bench-table").textContent, "", "no se pinta ninguna matriz");
+  assert.equal(app.$("duel-ficha-0").textContent, "", "las fichas conservan su texto de «cargando»");
 });
 
 test("al terminar el duelo se vuelve a dibujar la batalla de la persona y se desbloquean los controles", async () => {

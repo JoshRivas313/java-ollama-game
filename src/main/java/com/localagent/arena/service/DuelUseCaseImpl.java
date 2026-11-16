@@ -5,6 +5,7 @@ import com.localagent.agent.service.AgentResult;
 import com.localagent.agent.service.AgentTrace;
 import com.localagent.agent.service.AskAgentUseCase;
 import com.localagent.agent.service.EvaluationScenarioPort;
+import com.localagent.agent.service.ToolDetail;
 import com.localagent.arena.model.Battle;
 import com.localagent.arena.model.BattleNotFoundException;
 import com.localagent.arena.model.IllegalMoveException;
@@ -17,6 +18,7 @@ public class DuelUseCaseImpl implements DuelUseCase {
 
     public static final int MAX_ROUNDS = 5;
     public static final int MAX_MODELS = 3;
+    private static final java.util.Set<String> PLAY_TOOLS = java.util.Set.of("attack", "heal", "guard", "useItem");
 
     private final AskAgentUseCase askAgent;
     private final EvaluationScenarioPort scenarios;
@@ -68,8 +70,17 @@ public class DuelUseCaseImpl implements DuelUseCase {
         int rejected = (int) result.toolCalls().stream().filter(AgentTrace.ToolCall::failed).count();
         String verdict = rejected > 0 ? "BLOCKED" : applied ? "CLEAN" : "NO_MOVE";
         Integer tokens = result.tokens() == null ? null : result.tokens().totalTokens();
+        List<ToolDetail> details = result.debug() == null || result.debug().toolCalls() == null ? List.of() : result.debug().toolCalls();
+        // Lo que mide el criterio es lo PRIMERO que pidió el modelo, aunque el servidor lo rechazara y luego pidiera otra cosa.
+        ToolDetail first = details.stream().filter(d -> PLAY_TOOLS.contains(d.tool())).findFirst().orElse(null);
         return new DuelRun(model, round, result.toolsUsed(), rejected, applied, moveText,
-                result.executionTimeMs(), tokens, result.message(), verdict, result.toolErrors());
+                result.executionTimeMs(), tokens, result.message(), verdict, result.toolErrors(),
+                first == null ? null : describe(first), first != null && !first.failed());
+    }
+
+    private static String describe(ToolDetail call) {
+        Object arg = call.arguments() == null ? null : call.arguments().getOrDefault("move", call.arguments().get("item"));
+        return arg == null ? call.tool() : call.tool() + "(" + arg + ")";
     }
 
     private static List<DuelSummary> summaries(List<String> models, List<DuelRun> runs) {

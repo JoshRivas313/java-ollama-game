@@ -601,3 +601,33 @@
   }
   .io-label { margin: var(--s-1) 0 2px; font: 700 .6875rem/1.2 var(--font-mono); text-transform: uppercase; letter-spacing: .06em; color: #b3acd0; }
   .tcall .json { max-height: 260px; }
+
+  /* ---- Duelo: tarjeta de decisión, aciertos por ronda, barras de tiempo y matriz ---- */
+  .tbar { height: 10px; border: 2px solid var(--p-platform-edge); border-radius: 4px; background: var(--surface-3); overflow: hidden; margin: var(--s-2) 0; }
+  .tbar-fill { display: block; height: 100%; width: 0; background: var(--gemma); transition: width 400ms linear; }
+  .ticks { list-style: none; margin: var(--s-2) 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s-2); }
+  .tick { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font: 800 .875rem/1 var(--font-mono); border: 2px solid var(--rule-strong); }
+  .tick.ok { background: var(--you); border-color: var(--you); color: #04211d; }
+  .tick.bad { background: var(--error); border-color: var(--error); color: #fff; }
+  .tick.none { color: var(--text-muted); }
+  .dcard { border: 2px solid var(--rule); border-left-width: 6px; border-radius: var(--r); padding: var(--s-2) var(--s-3); background: var(--surface); display: grid; gap: var(--s-1); }
+  .dcard.clean { border-left-color: var(--you); }
+  .dcard.blocked { border-left-color: var(--error); }
+  .dcard-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); }
+  .dcard-round { font: 700 .75rem/1 var(--font-mono); text-transform: uppercase; color: var(--text-muted); }
+  .dcard-move { font: 800 1.75rem/1.1 var(--font-mono); }
+  .dcard-sub { font-size: .8125rem; color: var(--text-muted); }
+  .stamp { font: 800 .75rem/1 var(--font-mono); letter-spacing: .08em; padding: 4px 8px; border-radius: 4px; border: 2px solid currentColor; transform: rotate(-3deg); }
+  .stamp.ok { color: var(--you); }
+  .stamp.bad { color: var(--error); }
+  .stamp.none { color: var(--text-muted); }
+  .bench { margin-top: var(--s-3); }
+  .bench-table { width: 100%; border-collapse: separate; border-spacing: 0 4px; font-size: .875rem; }
+  .bench-table th { text-align: left; font-weight: 600; padding: var(--s-1) var(--s-2); }
+  .bench-table thead th { font: 700 .75rem/1.2 var(--font-mono); text-transform: uppercase; color: var(--text-muted); }
+  .bcell { text-align: center; font: 800 .875rem/1 var(--font-mono); padding: var(--s-2); border-radius: 6px; }
+  .bcell.full { background: rgba(79, 216, 196, .22); color: var(--text); }
+  .bcell.zero { background: rgba(255, 122, 112, .25); color: var(--text); }
+  .bcell.part { background: rgba(255, 178, 62, .25); color: var(--text); }
+  .bcell.none { color: var(--text-muted); }
+  .bench-table .total th, .bench-table .total td { border-top: 2px solid var(--rule-strong); }
