@@ -340,9 +340,6 @@
   .chip.write { border-color: var(--gemma); color: var(--gemma); }
   .chip.failed { border-color: var(--error); color: var(--error); }
 
-  .vote-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); margin-top: var(--s-3); padding: var(--s-2) var(--s-3); border: 2px dashed var(--gemma); border-radius: var(--r); }
-  .vote-help { flex: 1 1 220px; font-size: .8125rem; }
-  .vote-count { font: 800 .875rem/1.2 var(--font-mono); color: var(--gemma); }
 
   .inspect-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-3); align-items: start; }
   .inspect-grid > * { min-width: 0; }
@@ -542,3 +539,44 @@
     .wx-tormenta::after { opacity: 0; }
     .pt { opacity: 0; }
   }
+
+  /* ---- Pantalla inicial: crea tu luchador ---- */
+  .intro { min-height: calc(100vh - 70px); display: grid; place-items: center; padding: var(--s-5) var(--s-4); background:
+    linear-gradient(to bottom, var(--p-sky-1) 0%, var(--p-sky-2) 45%, var(--p-ground-1) 45%, var(--p-ground-2) 100%); }
+  .intro-in { width: min(720px, 100%); background: var(--surface-2); border: 4px solid var(--p-platform-edge); border-radius: var(--r); padding: var(--s-5); box-shadow: 6px 6px 0 var(--p-platform-edge); display: grid; gap: var(--s-3); }
+  .intro-title { font: 800 1.75rem/1.2 var(--font-mono); }
+  .intro-sub { color: var(--text-muted); }
+  .intro-h3 { font: 700 .75rem/1.2 var(--font-mono); text-transform: uppercase; letter-spacing: .08em; color: var(--text-muted); margin: var(--s-3) 0 var(--s-2); }
+  .gallery { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-3); }
+  .gal { width: 100%; display: grid; gap: var(--s-1); justify-items: center; padding: var(--s-2); background: var(--surface); border: 2px solid var(--rule-strong); border-radius: var(--r); cursor: pointer; }
+  .gal:hover { border-color: var(--gemma); }
+  .gal-art { display: block; width: 96px; height: 96px; }
+  .gal-art svg, .ready-sprite svg { width: 100%; height: 100%; display: block; }
+  .gal-name { font-weight: 700; font-size: .875rem; }
+  .scan { height: 14px; border: 3px solid var(--p-platform-edge); border-radius: 4px; background: var(--surface-3); overflow: hidden; position: relative; }
+  .scan-bar { position: absolute; inset: 0 auto 0 0; width: 30%; background: repeating-linear-gradient(90deg, var(--gemma) 0 8px, transparent 8px 12px); animation: slide 1.4s ease-in-out infinite; }
+  .clock-big { font: 800 2.5rem/1 var(--font-mono); color: var(--gemma); }
+  .ready-card { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: var(--s-5); align-items: center; }
+  .ready-sprite { width: 200px; height: 200px; background: linear-gradient(to bottom, var(--p-sky-2) 60%, var(--p-ground-1) 60%); border: 3px solid var(--p-platform-edge); border-radius: var(--r); }
+  .ready-form { display: grid; gap: var(--s-2); }
+  .ready-form input { min-height: 44px; padding: 0 var(--s-3); border: 2px solid var(--rule-strong); border-radius: var(--r); background: var(--surface); color: var(--text); font: inherit; }
+  @media (max-width: 640px) { .gallery { grid-template-columns: 1fr; } .ready-card { grid-template-columns: 1fr; justify-items: center; } }
+
+  /* ---- Veredicto y Gemma según el modelo ---- */
+  .verdict { margin-top: var(--s-2); padding: var(--s-2) var(--s-3); border-radius: 8px; background: var(--surface-2); border-left: 4px solid var(--you); display: grid; gap: var(--s-1); }
+  .verdict-ok { color: var(--text); font-weight: 700; font-size: .875rem; }
+  .verdict-bad { color: var(--error); font-weight: 700; font-size: .875rem; }
+  .verdict:has(.verdict-bad) { border-left-color: var(--error); }
+  .s-gemma .sprite-big { display: none; }
+  .s-gemma[data-model="e4b"] .sprite-small { display: none; }
+  .s-gemma[data-model="e4b"] .sprite-big { display: block; }
+  .s-gemma[data-model="e4b"] { width: 31%; right: 5.5%; top: 7%; }
+
+  .duel-head { display: flex; align-items: center; gap: var(--s-3); }
+  .duel-sprite { width: 72px; height: 72px; flex: none; }
+  #duel-col-1 .duel-sprite { width: 100px; height: 100px; }
+  .duel-sprite svg { width: 100%; height: 100%; display: block; }
+  .duel-clock { font-size: 1.125rem; }
+  .ficha { list-style: none; margin: var(--s-2) 0 0; padding: 0; display: grid; gap: 2px; font: .8125rem/1.4 var(--font-mono); }
+  .ficha li::before { content: "▸ "; color: var(--gemma); }
+  .gal-art, .ready-sprite { background: linear-gradient(to bottom, var(--p-sky-2) 62%, var(--p-ground-1) 62%); border-radius: 6px; }

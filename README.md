@@ -22,9 +22,8 @@ Es el repositorio de la charla *Agentes de IA locales con Gemma y Spring*.
 | **Latencia y tokens en una laptop** | cada turno muestra su tiempo, los tokens y cuándo terminó cada herramienta |
 | **Tamaños de modelo** | selector de modelo y la vista **Duelo de modelos** (los dos modelos, en vivo y varias rondas); mediciones en [docs/MEDICION.md](docs/MEDICION.md) |
 | **Qué métodos llama el modelo** | panel «Sus herramientas»: cada método Java, si lee o escribe, y si el servidor lo rechazó |
-| **JSON de entrada y salida** | panel «En vivo» junto al juego: la petición, el prompt y las herramientas que Java le manda al modelo, cada llamada con sus argumentos y la salida estructurada |
+| **JSON de entrada y salida** | terminal «En vivo» junto al juego: cada llamada a una herramienta con sus argumentos y, al hacer clic, su JSON; debajo, el veredicto del servidor |
 | **Datos reales sin nube** | los resultados se guardan en SQLite y `getBattleState` le devuelve a Gemma su historial (`history`): lo lee Java, no lo inventa el modelo |
-| **Público** | **Modo público**: voto a mano alzada (1–4) y «Jugar la más votada»; no necesita red |
 
 ## Las reglas del juego
 
@@ -100,9 +99,10 @@ Todo se configura con variables de entorno; ninguna es obligatoria (plantilla en
 ## Personalidad, clima, avatar y efectos
 
 - **Gemma con personalidad:** habla como un personaje (fanfarrona pero simpática) y sus frases salen en un globo bajo la escena.
-- **Tu luchador:** al abrir por primera vez describes a tu luchador y Gemma lo dibuja en SVG con el modelo local (`POST /api/images/jobs`,
-  uno o dos minutos en CPU); la página lo convierte a pixel art, le quita el fondo y lo guarda en el navegador. Gemma sabe cómo se ve tu rival
-  y bromea con eso. «Mi luchador» lo cambia cuando quieras.
+- **Tu luchador:** al abrir por primera vez hay una pantalla solo para crearlo: describes uno y Gemma lo dibuja en SVG con el modelo local
+  (`POST /api/images/jobs`, uno o dos minutos en CPU) o eliges uno de la galería (`static/avatars.json`, dibujados por Gemma). La página lo
+  convierte a pixel art, le quita el fondo, le pones nombre y se guarda en el navegador. Gemma sabe cómo se ve tu rival y bromea con eso.
+- **Gemma cambia de aspecto según el modelo:** el cristal naranja es `gemma4:e2b`; el violeta con corona es `gemma4:e4b`.
 - **Clima:** cambia cada tres rondas y lo decide el servidor (`Weather`): *tormenta* (el Rayo +10 de daño), *lluvia* (Curar +10) o
   *ola de calor* (+5 de energía por turno). Gemma lo lee en `getBattleState` (`weather`) y debe tenerlo en cuenta.
 - **Efectos:** lluvia, relámpagos o calor sobre la escena, chispas de píxeles en cada golpe y sonidos cortos generados en el navegador

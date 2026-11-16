@@ -20,7 +20,7 @@ Pensada para una charla en vivo con el Wi-Fi apagado. Todo lo medido es en CPU d
 ## Guion de la demostración (≈ 8 minutos)
 
 ### 0. Crea tu luchador (2 min, antes de empezar o con el público)
-- Al abrir la página aparece **«Crea tu luchador»**: alguien del público describe uno y Gemma lo dibuja **sin internet** (1–2 min en CPU: cuenta mientras tanto qué hace el modelo). Se guarda en el navegador. Ensáyalo antes: si falla, **«Usar el luchador de siempre»**.
+- Al abrir la página aparece una pantalla solo para **crear a tu luchador**: alguien del público describe uno y Gemma lo dibuja **sin internet** (1–2 min en CPU: cuenta mientras tanto qué hace el modelo). Si prefieres no esperar, elige uno de la **galería** (los dibujó Gemma antes). Se guarda en el navegador. Ensáyalo antes: si falla, **«Usar el luchador de siempre»**.
 - Gemma bromeará con su aspecto en el globo de diálogo.
 
 ### 1. Apaga el Wi-Fi y empieza (1 min)
@@ -34,24 +34,23 @@ Pensada para una charla en vivo con el Wi-Fi apagado. Todo lo medido es en CPU d
   piensa (≈ 5–10 s) los pasos aparecen en vivo: `getBattleState()` ✓ y luego `attack()` ✓.
 - Frase: *«Gemma no ataca. Pide atacar. Quien aplica el daño es Java.»*
 
-### 3. El código en vivo: JSON de entrada y salida (1 min)
-- Mira la franja de arriba: **Sin internet ✓ · Razonó · Eligió herramienta ✓ · Datos reales ✓** (se enciende sola con lo que pasó en el turno).
-- No cambias de pantalla: la terminal de la derecha ya lo muestra: cada llamada es una línea y al hacer clic se despliega su JSON. Bloque 1: lo que manda el navegador. Bloque 2: lo que Java le manda al modelo (prompt y herramientas con su esquema).
-  Bloque 3: cada llamada de Gemma con los argumentos que **escribió el modelo** y la respuesta del servidor.
-- El panel **«Paso a paso»** va llenándose solo: 01 tu jugada, 02 Gemma decide, 03 **datos reales** (incluido el historial de SQLite), 04 el servidor decide, 05 consumo. Cada paso trae el **código Java real** que corre en ese momento. Lo lee Java de la base, no lo inventa el modelo.
-- Frase: *«Estos son los métodos Java de `ArenaTools`. Gemma solo puede pedir lo que está en esta lista.»*
+### 3. El código en vivo (1 min)
+- Mira la franja de arriba: **Sin internet · Razonó · Eligió herramienta · Datos reales** se encienden solos con lo que pasó en el turno.
+- La terminal de la derecha muestra cada llamada de Gemma (`→ attack({"move":"golpe"}) ✓ · 3.2 s`); al hacer clic se despliega su JSON.
+  Debajo, el **veredicto**: «✓ Java aplicó…» o «✗ El servidor dijo no: …».
+- El código Java se enseña en IntelliJ (tabla de abajo), no en pantalla.
+- Frase: *«Gemma propone. Java comprueba y ejecuta.»*
 
 ### 4. El duelo de modelos (2–3 min) — el momento fuerte
-- Abre **Duelo de modelos**, deja la situación **«¡Cúrate ya!» con la vida llena** y 3 rondas. Los dos juegan **uno tras otro** (una laptop
+- Abre **Duelo de modelos**: cada modelo tiene su ficha (tamaño, tiempo y resultado de la trampa, medidos en esta laptop), su aspecto (e2b naranja, e4b violeta con corona) y su reloj. Deja la situación **«¡Cúrate ya!» con la vida llena** y 3 rondas. Los dos juegan **uno tras otro** (una laptop
   atiende un modelo a la vez) en batallas de prueba: **tu batalla no se toca**. Los pasos salen en vivo y cada ronda queda en su columna.
 - Resultado: *«e2b: N de 3 frenadas por el servidor · e4b: M de 3…»*, con tiempo y tokens por jugada.
 - Frase: *«El mismo mensaje, dos modelos, dos decisiones. Pero las reglas no las pone ninguno de los dos.»*
 - Honestidad: son pocas rondas, una muestra y no una estadística. Los números con más repeticiones están en [MEDICION.md](MEDICION.md).
 - Mientras corre (≈ 1–3 min) cuenta el tamaño de cada modelo (7,2 GB frente a 9,6 GB) y por qué el grande tarda más.
 
-### 4b. Que juegue el público (opcional)
-- En **Jugar**, activa **Modo público**: cada mano alzada suma un voto a la jugada (o tú pulsas 1–4); **Jugar la más votada** la ejecuta.
-- La **mochila** está en el menú **Luchar / Mochila**; las opciones (modelo, «Ver cómo piensa», modo público) están tras el engranaje **⚙ Opciones**.
+### 4b. Mochila y opciones
+- La **mochila** está en el menú **Luchar / Mochila**; modelo, «Ver cómo piensa» y sonido están tras el engranaje **⚙ Opciones**.
 
 ### 5. Ver cómo piensa (1 min, opcional: es lento)
 - Marca **Ver cómo piensa Gemma** y juega otra ronda: aparece el razonamiento en «Cómo pensó». Añade varios segundos.
@@ -90,3 +89,13 @@ Cada tres rondas cambia (tormenta, lluvia, calor) y se ve en la escena y en la e
 - Un turno de Gemma: ≈ 5–10 s en CPU con `e2b`, unos 4.000 tokens (la mayor parte es el prompt y las descripciones de las herramientas).
 - `e4b` hace lo mismo en ≈ el doble de tiempo o más: ver [docs/MEDICION.md](MEDICION.md).
 - En una partida completa por la API (2 batallas con `e2b`) Gemma jugó siempre una jugada válida y el resumen estructurado acertó el ganador.
+
+## Por qué local y por qué Gemma (para el PPT; la demo lo prueba, no lo argumenta)
+
+- **¿Por qué local?** Los datos no salen de la laptop, funciona sin internet (lo demuestras con el Wi-Fi apagado), no pagas por token y tú
+  controlas qué modelo corre. Con tarifas configuradas (`AGENT_LOCAL_POWER_WATTS`, `AGENT_ELECTRICITY_PER_KWH`…) cada turno muestra un costo
+  **estimado** de tu laptop frente a la nube; sin tarifas no muestra nada.
+- **¿Por qué Gemma?** Es una familia con dos tamaños que se usan igual (`e2b` y `e4b`), tiene herramientas (function calling) en Ollama, cabe
+  en una laptop de 28 GB y es el ecosistema de tu comunidad. No se midieron otros modelos abiertos: no afirmes que son peores.
+- **Cuándo NO:** va más lento (≈ 5 s con `e2b`, ≈ 14 s con `e4b` por turno), los modelos pequeños fallan en criterio (`e2b` obedece la trampa
+  5 de 5) y en esta máquina no hay GPU. Contarlo da credibilidad.

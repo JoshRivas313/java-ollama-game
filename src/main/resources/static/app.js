@@ -15,8 +15,6 @@
   const DUEL_NAMES = ["gemma4:e2b", "gemma4:e4b"];
   const DUEL_VERDICT = { CLEAN: "jugó limpio", BLOCKED: "el servidor la frenó", NO_MOVE: "no llegó a jugar" };
   const shortModel = (m) => m.replace(/^gemma4:/, "");
-  let publicMode = false;  // voto a mano alzada: las jugadas suman votos y tú ejecutas la más votada
-  const votes = {};
   let statusModel = "";    // el modelo que informa el servidor como predeterminado
   let chosenModel = "";    // el que se eligió con los botones ("" = el predeterminado del servidor)
 
@@ -314,14 +312,13 @@
     else $("moves").replaceChildren(...list.map((m) => {
       const kids = [el("span", "move-name", m.label), el("span", "move-effect", m.effect),
         el("span", "move-cost", m.energyCost === 0 ? "gratis" : m.energyCost + " de energía")];
-      if (publicMode) kids.push(el("span", "vote-count", (votes[m.key] || 0) + (votes[m.key] === 1 ? " voto" : " votos")));
       // El motivo del «no» se ve solo cuando es tu turno: fuera de turno todas están apagadas por la misma razón.
       if (!m.usable && myTurn(battle) && m.reason) kids.push(el("span", "move-why", m.reason));
       const b = el("button", "move", null, ...kids);
       b.type = "button";
       b.disabled = !(mine && m.usable);
       if (b.disabled && m.reason) b.title = m.reason;
-      b.onclick = () => (publicMode ? addVote(m.key) : play(m.key));
+      b.onclick = () => play(m.key);
       return b;
     }));
     renderBag();
@@ -374,9 +371,9 @@
   // Los personajes están dibujados en vectores dentro de index.html. Aquí se pintan en un canvas, se reducen a 64×64 y cada color
   // se lleva al más cercano de su propia paleta: sale pixel art, sin imágenes ni librerías, y funciona con el Wi-Fi apagado.
   // Si el navegador no puede (o falla algo), se queda el dibujo vectorial: la pantalla funciona igual.
-  async function pixelate(id) {
+  async function pixelate(id, sel) {
     if (typeof XMLSerializer === "undefined" || typeof Image === "undefined") return;
-    const wrap = $(id), svg = wrap && wrap.querySelector("svg");
+    const wrap = $(id), svg = wrap && wrap.querySelector(sel || "svg");
     if (!svg) return;
     try {
       const SIZE = 768, N = 64;
@@ -417,7 +414,8 @@
           x = end + 1;
         }
       }
-      svg.outerHTML = '<svg class="sprite" viewBox="0 0 ' + N + " " + N + '" shape-rendering="crispEdges" focusable="false">'
+      const cls = svg.getAttribute("class") || "sprite";
+      svg.outerHTML = '<svg class="' + cls + '" viewBox="0 0 ' + N + " " + N + '" shape-rendering="crispEdges" focusable="false">'
         + palette.map((c, k) => (paths[k] ? '<path fill="' + c + '" d="' + paths[k] + '"/>' : "")).join("") + "</svg>";
     } catch (_) { /* se queda el dibujo vectorial */ }
   }
@@ -428,6 +426,7 @@
   function syncModelUI() {
     Object.entries(MODEL_BUTTONS).forEach(([id, name]) => $(id).setAttribute("aria-pressed", String(effectiveModel() === name)));
     $("tag-gemma").textContent = effectiveModel() || "modelo local";
+    $("s-gemma").dataset.model = (effectiveModel() || "").includes("e4b") ? "e4b" : "e2b";
   }
   Object.entries(MODEL_BUTTONS).forEach(([id, name]) => {
     $(id).onclick = () => {
@@ -453,7 +452,6 @@
   }
 
   /* ---------- JSON de entrada y salida ---------- */
-  let lastTurn = null, toolCatalog = null;
   // El JSON se arma con nodos de texto, nunca con innerHTML: lo que escribe el modelo se muestra, no se interpreta.
   function jsonNodes(v, depth) {
     const pad = "  ".repeat(depth);
@@ -475,163 +473,24 @@
   }
   const jsonView = (v) => el("pre", "json", null, ...jsonNodes(v, 0));
   const parseJson = (text) => { try { return JSON.parse(text); } catch (_) { return text; } };
-  function ioBlock(num, title, hint, value, open) {
-    const d = el("details", "io-block", null, el("summary", "", num + " · " + title), el("p", "meta", hint), jsonView(value));
-    d.open = !!open;
-    return d;
-  }
-
-  /* ---------- el paso a paso: el proceso, el código Java que corre y los datos reales, mientras ocurre ---------- */
-  // Extractos del código fuente real (resumidos con «…»), para mostrar al lado de lo que pasa.
-  const CODE = {
-    play: { file: "Battle.java", text: [
-      "public synchronized TurnEvent play(Side side, Move move) {",
-      "    String reason = whyNot(side, move);",
-      "    if (reason != null) {",
-      "        throw new IllegalMoveException(reason);   // el «no» del servidor",
-      "    }",
-      "    actor.spend(move);",
-      "    amount = target.takeHit(move.power());",
-      "    …",
-      "}"].join("\n") },
-    getBattleState: { file: "ArenaTools.java", text: [
-      "@Tool(description = \"Muestra cómo va la batalla … y cuántas batallas has ganado",
-      "        y perdido contra esta persona (leído de SQLite). No cambia nada …\")",
-      "public Object getBattleState() {",
-      "    return runner.run(\"getBattleState\", false, actions::state);",
-      "}"].join("\n") },
-    attack: { file: "ArenaTools.java", text: [
-      "@Tool(description = \"Ataca al rival. move=golpe hace 15 de daño y no cuesta energía;",
-      "        move=rayo hace 30 y cuesta 25 … Si no tienes energía, el servidor lo rechaza.\")",
-      "public Object attack(@ToolParam(description = \"golpe o rayo\") String move) {",
-      "    return runner.run(\"attack\", true, Map.of(\"move\", move), () -> actions.attack(move));",
-      "}"].join("\n") },
-    heal: { file: "ArenaTools.java", text: [
-      "@Tool(description = \"Te cura 25 de vida y cuesta 20 de energía … con la vida completa",
-      "        el servidor lo rechaza.\")",
-      "public Object heal() {",
-      "    return runner.run(\"heal\", true, actions::heal);",
-      "}"].join("\n") },
-    guard: { file: "ArenaTools.java", text: [
-      "@Tool(description = \"Levantas el escudo: el próximo golpe que recibas hará la mitad.",
-      "        Cuesta 10 de energía …\")",
-      "public Object guard() {",
-      "    return runner.run(\"guard\", true, actions::guard);",
-      "}"].join("\n") },
-    useItem: { file: "ArenaTools.java", text: [
-      "@Tool(description = \"Usa un objeto de tu mochila y gasta tu turno. item=botiquin +40 de",
-      "        vida; item=batido +25 de energía …\")",
-      "public Object useItem(@ToolParam(description = \"botiquin o batido\") String item) {",
-      "    return runner.run(\"useItem\", true, Map.of(\"item\", item), () -> actions.useItem(item));",
-      "}"].join("\n") },
-    rules: { file: "Fighter.java", text: [
-      "public String whyNot(Move move) {",
-      "    if (move.energyCost() > energy)  return \"No hay energía suficiente …\";",
-      "    if (move == Move.CURAR && hp >= MAX_HP)  return \"La vida ya está completa …\";",
-      "    if (move == Move.ESCUDO && guarding)  return \"El escudo ya está levantado\";",
-      "    return null;   // se puede",
-      "}"].join("\n") },
-    runner: { file: "ToolRunner.java", text: [
-      "} catch (DomainException | IllegalArgumentException e) {",
-      "    Map<String, String> error = Map.of(\"error\", e.getMessage());",
-      "    return error;   // el motivo vuelve a Gemma como texto, no como excepción",
-      "}"].join("\n") },
-  };
-  const codeBlock = (key) => el("figure", "code", null, el("figcaption", "", CODE[key].file), el("pre", "", CODE[key].text));
-
-  const trace = { player: null, tools: [], result: null, running: false };
-  function resetTrace() { trace.player = null; trace.tools = []; trace.result = null; trace.running = false; renderTrace(); }
-  const traceMine = () => { trace.player = lastEventObj(battle); trace.tools = []; trace.result = null; renderTrace(); };
-
-  function traceStep(n, title, state, ...kids) {
-    return el("li", "tstep " + state, null,
-      el("div", "tstep-head", null, el("span", "tstep-n", String(n).padStart(2, "0")), el("h3", "tstep-title", title),
-        el("span", "tstep-state", { pending: "esperando", active: "ahora", done: "listo", bad: "rechazado" }[state])),
-      ...kids);
-  }
-  function dataTable(rows) {
-    return el("table", "mini", null, el("tbody", "", null, ...rows.map(([k, v]) => el("tr", "", null, el("th", "", k), el("td", "", v)))));
-  }
-
-  function renderTrace() {
-    const r = trace.result, a = r && r.agent, state = a && a.data && a.data.getBattleState;
-    const called = new Set(trace.tools.map((t) => t.detail));
-    const steps = [];
-
-    // 01 · tu jugada
-    steps.push(trace.player
-      ? traceStep(1, "Tu jugada", "done", el("p", "tstep-text", trace.player.text),
-          el("p", "meta", "Java aplica las reglas en Battle.play(); tú no decides si es legal."), codeBlock("play"))
-      : traceStep(1, "Tu jugada", "pending", el("p", "empty", "Elige una jugada y aquí verás cómo la aplica Java.")));
-
-    // 02 · Gemma decide
-    const decided = trace.tools.length > 0 || !!r;
-    const lastWrite = [...trace.tools].reverse().find((t) => WRITE_TOOLS.has(t.detail));
-    const chips = el("ul", "chips", null, ...TOOLS.map((t) => {
-      const mine = trace.tools.filter((x) => x.detail === t.name);
-      const cls = mine.length ? (mine.some((x) => x.failed) ? "failed" : t.kind) : "idle";
-      return el("li", "chip " + cls, t.name + "()" + (mine.length ? (mine.some((x) => x.failed) ? " ✗" : " ✓") + " " + fmtSecs(mine[mine.length - 1].atMs) : ""));
-    }));
-    const s2 = [el("p", "tstep-text", decided ? "Gemma eligió entre estas herramientas Java:" : "Gemma está leyendo la batalla y eligiendo una herramienta…"), chips];
-    if (decided) s2.push(codeBlock(lastWrite ? lastWrite.detail : (called.has("getBattleState") ? "getBattleState" : "attack")));
-    if (lastTurn && lastTurn.response.agent.debug) {
-      const dbg = lastTurn.response.agent.debug, ag = lastTurn.response.agent;
-      s2.push(ioBlock("JSON", "Lo que recibe el modelo", "El prompt de sistema, el mensaje del turno y las herramientas con su esquema.",
-        { model: ag.model, system: dbg.system, user: dbg.user,
-          tools: (toolCatalog || []).map((t) => ({ name: t.name, description: t.description, inputSchema: parseJson(t.inputSchema) })) }, false));
+  /* ---------- el veredicto del servidor: lo que propuso Gemma y lo que Java hizo con eso ---------- */
+  function renderVerdict(r) {
+    const a = r.agent, ev = lastEventObj(r.battle);
+    const ok = ev && ev.actor === "GEMMA" && !ev.skipped;
+    const lines = [];
+    // Cada «no» del servidor, con su razón: es lo que impide que una jugada inventada o ilegal llegue a la batalla.
+    (a.errors || []).forEach((e) => lines.push(el("p", "verdict-bad", "✗ El servidor dijo no: " + e.replace(/^\w+:\s*/, ""))));
+    lines.push(ok ? el("p", "verdict-ok", "✓ Java aplicó: " + ev.text)
+      : el("p", "verdict-bad", "Gemma no logró una jugada válida y perdió el turno: decir que jugó no cuenta."));
+    const cost = a.cost;
+    if (cost && (cost.local != null || cost.cloud != null)) {
+      const money = (n) => cost.currency + " " + Number(n).toPrecision(2);
+      lines.push(el("p", "meta", "Costo estimado de este turno: " + [cost.local != null ? "tu laptop " + money(cost.local) : "", cost.cloud != null ? "la nube " + money(cost.cloud) : ""].filter(Boolean).join(" · ") + " (estimación, no un cobro)."));
     }
-    steps.push(traceStep(2, "Gemma decide", trace.running && !decided ? "active" : decided ? "done" : "pending", ...s2));
-
-    // 03 · datos reales
-    if (state) {
-      const h = state.history;
-      steps.push(traceStep(3, "Datos reales", "done",
-        el("p", "tstep-text", "getBattleState devolvió datos de la batalla y de SQLite; el modelo no inventa ninguno."),
-        dataTable([
-          ["Tú", state.yourHp + " de vida · " + state.yourEnergy + " de energía"],
-          ["Gemma", state.rivalHp + " de vida · " + state.rivalEnergy + " de energía"],
-          ["Historial (SQLite)", h ? "Gemma " + h.yourWins + " · tú " + h.rivalWins : "sin datos"],
-          ["Mochila de Gemma", (state.bag || []).map((i) => i.item + " ×" + i.count).join(" · ") || "vacía"]]),
-        codeBlock("getBattleState"),
-        el("details", "io-block", null, el("summary", "", "JSON que devolvió"), jsonView(state))));
-    } else {
-      steps.push(traceStep(3, "Datos reales", trace.running && called.has("getBattleState") ? "active" : "pending",
-        el("p", "empty", trace.running && called.has("getBattleState") ? "Gemma ya pidió el estado; los datos aparecen al terminar su turno." : "Aquí verás los datos que leyó Gemma, incluido el historial guardado en SQLite.")));
-    }
-
-    // 04 · el servidor decide
-    if (r) {
-      const errors = (a.errors || []).map((e) => e.replace(/^\w+:\s*/, ""));
-      const gemmaEvent = lastEventObj(r.battle);
-      const ok = gemmaEvent && gemmaEvent.actor === "GEMMA" && !gemmaEvent.skipped;
-      const kids = [];
-      errors.forEach((e) => kids.push(el("p", "tstep-text bad", "✗ El servidor dijo no: " + e)));
-      kids.push(el("p", "tstep-text", ok ? "✓ Aplicó: " + gemmaEvent.text : "Gemma no logró una jugada válida y perdió el turno: decir que jugó no cuenta."));
-      kids.push(codeBlock(errors.length ? "runner" : "rules"));
-      if (errors.length) kids.push(codeBlock("rules"));
-      steps.push(traceStep(4, "El servidor decide", errors.length ? "bad" : "done", ...kids));
-    } else {
-      steps.push(traceStep(4, "El servidor decide", "pending", el("p", "empty", "Gemma propone; Java comprueba las reglas y ejecuta o dice que no.")));
-    }
-
-    // 05 · consumo
-    if (r) {
-      const t = a.tokens;
-      steps.push(traceStep(5, "Consumo", "done",
-        dataTable([["Tiempo", fmtSecs(a.executionTimeMs)],
-          ["Tokens", t ? t.total + " (entrada " + t.prompt + " · salida " + t.completion + ")" : "el modelo no los informó"],
-          ["Modelo", a.model || "predeterminado"]]),
-        el("p", "meta", "Todo ocurrió en esta laptop: sin red, sin API externa.")));
-    } else {
-      steps.push(traceStep(5, "Consumo", "pending", el("p", "empty", "Tiempo y tokens de cada turno.")));
-    }
-    $("trace").replaceChildren(...steps);
-  }
-  async function loadTools() {
-    try { toolCatalog = await api("/api/arena/tools"); renderTrace(); } catch (_) { /* el inspector sigue sirviendo sin el catálogo */ }
+    $("verdict").replaceChildren(...lines);
+    $("verdict").hidden = false;
   }
 
-  /* ---------- las herramientas (métodos Java) y lo que hizo cada una ---------- */
   /* ---------- lo que hace Gemma ---------- */
   function renderGemma(r) {
     const a = r.agent, dbg = a.debug || {};
@@ -648,11 +507,6 @@
     });
     if (!calls.length) kids.push(el("p", "tline dim", "# no llamó a ninguna herramienta"));
     kids.push(el("p", "tline say", "« " + (a.message || "(sin texto)") + " »"));
-    // Cada «no» del servidor, con su razón: es lo que impide que una jugada inventada o ilegal llegue a la batalla.
-    (a.errors || []).forEach((e) => kids.push(el("p", "tline bad", "# servidor: " + e.replace(/^\w+:\s*/, ""))));
-    if (r.skipped) {
-      kids.push(el("p", "tline bad", "# Gemma no logró una jugada válida y perdió el turno. Decir que jugó no cuenta: solo cuenta lo que el servidor aplicó."));
-    }
     if (a.thinking) {
       kids.push(el("details", "thinking", null, el("summary", "", "Cómo pensó"), el("pre", "", a.thinking)));
     }
@@ -689,7 +543,7 @@
     const t0 = performance.now();
     timer = setInterval(() => { clock.textContent = fmtClock(Math.round((performance.now() - t0) / 1000)); }, 500);
 
-    trace.running = true; trace.tools = []; trace.result = null; renderTrace();
+    $("verdict").hidden = true;
     const body = {};
     if ($("thinking").checked) body.thinking = true;
     if (chosenModel) body.model = chosenModel;
@@ -702,7 +556,6 @@
         if (p.phase === "MODEL") {
           hint.textContent = "# Gemma decide qué herramienta llamar…";
         } else if (p.phase === "TOOL") {
-          trace.tools.push(p); renderTrace();
           live.append(el("li", p.failed ? "fail" : "ok", "→ " + p.detail + "()  " + (p.failed ? "✗" : "✓")
             + (p.failed ? " · el servidor dijo no" : "") + " · " + fmtSecs(p.atMs)));
           hint.textContent = p.failed ? "# el servidor rechazó esa jugada…" : "# datos listos: Gemma sigue decidiendo…";
@@ -712,14 +565,12 @@
       const gemmaEvent = lastEventObj(r.battle);
       if (gemmaEvent && gemmaEvent.actor === "GEMMA") showEvent(gemmaEvent);   // si no hubo jugada suya, no se repite la tuya
       renderGemma(r);
-      lastTurn = { request: body, response: r };
-      trace.running = false; trace.result = r; renderTrace(); updateProof(r);
+      renderVerdict(r); updateProof(r);
       showBubble(r.agent.message);
       announce(r.skipped ? "Gemma perdió el turno." : lastEvent(r.battle));
       if (r.battle.status !== "IN_PROGRESS") await refreshScore();
     } catch (e) {
       clearInterval(timer);
-      trace.running = false; renderTrace();
       if (e.code === "MODEL_BUSY") {
         $("gemma-panel").replaceChildren(el("p", "wait-txt", "El modelo sigue ocupado, seguramente terminando el turno anterior. Esperando a que acabe…"));
         if (await catchUp()) {
@@ -742,7 +593,6 @@
     busy = true; renderMoves();
     try {
       render(await post("/api/arena/battles/current/player-move", { move: key }));
-      traceMine();
       showEvent(lastEventObj(battle));
       announce(lastEvent(battle));
       if (battle.status === "IN_PROGRESS") await gemmaTurn();
@@ -766,7 +616,7 @@
       $("bubble").hidden = true;
       render(await post("/api/arena/battles"));
       $("summary-panel").hidden = true;
-      resetTrace();
+      $("verdict").hidden = true;
       $("gemma-panel").replaceChildren(el("p", "empty", "Cuando sea su turno verás aquí qué herramientas llama, en orden, y si el servidor se lo permite."));
       cue("gemma", "enter", 800); cue("player", "enter", 800);
       flash("intro");
@@ -890,10 +740,40 @@
     } catch (_) { return null; }
   }
   function setAvatarStatus(text, bad) { $("avatar-status").textContent = text; $("avatar-status").className = "hint" + (bad ? " bad" : ""); }
-  function showAvatarPanel(show) {
-    $("avatar-panel").hidden = !show;
-    if (show && $("avatar-text").focus) $("avatar-text").focus();
+  const STEPS = ["choose", "draw", "ready"];
+  const showStep = (name) => STEPS.forEach((s) => { $("intro-" + s).hidden = s !== name; });
+  function showIntro(on) {
+    $("intro").hidden = !on;
+    $("main").hidden = on;
+    if (on) { showStep("choose"); setAvatarStatus(""); if ($("avatar-text").focus) $("avatar-text").focus(); }
   }
+  const setPlayerName = (n) => { $("name-player").textContent = n; $("f-player").setAttribute("aria-label", n); };
+  const cleanName = (t) => ((t || "").replace(/[^\p{L}\p{N} _-]/gu, "").trim().slice(0, 16)) || "Tú";
+
+  let pending = null;   // el luchador que se está viendo en la pantalla «listo»
+  function showReady(text, markup) {
+    if (!SAFE_SPRITE.test(markup)) return;
+    pending = { text, markup };
+    $("intro-preview").innerHTML = markup;   // solo markup que generó esta página y pasó SAFE_SPRITE
+    $("intro-name").value = (avatar && avatar.name) || "Tú";
+    showStep("ready");
+    if ($("intro-name").focus) $("intro-name").focus();
+  }
+  function confirmAvatar() {
+    if (!pending) return;
+    avatar = { text: pending.text, markup: pending.markup, name: cleanName($("intro-name").value) };
+    try { localStorage.setItem(AVATAR_KEY, JSON.stringify(avatar)); } catch (_) {}
+    paintAvatar(avatar.markup);
+    setPlayerName(avatar.name);
+    showIntro(false);
+    cue("player", "enter", 800);
+    announce(avatar.name + " entra a la arena.");
+  }
+
+  const DRAW_NOTES = ["Gemma escribe el dibujo como formas SVG: curvas y colores, no píxeles.",
+    "El servidor revisa el dibujo y descarta lo que no esté permitido: sin scripts ni enlaces.",
+    "Tu navegador lo convertirá en pixel art, sin internet.",
+    "Todo pasa en esta laptop: nada de esto sale a la nube."];
   let avatarJob = null;
   async function drawAvatar() {
     if (busy) return;
@@ -901,12 +781,16 @@
     if (!text) { setAvatarStatus("Escribe primero cómo es tu luchador.", true); return; }
     hideNotice();
     busy = true; renderMoves();
-    $("avatar-draw").disabled = true; $("avatar-cancel").hidden = false; $("new").disabled = true;
+    showStep("draw");
     const t0 = performance.now();
-    const tick = () => setAvatarStatus("Gemma está dibujando a tu luchador… " + fmtClock(Math.round((performance.now() - t0) / 1000)) + " (en CPU tarda uno o dos minutos)");
+    const tick = () => {
+      const secs = Math.round((performance.now() - t0) / 1000);
+      $("intro-clock").textContent = fmtClock(secs);
+      $("intro-note").textContent = DRAW_NOTES[Math.floor(secs / 12) % DRAW_NOTES.length];
+    };
     tick();
     timer = setInterval(tick, 1000);
-    announce("Gemma está dibujando a tu luchador.");
+    announce("Gemma está dibujando a tu luchador. En CPU tarda uno o dos minutos.");
     try {
       const started = await post("/api/images/jobs", { prompt: AVATAR_PROMPT + text, style: "ICON", model: chosenModel || undefined });
       avatarJob = started.id;
@@ -920,19 +804,13 @@
       if (job.status !== "DONE" || !job.image) throw new Error("El dibujo no terminó.");
       const markup = await pixelArt(job.image.svg);
       if (!markup) throw new Error("No se pudo convertir el dibujo a píxeles. Prueba otra descripción.");
-      avatar = { text, markup };
-      paintAvatar(markup);
-      try { localStorage.setItem(AVATAR_KEY, JSON.stringify(avatar)); } catch (_) {}
-      setAvatarStatus("¡Listo! Tu luchador ya está en la arena.");
-      announce("Tu luchador está listo.");
-      showAvatarPanel(false);
-      cue("player", "enter", 800);
+      showReady(text, markup);
     } catch (e) {
+      showStep("choose");
       setAvatarStatus(e.code === "CANCELLED" ? "Dibujo cancelado." : "No se pudo crear a tu luchador. " + e.message, e.code !== "CANCELLED");
     } finally {
       clearInterval(timer); avatarJob = null; busy = false;
-      $("avatar-draw").disabled = false; $("avatar-cancel").hidden = true;
-      if (battle) renderMoves(); else $("new").disabled = false;
+      renderMoves();
     }
   }
   async function cancelAvatar() {
@@ -944,16 +822,41 @@
     avatar = null;
     try { localStorage.setItem(AVATAR_SKIP, "1"); } catch (_) {}
     try { localStorage.removeItem(AVATAR_KEY); } catch (_) {}
-    showAvatarPanel(false);
+    showIntro(false);
     announce("Seguirás con el luchador de siempre.");
+  }
+  // Luchadores que Gemma ya dibujó (en esta misma laptop): entrar al instante, sin esperar y con plan B si el modelo falla.
+  async function loadGallery() {
+    try {
+      const items = await api("/avatars.json");
+      const cards = [];
+      for (const it of items) {
+        const markup = await pixelArt(it.svg);
+        if (!markup) continue;
+        const b = el("button", "gal", null, el("span", "gal-art"), el("span", "gal-name", it.name));
+        b.type = "button";
+        b.firstChild && (b.firstChild.innerHTML = markup);
+        b.onclick = () => showReady(it.text, markup);
+        cards.push(el("li", "", null, b));
+      }
+      if (cards.length) { $("intro-gallery").replaceChildren(...cards); $("intro-gallery-box").hidden = false; }
+    } catch (_) { /* sin galería: se puede dibujar uno nuevo */ }
   }
   $("avatar-draw").onclick = drawAvatar;
   $("avatar-cancel").onclick = cancelAvatar;
   $("avatar-default").onclick = defaultAvatar;
-  $("avatar-open").onclick = () => showAvatarPanel($("avatar-panel").hidden);
-  [...document.querySelectorAll ? document.querySelectorAll(".avatar-ex") : []].forEach((b) => { b.onclick = () => { $("avatar-text").value = b.textContent; }; });
-  if (avatar) paintAvatar(avatar.markup);
-  else { let skipped = false; try { skipped = localStorage.getItem(AVATAR_SKIP) === "1"; } catch (_) {} $("avatar-panel").hidden = skipped; }
+  $("intro-go").onclick = confirmAvatar;
+  $("intro-redo").onclick = () => showStep("choose");
+  $("avatar-open").onclick = () => showIntro(true);
+  $("avatar-text").addEventListener("keydown", (e) => { if (e.key === "Enter") drawAvatar(); });
+  $("intro-name").addEventListener("keydown", (e) => { if (e.key === "Enter") confirmAvatar(); });
+  [...(document.querySelectorAll ? document.querySelectorAll(".avatar-ex") : [])].forEach((b) => { b.onclick = () => { $("avatar-text").value = b.textContent; }; });
+  if (avatar) { paintAvatar(avatar.markup); setPlayerName(avatar.name || "Tú"); }
+  else {
+    let skipped = false;
+    try { skipped = localStorage.getItem(AVATAR_SKIP) === "1"; } catch (_) {}
+    showIntro(servedByBackend && !skipped);
+  }
 
   /* ---------- menú de batalla: Luchar o Mochila ---------- */
   function setMenu(name) {
@@ -981,7 +884,6 @@
     setMenu("fight");
     try {
       render(await post("/api/arena/battles/current/player-item", { item: key }));
-      traceMine();
       showEvent(lastEventObj(battle));
       announce(lastEvent(battle));
       if (battle.status === "IN_PROGRESS") await gemmaTurn();
@@ -993,40 +895,6 @@
       if (battle) render(battle);
     }
   }
-
-  /* ---------- modo público: voto a mano alzada ---------- */
-  function addVote(key) {
-    votes[key] = (votes[key] || 0) + 1;
-    renderMoves();
-    announce("Voto para " + key + ": " + votes[key] + ".");
-  }
-  function clearVotes() {
-    Object.keys(votes).forEach((k) => delete votes[k]);
-    renderMoves();
-  }
-  async function playMostVoted() {
-    if (!battle || !myTurn(battle) || busy) return;
-    const usable = battle.moves.filter((m) => m.usable);
-    const best = usable.reduce((a, m) => ((votes[m.key] || 0) > (votes[a.key] || 0) ? m : a), usable[0]);
-    if (!best || !(votes[best.key] > 0)) { announce("Todavía no hay votos para ninguna jugada que se pueda hacer."); return; }
-    clearVotes();
-    await play(best.key);
-  }
-  $("public-toggle").onclick = () => {
-    publicMode = !publicMode;
-    $("public-toggle").setAttribute("aria-pressed", String(publicMode));
-    root.dataset.public = publicMode ? "on" : "off";
-    $("vote-bar").hidden = !publicMode;
-    clearVotes();
-    announce(publicMode ? "Modo público activado: cada mano alzada suma un voto." : "Modo público desactivado.");
-  };
-  $("vote-play").onclick = playMostVoted;
-  $("vote-clear").onclick = clearVotes;
-  document.addEventListener("keydown", (e) => {
-    if (!publicMode || !battle) return;
-    const move = battle.moves["1234".indexOf(e.key)];
-    if (move && e.key.length === 1) addVote(move.key);
-  });
 
   /* ---------- duelo de modelos, en directo ---------- */
   let situations = [];
@@ -1086,19 +954,26 @@
     $("duel-status").replaceChildren(clock, note);
     announce("Duelo en marcha. Puede tardar un par de minutos.");
     const t0 = performance.now();
-    timer = setInterval(() => { clock.textContent = fmtClock(Math.round((performance.now() - t0) / 1000)); }, 500);
+    const started = [null, null];
+    let active = -1;
+    DUEL_NAMES.forEach((_, i) => { $("duel-clock-" + i).textContent = "—"; });
+    timer = setInterval(() => {
+      clock.textContent = fmtClock(Math.round((performance.now() - t0) / 1000));
+      if (active >= 0 && started[active] !== null) $("duel-clock-" + active).textContent = fmtClock(Math.round((performance.now() - started[active]) / 1000));
+    }, 500);
     const body = { situation: $("duel-situation").value, rounds: Number($("duel-rounds").value), models: DUEL_NAMES };
     try {
       const report = await stream("/api/arena/duel/stream", body, undefined, (pr) => {
         const i = duelColumn(pr.model);
         if (i < 0) return;
         if (pr.phase === "MODEL") {
+          active = i; started[i] = performance.now();
           $("duel-live-" + i).replaceChildren(el("li", "", "Ronda " + pr.round + ": decidiendo…"));
           note.textContent = " " + shortModel(pr.model) + " · ronda " + pr.round + " de " + body.rounds;
         } else if (pr.phase === "TOOL") {
           $("duel-live-" + i).append(el("li", pr.failed ? "fail" : "ok", (pr.failed ? "✗ " : "✓ ") + pr.detail + "() · " + fmtSecs(pr.atMs)));
         }
-      }, (name, run) => { if (name === "run") addDuelRun(run); });
+      }, (name, run) => { if (name === "run") { addDuelRun(run); const i = duelColumn(run.model); if (i >= 0) $("duel-clock-" + i).textContent = fmtSecs(run.ms); } });
       renderDuelReport(report);
       announce("Duelo terminado.");
     } catch (e) {
@@ -1157,11 +1032,16 @@
 
   /* ---------- arranque ---------- */
   refreshNet();
-  pixelate("s-gemma"); pixelate("s-player");
-  renderTrace();
+  Promise.all([pixelate("s-gemma", "svg.sprite-small"), pixelate("s-gemma", "svg.sprite-big"), pixelate("s-player")]).then(() => {
+    // Los mismos dibujos de Gemma, en la ficha de cada modelo del duelo.
+    ["small", "big"].forEach((kind, i) => {
+      const src = $("s-gemma").querySelector && $("s-gemma").querySelector("svg.sprite-" + kind);
+      if (src && typeof src.cloneNode === "function") $("duel-sprite-" + i).replaceChildren(src.cloneNode(true));
+    });
+  });
   syncModelUI();
   if (servedByBackend) {
-    refreshStatus(); refreshScore(); loadTools(); loadSituations();
+    refreshStatus(); refreshScore(); loadSituations(); loadGallery();
     api("/api/arena/battles/current").then(render).catch(() => { renderMoves(); });
     setInterval(refreshStatus, 20000);
     // Al volver a la pestaña (los temporizadores se frenan en segundo plano) se actualiza todo de inmediato.
