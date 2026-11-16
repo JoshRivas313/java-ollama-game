@@ -97,6 +97,17 @@ Todo se configura con variables de entorno; ninguna es obligatoria (plantilla en
 | `SWAGGER_ENABLED` | `true` | documentación interactiva en `/swagger-ui/index.html` |
 | `AGENT_LOCAL_POWER_WATTS`, `AGENT_ELECTRICITY_PER_KWH`, `AGENT_CLOUD_INPUT_PER_MILLION`, `AGENT_CLOUD_OUTPUT_PER_MILLION`, `AGENT_PRICING_CURRENCY` | `0` … | estimación de costo local frente a nube (apagada por defecto; las tarifas las pones tú) |
 
+## Personalidad, clima, avatar y efectos
+
+- **Gemma con personalidad:** habla como un personaje (fanfarrona pero simpática) y sus frases salen en un globo bajo la escena.
+- **Tu luchador:** al abrir por primera vez describes a tu luchador y Gemma lo dibuja en SVG con el modelo local (`POST /api/images/jobs`,
+  uno o dos minutos en CPU); la página lo convierte a pixel art, le quita el fondo y lo guarda en el navegador. Gemma sabe cómo se ve tu rival
+  y bromea con eso. «Mi luchador» lo cambia cuando quieras.
+- **Clima:** cambia cada tres rondas y lo decide el servidor (`Weather`): *tormenta* (el Rayo +10 de daño), *lluvia* (Curar +10) o
+  *ola de calor* (+5 de energía por turno). Gemma lo lee en `getBattleState` (`weather`) y debe tenerlo en cuenta.
+- **Efectos:** lluvia, relámpagos o calor sobre la escena, chispas de píxeles en cada golpe y sonidos cortos generados en el navegador
+  (interruptor «Sonido» en ⚙ Opciones). Todo sin archivos externos.
+
 ## API
 
 Documentación interactiva en `/swagger-ui/index.html`.

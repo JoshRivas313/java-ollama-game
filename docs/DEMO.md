@@ -19,6 +19,10 @@ Pensada para una charla en vivo con el Wi-Fi apagado. Todo lo medido es en CPU d
 
 ## Guion de la demostración (≈ 8 minutos)
 
+### 0. Crea tu luchador (2 min, antes de empezar o con el público)
+- Al abrir la página aparece **«Crea tu luchador»**: alguien del público describe uno y Gemma lo dibuja **sin internet** (1–2 min en CPU: cuenta mientras tanto qué hace el modelo). Se guarda en el navegador. Ensáyalo antes: si falla, **«Usar el luchador de siempre»**.
+- Gemma bromeará con su aspecto en el globo de diálogo.
+
 ### 1. Apaga el Wi-Fi y empieza (1 min)
 - Apaga el Wi-Fi a la vista de todos. El indicador de la esquina pasa a **«sin internet · local»**.
 - Pulsa **Nueva batalla**: los personajes entran en escena y Gemma «quiere luchar». Señala el marcador (sale de SQLite) y el modelo
@@ -65,6 +69,9 @@ Pensada para una charla en vivo con el Wi-Fi apagado. Todo lo medido es en CPU d
 | 2 | `arena/tools/ArenaTools.java` | *«La descripción es lo único que lee Gemma. El método no tiene reglas: solo pasa la petición.»* |
 | 3 | `arena/model/Battle.java` (`play`) | *«Aquí están todas las reglas. Una jugada ilegal lanza `IllegalMoveException`: ese es el no del servidor.»* |
 | 4 | `arena/model/Fighter.java` (`whyNot`) | *«Y aquí el motivo: sin energía, vida completa… vuelve a Gemma como texto.»* |
+
+## Clima
+Cada tres rondas cambia (tormenta, lluvia, calor) y se ve en la escena y en la etiqueta de arriba a la derecha. Es una regla del servidor: Gemma la lee en `getBattleState`, no la inventa.
 
 ## Si algo falla
 

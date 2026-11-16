@@ -498,3 +498,47 @@
   table.mini { width: 100%; border-collapse: collapse; font-size: .8125rem; }
   table.mini th, table.mini td { text-align: left; padding: 3px var(--s-2); border-bottom: 1px solid var(--rule); font-family: var(--font-mono); font-weight: 400; }
   table.mini th { color: var(--text-muted); width: 38%; }
+
+  /* ---- Clima, globo de Gemma, partículas y avatar ---- */
+  .wx { position: absolute; inset: 0; z-index: 3; pointer-events: none; overflow: hidden; }
+  .wx-tormenta, .wx-lluvia { background: linear-gradient(rgba(20, 24, 60, .28), rgba(20, 24, 60, .28)); }
+  .wx-tormenta::before, .wx-lluvia::before { content: ""; position: absolute; inset: -20% 0 0 0;
+    background: repeating-linear-gradient(105deg, transparent 0 14px, rgba(190, 220, 255, .55) 14px 16px, transparent 16px 30px);
+    animation: rain 700ms linear infinite; opacity: .55; }
+  .wx-lluvia::before { animation-duration: 1000ms; opacity: .35; }
+  .wx-tormenta::after { content: ""; position: absolute; inset: 0; background: #fff; opacity: 0; animation: lightning 5s steps(1) infinite; }
+  .wx-calor { background: linear-gradient(rgba(255, 140, 40, .22), rgba(255, 90, 30, .26)); animation: shimmer 2.4s ease-in-out infinite; }
+  @keyframes rain { from { transform: translate(0, -10%); } to { transform: translate(-3%, 10%); } }
+  @keyframes lightning { 0%, 88%, 92%, 100% { opacity: 0; } 90% { opacity: .55; } 91% { opacity: .1; } }
+  @keyframes shimmer { 0%, 100% { opacity: .7; } 50% { opacity: 1; } }
+  .weather-tag { position: absolute; top: 8px; right: 8px; z-index: 8; margin: 0; padding: 3px 10px; border-radius: 999px; font: 800 .75rem/1.3 var(--font-mono);
+    background: var(--p-platform-edge); color: #fff; border: 2px solid var(--gemma); max-width: 52%; }
+  .weather-tag.wx-tormenta { border-color: #8fc2ff; }
+  .weather-tag.wx-lluvia { border-color: #8fe3d6; }
+  .weather-tag.wx-calor { border-color: #ff9a4d; }
+  .weather-tag.wx { position: absolute; background: var(--p-platform-edge); }
+
+  .particles { position: absolute; inset: 0; z-index: 6; pointer-events: none; overflow: hidden; }
+  .pt { position: absolute; width: 8px; height: 8px; background: #fff; animation: fly 700ms ease-out forwards; }
+  .pt.hit { background: #ffd36b; }
+  .pt.ray { background: #fff36b; width: 10px; height: 10px; box-shadow: 0 0 0 2px #ff9a1f; }
+  .pt.heal { background: #8ef0b0; }
+  @keyframes fly { from { transform: translate(0, 0); opacity: 1; } to { transform: translate(var(--dx), var(--dy)); opacity: 0; } }
+
+  .bubble { position: relative; display: flex; gap: var(--s-3); align-items: flex-start; padding: var(--s-2) var(--s-4); border: 3px solid var(--p-platform-edge); border-radius: 18px 18px 18px 4px;
+    background: #fff7e0; color: #1b1230; box-shadow: 4px 4px 0 var(--p-platform-edge); }
+  .bubble-who { font: 800 .75rem/1.6 var(--font-mono); text-transform: uppercase; color: #8a4b00; }
+  .bubble-text { font-weight: 600; }
+
+  .avatar-panel { border-color: var(--gemma); }
+  .avatar-row { display: flex; flex-wrap: wrap; gap: var(--s-2); margin: var(--s-2) 0; }
+  .avatar-row input { flex: 1 1 220px; min-height: 44px; padding: 0 var(--s-3); border: 2px solid var(--rule-strong); border-radius: var(--r); background: var(--surface); color: var(--text); font: inherit; }
+  .ex-list { list-style: none; margin: 0 0 var(--s-2); padding: 0; display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-4); }
+  .link { background: none; border: 0; padding: var(--s-1) 0; min-height: 32px; color: var(--gemma); text-decoration: underline; cursor: pointer; font: inherit; }
+  .hint.bad { color: var(--error); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .wx-tormenta::before, .wx-lluvia::before, .wx-tormenta::after, .wx-calor, .pt { animation: none; }
+    .wx-tormenta::after { opacity: 0; }
+    .pt { opacity: 0; }
+  }

@@ -908,3 +908,107 @@ test("si el servidor rechaza la jugada, el paso 4 sale rechazado con el motivo y
   assert.match(step4.textContent, /El servidor dijo no: La vida ya está completa/);
   assert.match(step4.textContent, /Map\.of\("error", e\.getMessage\(\)\)/);
 });
+
+// ---------- clima, globo de Gemma, sonido y avatar ----------
+
+const WX = { key: "tormenta", label: "Tormenta eléctrica", effect: "el Rayo hace 10 de daño más" };
+
+test("el clima de la ronda se ve en la escena y el despejado no muestra etiqueta", async () => {
+  const app = load({ fetchImpl: backend({ "GET /api/arena/battles/current": json(battle({ weather: WX })) }) });
+  await tick();
+  assert.equal(app.$("weather").hidden, false);
+  assert.match(app.$("weather").textContent, /Tormenta eléctrica · el Rayo hace 10 de daño más/);
+  assert.equal(app.$("weather-fx").className, "wx wx-tormenta");
+
+  const clear = load({ fetchImpl: backend({ "GET /api/arena/battles/current": json(battle({ weather: { key: "despejado", label: "Despejado", effect: "sin cambios" } })) }) });
+  await tick();
+  assert.equal(clear.$("weather").hidden, true);
+});
+
+test("cuando el clima cambia a mitad de la batalla se avisa", async () => {
+  const app = load({ fetchImpl: backend({
+    "GET /api/arena/battles/current": json(battle({ weather: { key: "despejado", label: "Despejado", effect: "sin cambios" } })),
+    "POST /api/arena/battles/current/player-move": json(battle({ turn: "GEMMA", weather: { key: "despejado", label: "Despejado", effect: "sin cambios" } })),
+    "POST /api/arena/battles/current/gemma-turn/stream": sse([["result", turnResult(battle({ round: 4, weather: WX }))]]),
+  }) });
+  await tick();
+  await buttons(app)[0].onclick();
+  assert.equal(app.$("weather-fx").className, "wx wx-tormenta", "el clima nuevo se pinta en la escena");
+  assert.match(app.$("weather").textContent, /Tormenta eléctrica/);
+});
+
+test("lo que dice Gemma sale en un globo de diálogo", async () => {
+  const app = load({ fetchImpl: backend({
+    "GET /api/arena/battles/current": json(battle()),
+    "POST /api/arena/battles/current/player-move": json(battle({ turn: "GEMMA" })),
+    "POST /api/arena/battles/current/gemma-turn/stream": sse([["result", turnResult(battle(), { message: "¡Ni lo sueñes!" })]]),
+  }) });
+  await tick();
+  await buttons(app)[0].onclick();
+  assert.equal(app.$("bubble").hidden, false);
+  assert.equal(app.$("bubble-text").textContent, "«¡Ni lo sueñes!»");
+});
+
+test("el interruptor de sonido recuerda la elección", async () => {
+  memory.clear();
+  const app = load({ fetchImpl: backend() });
+  await tick();
+  app.$("sound").checked = false;
+  app.$("sound").onchange();
+  assert.equal(memory.get("arena.sound"), "off");
+  memory.clear();
+});
+
+test("al abrir por primera vez se ofrece crear a tu luchador, y se puede seguir con el de siempre", async () => {
+  memory.clear();
+  const app = load({ fetchImpl: backend() });
+  await tick();
+  assert.equal(app.$("avatar-panel").hidden, false);
+  app.$("avatar-default").onclick();
+  assert.equal(app.$("avatar-panel").hidden, true);
+  assert.equal(memory.get("arena.avatar.skip"), "1");
+  const again = load({ fetchImpl: backend() });
+  await tick();
+  assert.equal(again.$("avatar-panel").hidden, true, "ya no vuelve a molestar");
+  memory.clear();
+});
+
+test("dibujar el avatar pide una descripción, usa el trabajo en segundo plano y avisa si falla", async () => {
+  memory.clear();
+  let polls = 0;
+  const app = load({ fastTimers: true, fetchImpl: backend({
+    "GET /api/arena/battles/current": json(battle()),
+    "POST /api/images/jobs": json({ id: "j1", status: "RUNNING" }, 202),
+    "GET /api/images/jobs/j1": () => json(++polls < 2 ? { id: "j1", status: "RUNNING" }
+      : { id: "j1", status: "FAILED", error: { status: 503, body: { message: "Ollama no responde" } } }),
+  }) });
+  await tick();
+  await app.$("avatar-draw").onclick();
+  assert.match(app.$("avatar-status").textContent, /Escribe primero cómo es tu luchador/);
+
+  app.$("avatar-text").value = "Un gato samurái";
+  await app.$("avatar-draw").onclick();
+
+  const sent = bodyOf(app, "/api/images/jobs");
+  assert.match(sent.prompt, /Personaje de videojuego.*Un gato samurái/);
+  assert.equal(sent.style, "ICON");
+  assert.match(app.$("avatar-status").textContent, /No se pudo crear a tu luchador\. Ollama no responde/);
+  assert.equal(app.$("avatar-draw").disabled, false);
+  assert.equal(app.$("new").disabled, false, "el juego queda libre");
+  memory.clear();
+});
+
+test("si el dibujo termina pero el navegador no puede pasarlo a píxeles, se dice y no se rompe nada", async () => {
+  memory.clear();
+  const app = load({ fastTimers: true, fetchImpl: backend({
+    "GET /api/arena/battles/current": json(battle()),
+    "POST /api/images/jobs": json({ id: "j2", status: "RUNNING" }, 202),
+    "GET /api/images/jobs/j2": json({ id: "j2", status: "DONE", image: { svg: "<svg xmlns='http://www.w3.org/2000/svg'/>" } }),
+  }) });
+  await tick();
+  app.$("avatar-text").value = "Un robot";
+  await app.$("avatar-draw").onclick();
+  assert.match(app.$("avatar-status").textContent, /No se pudo convertir el dibujo a píxeles/);
+  assert.equal(memory.has("arena.avatar"), false, "no se guarda nada");
+  memory.clear();
+});

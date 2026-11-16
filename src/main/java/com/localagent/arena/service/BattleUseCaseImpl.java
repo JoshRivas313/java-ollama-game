@@ -22,7 +22,7 @@ public class BattleUseCaseImpl implements BattleUseCase {
 
     @Override
     public BattleView start() {
-        Battle battle = Battle.start(store.nextId());
+        Battle battle = Battle.startWithWeather(store.nextId());
         store.save(battle);
         return BattleView.of(battle);
     }

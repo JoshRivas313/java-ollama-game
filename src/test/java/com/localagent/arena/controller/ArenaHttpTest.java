@@ -61,7 +61,8 @@ class ArenaHttpTest {
 
     private static BattleView view(String turn, int playerHp, int gemmaHp) {
         return new BattleView(1, "IN_PROGRESS", turn, 1, new FighterView("Tú", playerHp, 100, 30, 50, false, java.util.Map.of()),
-                new FighterView("Gemma", gemmaHp, 100, 30, 50, false, java.util.Map.of()), List.of(), List.of(), List.of(), null);
+                new FighterView("Gemma", gemmaHp, 100, 30, 50, false, java.util.Map.of()), List.of(), List.of(), List.of(), null,
+                new com.localagent.arena.service.WeatherView("despejado", "Despejado", "sin cambios en las reglas"));
     }
 
     private static AgentResult agentResult() {

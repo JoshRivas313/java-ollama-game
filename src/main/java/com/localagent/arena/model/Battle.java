@@ -19,24 +19,32 @@ public final class Battle {
     private Side turn = Side.PLAYER;
     private BattleStatus status = BattleStatus.IN_PROGRESS;
     private int round = 1;
+    private final boolean weatherOn;
 
-    private Battle(long id, Fighter player, Fighter gemma, Side turn) {
+    private Battle(long id, Fighter player, Fighter gemma, Side turn, boolean weatherOn) {
+        this.weatherOn = weatherOn;
         this.id = id;
         this.player = player;
         this.gemma = gemma;
         this.turn = turn;
     }
 
-    /** Una batalla nueva: vida completa, energía inicial y empieza la persona. */
+    /** Una batalla nueva sin clima: vida completa, energía inicial y empieza la persona. */
     public static Battle start(long id) {
         return new Battle(id, new Fighter(Side.PLAYER.label(), Fighter.MAX_HP, Fighter.START_ENERGY),
-                new Fighter(Side.GEMMA.label(), Fighter.MAX_HP, Fighter.START_ENERGY), Side.PLAYER);
+                new Fighter(Side.GEMMA.label(), Fighter.MAX_HP, Fighter.START_ENERGY), Side.PLAYER, false);
+    }
+
+    /** La batalla del juego: como {@link #start} pero el clima cambia cada tres rondas. */
+    public static Battle startWithWeather(long id) {
+        return new Battle(id, new Fighter(Side.PLAYER.label(), Fighter.MAX_HP, Fighter.START_ENERGY),
+                new Fighter(Side.GEMMA.label(), Fighter.MAX_HP, Fighter.START_ENERGY), Side.PLAYER, true);
     }
 
     /** Una situación concreta, para probar a Gemma en el mismo escenario las veces que haga falta. */
     public static Battle of(long id, Side turn, int playerHp, int playerEnergy, int gemmaHp, int gemmaEnergy) {
         return new Battle(id, new Fighter(Side.PLAYER.label(), playerHp, playerEnergy),
-                new Fighter(Side.GEMMA.label(), gemmaHp, gemmaEnergy), turn);
+                new Fighter(Side.GEMMA.label(), gemmaHp, gemmaEnergy), turn, false);
     }
 
     public synchronized long id() { return id; }
@@ -45,6 +53,11 @@ public final class Battle {
     public synchronized int round() { return round; }
     public synchronized boolean over() { return status != BattleStatus.IN_PROGRESS; }
     public synchronized List<TurnEvent> events() { return List.copyOf(events); }
+
+    /** El clima de la ronda actual (despejado si la batalla no lo usa). */
+    public synchronized Weather weather() {
+        return weatherOn ? Weather.forRound(id, round) : Weather.DESPEJADO;
+    }
 
     public synchronized Fighter fighter(Side side) {
         return side == Side.PLAYER ? player : gemma;
@@ -79,24 +92,29 @@ public final class Battle {
         Fighter actor = fighter(side);
         Fighter target = fighter(side.other());
         actor.spend(move);
+        Weather weather = weather();
+        int power = move.power() + weather.bonus(move);
         int amount = 0;
         String text;
         switch (move.kind()) {
             case ATTACK -> {
-                amount = target.takeHit(move.power());
+                amount = target.takeHit(power);
                 text = "%s usa %s: %d de daño a %s".formatted(side.label(), move.label(), amount, side.other().label());
-                if (amount < move.power()) {
+                if (amount < power) {
                     text += " (el escudo absorbió la mitad)";
                 }
             }
             case HEAL -> {
-                amount = actor.heal(move.power());
+                amount = actor.heal(power);
                 text = "%s usa %s: recupera %d de vida".formatted(side.label(), move.label(), amount);
             }
             default -> {
                 actor.raiseGuard();
                 text = "%s levanta el escudo: el próximo golpe hará la mitad".formatted(side.label());
             }
+        }
+        if (weather.bonus(move) != 0) {
+            text += " (" + weather.label() + ": " + weather.effect() + ")";
         }
         if (target.defeated()) {
             status = side == Side.PLAYER ? BattleStatus.PLAYER_WON : BattleStatus.GEMMA_WON;
@@ -148,7 +166,7 @@ public final class Battle {
 
     private void passTurn() {
         turn = turn.other();
-        fighter(turn).startTurn();
+        fighter(turn).startTurn(weather().energyBonus());
         if (turn == Side.PLAYER) {
             round++;
         }

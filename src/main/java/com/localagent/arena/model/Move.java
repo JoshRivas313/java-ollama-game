@@ -35,6 +35,17 @@ public enum Move {
     public int power() { return power; }
     public int energyCost() { return energyCost; }
 
+    /** Lo que hace con el clima de ahora (el poder cambia con el clima). */
+    public String effect(Weather weather) {
+        int now = power + weather.bonus(this);
+        String text = switch (kind) {
+            case ATTACK -> now + " de daño" + (energyCost == 0 ? ", sin coste de energía" : ", cuesta " + energyCost + " de energía");
+            case HEAL -> "recupera " + now + " de vida, cuesta " + energyCost + " de energía (no sirve con la vida completa)";
+            case GUARD -> effect();
+        };
+        return weather.bonus(this) != 0 ? text + " · " + weather.label().toLowerCase() : text;
+    }
+
     /** Lo que hace, en una frase corta. */
     public String effect() {
         return switch (kind) {

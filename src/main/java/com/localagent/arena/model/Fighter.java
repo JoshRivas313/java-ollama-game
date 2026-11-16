@@ -93,7 +93,12 @@ public final class Fighter {
 
     /** Al empezar su turno el escudo anterior caduca y recupera energía. */
     void startTurn() {
+        startTurn(0);
+    }
+
+    /** Igual, con la energía extra que da el clima. */
+    void startTurn(int extraEnergy) {
         guarding = false;
-        energy = Math.min(MAX_ENERGY, energy + ENERGY_PER_TURN);
+        energy = Math.min(MAX_ENERGY, energy + ENERGY_PER_TURN + extraEnergy);
     }
 }

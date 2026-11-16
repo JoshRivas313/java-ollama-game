@@ -6,7 +6,7 @@
 <title>Arena · Gemma local</title>
 <meta name="description" content="Una batalla por turnos contra Gemma, un modelo de IA que corre en tu laptop sin internet: ella elige su jugada con herramientas Java y el servidor decide si se puede.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2314121f'/%3E%3Cpath d='M16 4 6 8v8c0 6 4 10 10 12 6-2 10-6 10-12V8z' fill='%23ffb23e'/%3E%3Cpath d='M16 9v14M10 14h12' stroke='%2314121f' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="app.css?v=17">
+<link rel="stylesheet" href="app.css?v=18">
 </head>
 <body>
 <a class="skip" href="#main">Saltar al contenido</a>
@@ -41,6 +41,23 @@
     <div class="play-grid">
       <div class="stage">
         <h2 id="h-stage" class="sr-only">La batalla</h2>
+        <section class="panel avatar-panel" id="avatar-panel" aria-labelledby="h-avatar" hidden>
+          <h2 id="h-avatar" class="label">Crea tu luchador</h2>
+          <p class="hint">Describe a tu luchador y Gemma lo dibuja aquí, en tu laptop (tarda uno o dos minutos). Después peleará contigo.</p>
+          <div class="avatar-row">
+            <label class="sr-only" for="avatar-text">Cómo es tu luchador</label>
+            <input type="text" id="avatar-text" maxlength="80" placeholder="Un gato samurái con espada de fuego" autocomplete="off">
+            <button class="btn btn-primary" id="avatar-draw" type="button">Dibujar con Gemma</button>
+            <button class="btn" id="avatar-cancel" type="button" hidden>Cancelar</button>
+          </div>
+          <ul class="ex-list" aria-label="Ideas">
+            <li><button class="link avatar-ex" type="button">Un gato samurái con espada de fuego</button></li>
+            <li><button class="link avatar-ex" type="button">Un robot pequeño con paraguas</button></li>
+            <li><button class="link avatar-ex" type="button">Un dragón con sombrero de mago</button></li>
+          </ul>
+          <p class="hint" id="avatar-status" role="status"></p>
+          <button class="btn btn-quiet" id="avatar-default" type="button">Usar el luchador de siempre</button>
+        </section>
 
     <div class="scene" id="scene">
       <div class="ground" aria-hidden="true"></div>
@@ -112,8 +129,15 @@
         <p class="nums bag-line" id="bag-player"></p>
       </article>
       <div class="flash" id="flash" aria-hidden="true"></div>
+      <div class="wx" id="weather-fx" aria-hidden="true"></div>
+      <div class="particles" id="particles" aria-hidden="true"></div>
+      <p class="weather-tag" id="weather" hidden></p>
     </div>
 
+    <div class="bubble" id="bubble" hidden>
+      <span class="bubble-who">Gemma</span>
+      <p class="bubble-text" id="bubble-text"></p>
+    </div>
     <div class="dialog" role="status">
       <!-- #said lleva el texto completo (para lectores de pantalla); #typed es lo mismo, escrito letra a letra a la vista -->
       <p id="said" class="sr-only"></p>
@@ -144,10 +168,12 @@
         <div class="controls game-controls">
           <button class="btn btn-primary" id="new" type="button">Nueva batalla</button>
           <button class="btn" id="summary" type="button" hidden>Resumen de Gemma</button>
+          <button class="btn btn-quiet" id="avatar-open" type="button">Mi luchador</button>
           <button class="btn btn-quiet" id="settings-toggle" type="button" aria-expanded="false" aria-controls="settings">⚙ Opciones</button>
         </div>
         <section class="panel settings" id="settings" aria-label="Opciones de la partida" hidden>
           <label class="check"><input type="checkbox" id="thinking"> Ver cómo piensa Gemma <span class="option-hint">· más lento</span></label>
+          <label class="check"><input type="checkbox" id="sound" checked> Sonido <span class="option-hint">· efectos cortos, sin archivos</span></label>
           <button class="btn btn-quiet" id="public-toggle" type="button" aria-pressed="false">Modo público (mano alzada)</button>
           <fieldset class="models" id="model-picker">
             <legend>Modelo de Gemma</legend>
@@ -210,6 +236,6 @@
 </main>
 
 <div id="live" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
-<script src="app.js?v=18" defer></script>
+<script src="app.js?v=20" defer></script>
 </body>
 </html>

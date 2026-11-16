@@ -15,7 +15,7 @@ import java.util.List;
  */
 public record GemmaState(boolean battleOver, boolean yourTurn, int round, int yourHp, int yourEnergy, boolean yourShieldUp,
                          int rivalHp, int rivalEnergy, boolean rivalShieldUp, List<MoveOption> moves,
-                         List<String> lastEvents, List<ItemOption> bag, History history, String nextStep) {
+                         List<String> lastEvents, List<ItemOption> bag, History history, WeatherView weather, String nextStep) {
 
     /** {@code tool} es la herramienta que hace esa jugada: attack, heal o guard. */
     public record MoveOption(String tool, String move, String effect, boolean usable, String reason) {
@@ -40,7 +40,7 @@ public record GemmaState(boolean battleOver, boolean yourTurn, int round, int yo
                     case HEAL -> "heal";
                     case GUARD -> "guard";
                 };
-                return new MoveOption(tool, m.key(), m.effect(), reason == null, reason);
+                return new MoveOption(tool, m.key(), m.effect(b.weather()), reason == null, reason);
             }).toList();
             List<ItemOption> bag = Arrays.stream(com.localagent.arena.model.Item.values()).map(i -> {
                 String reason = b.whyNot(Side.GEMMA, i);
@@ -56,7 +56,7 @@ public record GemmaState(boolean battleOver, boolean yourTurn, int round, int yo
                     + "Todavía no has jugado: describir una jugada no la hace."
                     : "No es tu turno: no hagas ninguna jugada.";
             return new GemmaState(b.over(), yourTurn, b.round(), you.hp(), you.energy(),
-                    you.guarding(), rival.hp(), rival.energy(), rival.guarding(), moves, last, bag, history, next);
+                    you.guarding(), rival.hp(), rival.energy(), rival.guarding(), moves, last, bag, history, WeatherView.of(b.weather()), next);
         }
     }
 }

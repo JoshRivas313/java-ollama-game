@@ -188,6 +188,80 @@
   };
   const paintSprites = () => { $("s-player").className = spriteClass("player"); $("s-gemma").className = spriteClass("gemma"); };
   // Pone una animación y la quita al terminar; si llega otra antes, la nueva manda.
+  /* ---------- sonido: efectos cortos generados en el navegador (sin archivos) ---------- */
+  let soundOn = true, audio = null;
+  try { soundOn = localStorage.getItem("arena.sound") !== "off"; } catch (_) {}
+  function tone(freq, to, dur, type, vol, delay) {
+    const t0 = audio.currentTime + (delay || 0);
+    const osc = audio.createOscillator(), gain = audio.createGain();
+    osc.type = type; osc.frequency.setValueAtTime(freq, t0); osc.frequency.exponentialRampToValueAtTime(to, t0 + dur);
+    gain.gain.setValueAtTime(vol, t0); gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    osc.connect(gain); gain.connect(audio.destination); osc.start(t0); osc.stop(t0 + dur + 0.02);
+  }
+  const SOUNDS = {
+    hit: () => tone(220, 80, 0.14, "square", 0.05),
+    ray: () => { tone(1000, 120, 0.32, "sawtooth", 0.045); tone(90, 60, 0.3, "square", 0.05, 0.05); },
+    heal: () => { tone(520, 700, 0.12, "sine", 0.06); tone(700, 1040, 0.16, "sine", 0.06, 0.1); },
+    shield: () => tone(300, 360, 0.16, "triangle", 0.06),
+    no: () => tone(200, 110, 0.22, "sawtooth", 0.04),
+    weather: () => tone(180, 360, 0.5, "sine", 0.05),
+    win: () => [523, 659, 784, 1046].forEach((f, i) => tone(f, f * 1.01, 0.18, "square", 0.045, i * 0.14)),
+    lose: () => [392, 330, 262, 196].forEach((f, i) => tone(f, f * 0.98, 0.22, "triangle", 0.06, i * 0.18)),
+  };
+  function sfx(kind) {
+    if (!soundOn || typeof AudioContext === "undefined") return;
+    try { audio = audio || new AudioContext(); if (audio.state === "suspended") audio.resume(); SOUNDS[kind] && SOUNDS[kind](); } catch (_) { /* sin audio: el juego sigue igual */ }
+  }
+  $("sound").checked = soundOn;
+  $("sound").onchange = () => {
+    soundOn = $("sound").checked;
+    try { localStorage.setItem("arena.sound", soundOn ? "on" : "off"); } catch (_) {}
+    if (soundOn) sfx("heal");
+  };
+
+  /* ---------- partículas: chispas pixeladas que salen de quien recibe el golpe ---------- */
+  const POS = { gemma: [74, 30], player: [24, 62] };
+  function burst(who, kind) {
+    const box = $("particles");
+    const [x, y] = POS[who], n = kind === "ray" ? 16 : 9;
+    for (let i = 0; i < n; i++) {
+      const p = el("span", "pt " + kind);
+      const angle = (Math.PI * 2 * i) / n + Math.random() * 0.5, dist = (kind === "ray" ? 70 : 46) + Math.random() * 30;
+      p.style.left = x + "%"; p.style.top = y + "%";
+      p.style.setProperty("--dx", Math.round(Math.cos(angle) * dist) + "px");
+      p.style.setProperty("--dy", Math.round(Math.sin(angle) * dist * (kind === "heal" ? -1 : 1)) + "px");
+      box.append(p);
+    }
+    setTimeout(() => { if (box.children) box.replaceChildren(); }, 900);
+  }
+
+  /* ---------- clima: lo decide el servidor y cambia las reglas ---------- */
+  let lastWeather = null;
+  function renderWeather(w) {
+    if (!w) return;
+    const tag = $("weather");
+    tag.hidden = w.key === "despejado";
+    tag.textContent = w.label + " · " + w.effect;
+    tag.className = "weather-tag wx-" + w.key;
+    $("weather-fx").className = "wx wx-" + w.key;
+    if (lastWeather && lastWeather !== w.key) {
+      announce("Cambió el clima: " + w.label + ". " + w.effect + ".");
+      sfx("weather");
+      flash("intro");
+    }
+    lastWeather = w.key;
+  }
+
+  /* ---------- lo que dice Gemma, como un globo de diálogo ---------- */
+  let bubbleTimer = 0;
+  function showBubble(text) {
+    if (!text) return;
+    $("bubble-text").textContent = "«" + text + "»";
+    $("bubble").hidden = false;
+    clearTimeout(bubbleTimer);
+    bubbleTimer = setTimeout(() => { $("bubble").hidden = true; }, 12000);
+  }
+
   function cue(who, name, ms) {
     anim[who] = name; paintSprites();
     setTimeout(() => { if (anim[who] === name) { anim[who] = ""; paintSprites(); } }, ms);
@@ -211,14 +285,17 @@
     if (!e) return;
     const who = e.actor === "GEMMA" ? "gemma" : "player";
     const other = who === "gemma" ? "player" : "gemma";
-    if (e.skipped) { cue(who, "refuse", 560); pop(who, "¡No!", "no"); return; }
+    if (e.skipped) { cue(who, "refuse", 560); pop(who, "¡No!", "no"); sfx("no"); return; }
     if (e.move === "GOLPE" || e.move === "RAYO") {
       cue(who, "lunge", 420); cue(other, "hit", 540); pop(other, "-" + e.amount);
       flash("hit");
+      burst(other, e.move === "RAYO" ? "ray" : "hit");
+      sfx(e.move === "RAYO" ? "ray" : "hit");
       if (e.move === "RAYO") shake();   // el rayo pega más fuerte: sacude toda la escena
     }
-    else if (e.move === "CURAR") { cue(who, "heal", 1200); pop(who, "+" + e.amount, "heal"); }
-    else if (e.item) { cue(who, "heal", 1200); pop(who, "+" + e.amount + (e.item === "BATIDO" ? " EN" : ""), "heal"); }
+    else if (e.move === "CURAR") { cue(who, "heal", 1200); pop(who, "+" + e.amount, "heal"); burst(who, "heal"); sfx("heal"); }
+    else if (e.move === "ESCUDO") sfx("shield");
+    else if (e.item) { cue(who, "heal", 1200); pop(who, "+" + e.amount + (e.item === "BATIDO" ? " EN" : ""), "heal"); burst(who, "heal"); sfx("heal"); }
   }
 
   const myTurn = (b) => !!b && b.status === "IN_PROGRESS" && b.turn === "PLAYER";
@@ -274,7 +351,9 @@
   const bagText = (f) => "Mochila: " + Object.entries(f.bag || {}).map(([k, n]) => (ITEM_LABEL[k] || k) + " ×" + n).join(" · ");
 
   function render(b) {
+    const prev = battle ? battle.status : null;
     battle = b;
+    renderWeather(b.weather);
     renderFighter("player", b.player);
     renderFighter("gemma", b.gemma);
     $("banner").textContent = bannerText(b);
@@ -282,6 +361,7 @@
     paintSprites();
     $("bag-player").textContent = bagText(b.player);
     $("bag-gemma").textContent = bagText(b.gemma);
+    if (prev === "IN_PROGRESS" && b.status !== "IN_PROGRESS") sfx(b.status === "PLAYER_WON" ? "win" : "lose");
     $("f-player").className = "fighter" + (myTurn(b) ? " active" : "");
     $("f-gemma").className = "fighter rival" + (b.status === "IN_PROGRESS" && b.turn === "GEMMA" ? " active" : "");
     renderMoves();
@@ -613,6 +693,7 @@
     const body = {};
     if ($("thinking").checked) body.thinking = true;
     if (chosenModel) body.model = chosenModel;
+    if (avatar && avatar.text) body.message = "Tu rival se ve así: " + avatar.text + ".";
     body.debug = true;   // el inspector pide lo que entró y salió del modelo
     controller = new AbortController();
     try {
@@ -633,6 +714,7 @@
       renderGemma(r);
       lastTurn = { request: body, response: r };
       trace.running = false; trace.result = r; renderTrace(); updateProof(r);
+      showBubble(r.agent.message);
       announce(r.skipped ? "Gemma perdió el turno." : lastEvent(r.battle));
       if (r.battle.status !== "IN_PROGRESS") await refreshScore();
     } catch (e) {
@@ -680,6 +762,8 @@
     hideNotice();
     busy = true;
     try {
+      lastWeather = null;
+      $("bubble").hidden = true;
       render(await post("/api/arena/battles"));
       $("summary-panel").hidden = true;
       resetTrace();
@@ -726,6 +810,150 @@
       busy = false; renderMoves();
     }
   }
+
+  /* ---------- el avatar: la persona describe a su luchador y Gemma lo dibuja (SVG → pixel art) ---------- */
+  const AVATAR_KEY = "arena.avatar", AVATAR_SKIP = "arena.avatar.skip";
+  const AVATAR_PROMPT = "Personaje de videojuego de batalla, de frente y centrado, cuerpo entero, colores vivos y silueta clara: ";
+  // Lo guardado solo se acepta si tiene exactamente la forma que genera esta página: un SVG de tiras de píxeles de colores hex.
+  const SAFE_SPRITE = /^<svg class="sprite" viewBox="0 0 64 64" shape-rendering="crispEdges" focusable="false">(<path fill="#[0-9a-fA-F]{6}" d="[MhvzZ0-9 -]*"\/>)+<\/svg>$/;
+  let avatar = null;   // { text, markup }
+  try { const saved = JSON.parse(localStorage.getItem(AVATAR_KEY) || "null"); if (saved && SAFE_SPRITE.test(saved.markup)) avatar = saved; } catch (_) {}
+
+  function paintAvatar(markup) {
+    const wrap = $("s-player"), svg = wrap && wrap.querySelector && wrap.querySelector("svg, img");
+    if (svg && SAFE_SPRITE.test(markup)) svg.outerHTML = markup;
+  }
+  // Convierte el SVG que dibujó el modelo en pixel art de 64×64 con una paleta propia de hasta 14 colores.
+  async function pixelArt(svgText) {
+    if (typeof Image === "undefined" || typeof document.createElement("canvas").getContext !== "function") return null;
+    try {
+      const SIZE = 512, N = 64;
+      const img = new Image();
+      img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svgText);
+      await img.decode();
+      const big = document.createElement("canvas");
+      big.width = big.height = SIZE;
+      big.getContext("2d").drawImage(img, 0, 0, SIZE, SIZE);
+      const small = document.createElement("canvas");
+      small.width = small.height = N;
+      const ctx = small.getContext("2d");
+      ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(big, 0, 0, N, N);
+      const data = ctx.getImageData(0, 0, N, N).data;
+      // Los modelos casi siempre dibujan un fondo liso: si las cuatro esquinas son del mismo color, lo que se parece a ese color y toca
+      // el borde se vuelve transparente, para que el luchador quede recortado sobre la escena.
+      const at = (x, y) => (y * N + x) * 4;
+      const corner = [[0, 0], [N - 1, 0], [0, N - 1], [N - 1, N - 1]].map(([x, y]) => at(x, y));
+      const near = (i, j, tol) => Math.abs(data[i] - data[j]) <= tol && Math.abs(data[i + 1] - data[j + 1]) <= tol && Math.abs(data[i + 2] - data[j + 2]) <= tol;
+      if (corner.every((i) => data[i + 3] >= 110 && near(i, corner[0], 40))) {
+        const ref = corner[0], seen = new Uint8Array(N * N), stack = [];
+        for (let k = 0; k < N; k++) stack.push([k, 0], [k, N - 1], [0, k], [N - 1, k]);
+        while (stack.length) {
+          const [x, y] = stack.pop();
+          if (x < 0 || y < 0 || x >= N || y >= N || seen[y * N + x]) continue;
+          seen[y * N + x] = 1;
+          const i = at(x, y);
+          if (data[i + 3] >= 110 && !near(i, ref, 56)) continue;
+          data[i + 3] = 0;
+          stack.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]);
+        }
+      }
+      const q = (v) => Math.min(255, Math.round(v / 40) * 40);   // 7 niveles por canal: agrupa tonos parecidos
+      const key = (i) => q(data[i]) * 65536 + q(data[i + 1]) * 256 + q(data[i + 2]);
+      const counts = new Map();
+      for (let i = 0; i < data.length; i += 4) if (data[i + 3] >= 110) counts.set(key(i), (counts.get(key(i)) || 0) + 1);
+      const palette = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 14).map(([k]) => k);
+      if (!palette.length) return null;
+      const rgb = palette.map((k) => [Math.floor(k / 65536), Math.floor(k / 256) % 256, k % 256]);
+      const colorAt = (x, y) => {
+        const i = (y * N + x) * 4;
+        if (data[i + 3] < 110) return -1;
+        let best = 0, bestDist = Infinity;
+        rgb.forEach((col, n) => { const d = (col[0] - data[i]) ** 2 + (col[1] - data[i + 1]) ** 2 + (col[2] - data[i + 2]) ** 2; if (d < bestDist) { bestDist = d; best = n; } });
+        return best;
+      };
+      const paths = palette.map(() => "");
+      for (let y = 0; y < N; y++) {
+        let x = 0;
+        while (x < N) {
+          const col = colorAt(x, y);
+          if (col < 0) { x++; continue; }
+          let end = x;
+          while (end + 1 < N && colorAt(end + 1, y) === col) end++;
+          paths[col] += "M" + x + " " + y + "h" + (end - x + 1) + "v1h-" + (end - x + 1) + "z";
+          x = end + 1;
+        }
+      }
+      const hex = (k) => "#" + [Math.floor(k / 65536), Math.floor(k / 256) % 256, k % 256].map((v) => v.toString(16).padStart(2, "0")).join("");
+      const body = palette.map((k, n) => (paths[n] ? '<path fill="' + hex(k) + '" d="' + paths[n] + '"/>' : "")).join("");
+      return body ? '<svg class="sprite" viewBox="0 0 64 64" shape-rendering="crispEdges" focusable="false">' + body + "</svg>" : null;
+    } catch (_) { return null; }
+  }
+  function setAvatarStatus(text, bad) { $("avatar-status").textContent = text; $("avatar-status").className = "hint" + (bad ? " bad" : ""); }
+  function showAvatarPanel(show) {
+    $("avatar-panel").hidden = !show;
+    if (show && $("avatar-text").focus) $("avatar-text").focus();
+  }
+  let avatarJob = null;
+  async function drawAvatar() {
+    if (busy) return;
+    const text = $("avatar-text").value.trim();
+    if (!text) { setAvatarStatus("Escribe primero cómo es tu luchador.", true); return; }
+    hideNotice();
+    busy = true; renderMoves();
+    $("avatar-draw").disabled = true; $("avatar-cancel").hidden = false; $("new").disabled = true;
+    const t0 = performance.now();
+    const tick = () => setAvatarStatus("Gemma está dibujando a tu luchador… " + fmtClock(Math.round((performance.now() - t0) / 1000)) + " (en CPU tarda uno o dos minutos)");
+    tick();
+    timer = setInterval(tick, 1000);
+    announce("Gemma está dibujando a tu luchador.");
+    try {
+      const started = await post("/api/images/jobs", { prompt: AVATAR_PROMPT + text, style: "ICON", model: chosenModel || undefined });
+      avatarJob = started.id;
+      let job = started;
+      while (job.status === "RUNNING") {
+        await sleep(2000);
+        if (!avatarJob) throw Object.assign(new Error("Cancelaste el dibujo."), { code: "CANCELLED" });
+        job = await api("/api/images/jobs/" + avatarJob);
+      }
+      if (job.status === "FAILED") throw new Error(job.error && job.error.body && job.error.body.message ? job.error.body.message : "El modelo no pudo dibujarlo.");
+      if (job.status !== "DONE" || !job.image) throw new Error("El dibujo no terminó.");
+      const markup = await pixelArt(job.image.svg);
+      if (!markup) throw new Error("No se pudo convertir el dibujo a píxeles. Prueba otra descripción.");
+      avatar = { text, markup };
+      paintAvatar(markup);
+      try { localStorage.setItem(AVATAR_KEY, JSON.stringify(avatar)); } catch (_) {}
+      setAvatarStatus("¡Listo! Tu luchador ya está en la arena.");
+      announce("Tu luchador está listo.");
+      showAvatarPanel(false);
+      cue("player", "enter", 800);
+    } catch (e) {
+      setAvatarStatus(e.code === "CANCELLED" ? "Dibujo cancelado." : "No se pudo crear a tu luchador. " + e.message, e.code !== "CANCELLED");
+    } finally {
+      clearInterval(timer); avatarJob = null; busy = false;
+      $("avatar-draw").disabled = false; $("avatar-cancel").hidden = true;
+      if (battle) renderMoves(); else $("new").disabled = false;
+    }
+  }
+  async function cancelAvatar() {
+    const id = avatarJob;
+    avatarJob = null;
+    if (id) { try { await fetch("/api/images/jobs/" + id, { method: "DELETE" }); } catch (_) {} }
+  }
+  function defaultAvatar() {
+    avatar = null;
+    try { localStorage.setItem(AVATAR_SKIP, "1"); } catch (_) {}
+    try { localStorage.removeItem(AVATAR_KEY); } catch (_) {}
+    showAvatarPanel(false);
+    announce("Seguirás con el luchador de siempre.");
+  }
+  $("avatar-draw").onclick = drawAvatar;
+  $("avatar-cancel").onclick = cancelAvatar;
+  $("avatar-default").onclick = defaultAvatar;
+  $("avatar-open").onclick = () => showAvatarPanel($("avatar-panel").hidden);
+  [...document.querySelectorAll ? document.querySelectorAll(".avatar-ex") : []].forEach((b) => { b.onclick = () => { $("avatar-text").value = b.textContent; }; });
+  if (avatar) paintAvatar(avatar.markup);
+  else { let skipped = false; try { skipped = localStorage.getItem(AVATAR_SKIP) === "1"; } catch (_) {} $("avatar-panel").hidden = skipped; }
 
   /* ---------- menú de batalla: Luchar o Mochila ---------- */
   function setMenu(name) {

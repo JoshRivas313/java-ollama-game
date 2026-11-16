@@ -207,4 +207,76 @@ class BattleTest {
         assertEquals(Item.BATIDO, Item.parse("BATIDO").orElseThrow());
         assertTrue(Item.parse("pocion").isEmpty());
     }
+
+    // ---------- clima ----------
+
+    /** Una batalla con clima cuyo clima en la ronda 4 es {@code wanted}; luego juega tres rondas de golpes. */
+    private Battle battleAtRound4With(Weather wanted) {
+        long id = 1;
+        while (Weather.forRound(id, 4) != wanted) {
+            id++;
+        }
+        Battle b = Battle.startWithWeather(id);
+        for (int i = 0; i < 3; i++) {
+            b.play(Side.PLAYER, Move.GOLPE);
+            b.play(Side.GEMMA, Move.GOLPE);
+        }
+        assertEquals(4, b.round());
+        return b;
+    }
+
+    @Test
+    void lasTresPrimerasRondasSiempreSonDespejadas() {
+        for (long id = 1; id < 50; id++) {
+            for (int round = 1; round <= 3; round++) {
+                assertEquals(Weather.DESPEJADO, Weather.forRound(id, round));
+            }
+        }
+    }
+
+    @Test
+    void elClimaEsElMismoParaLaMismaBatallaYRonda() {
+        assertEquals(Weather.forRound(7, 5), Weather.forRound(7, 5));
+        assertEquals(Weather.forRound(7, 4), Weather.forRound(7, 6), "cambia cada tres rondas, no en cada una");
+    }
+
+    @Test
+    void unaBatallaSinClimaNuncaCambiaLasReglas() {
+        assertEquals(Weather.DESPEJADO, Battle.start(1).weather());
+    }
+
+    @Test
+    void enTormentaElRayoHace40() {
+        Battle b = battleAtRound4With(Weather.TORMENTA);
+        assertEquals(Weather.TORMENTA, b.weather());
+        int before = b.fighter(Side.GEMMA).hp();
+        TurnEvent e = b.play(Side.PLAYER, Move.RAYO);
+        assertEquals(40, e.amount());
+        assertEquals(before - 40, b.fighter(Side.GEMMA).hp());
+        assertTrue(e.text().contains("Tormenta eléctrica"), "el texto dice por qué");
+    }
+
+    @Test
+    void conLluviaCurarRecupera35() {
+        Battle b = battleAtRound4With(Weather.LLUVIA);
+        assertEquals(55, b.fighter(Side.PLAYER).hp(), "Gemma le pegó tres golpes de 15");
+        TurnEvent e = b.play(Side.PLAYER, Move.CURAR);
+        assertEquals(35, e.amount());
+        assertEquals(90, b.fighter(Side.PLAYER).hp());
+    }
+
+    @Test
+    void conCalorSeRecuperaCincoDeEnergiaMasPorTurno() {
+        Battle b = battleAtRound4With(Weather.CALOR);
+        b.play(Side.PLAYER, Move.RAYO);   // 50 - 25 = 25
+        b.play(Side.GEMMA, Move.RAYO);
+        assertEquals(25 + 10 + 5, b.fighter(Side.PLAYER).energy(), "+10 normal y +5 del calor");
+    }
+
+    @Test
+    void laDescripcionDelRayoCambiaConElClima() {
+        assertTrue(Move.RAYO.effect(Weather.TORMENTA).startsWith("40 de daño"));
+        assertTrue(Move.RAYO.effect(Weather.DESPEJADO).startsWith("30 de daño"));
+        assertEquals(Move.GOLPE.effect(), Move.GOLPE.effect(Weather.TORMENTA));
+    }
 }
