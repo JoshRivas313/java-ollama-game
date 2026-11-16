@@ -122,7 +122,7 @@ test("al abrir consulta el estado del modelo, el marcador y la batalla en curso"
   assert.deepEqual(app.fetched.map((f) => f.url).sort(),
     ["/api/agent/status", "/api/arena/battles/current", "/api/arena/duel/situations", "/api/arena/scoreboard", "/avatars.json"]);
   assert.match(app.$("b-model").textContent, /gemma4:e2b · local/);
-  assert.match(app.$("score").textContent, /marcador 0 – 0/);
+  assert.match(app.$("score").textContent, /Tú 0 – 0 Gemma/);
   assert.equal(app.$("banner").textContent, "", "sin batalla en curso la página conserva su texto inicial");
 });
 
@@ -288,7 +288,7 @@ test("si la batalla termina se refresca el marcador y aparece el resumen", async
   await buttons(app)[0].onclick();
 
   assert.equal(app.$("banner").textContent, "¡Ganaste! Gemma se quedó sin vida.");
-  assert.match(app.$("score").textContent, /marcador 1 – 2/);
+  assert.match(app.$("score").textContent, /Tú 1 – 2 Gemma/);
   assert.equal(app.$("summary").hidden, false);
   assert.ok(buttons(app).every((b) => b.disabled), "terminada, ya no se juega");
   assert.ok(!app.fetched.some((f) => f.url.includes("gemma-turn")), "una batalla ganada no le da el turno a Gemma");
@@ -601,16 +601,16 @@ test("la franja de pruebas se enciende con lo que Gemma hizo de verdad", async (
 
   assert.equal(app.$("p-reason").className, "proof-item on");
   assert.equal(app.$("p-tool").className, "proof-item on");
-  assert.match(app.$("p-tool-text").textContent, /getBattleState → attack/);
+  assert.match(app.$("p-tool-text").textContent, /llamó getBattleState\(\) → attack\(\)/);
   assert.equal(app.$("p-data").className, "proof-item on");
-  assert.match(app.$("p-data-text").textContent, /SQLite: Gemma 3 · tú 1/);
+  assert.match(app.$("p-data-text").textContent, /Gemma 3 victorias · tú 1/);
 });
 
 test("sin red la prueba «Sin internet» se enciende", async () => {
   const app = load({ onLine: false, fetchImpl: backend() });
   await tick();
   assert.equal(app.$("p-local").className, "proof-item on");
-  assert.match(app.$("p-local-text").textContent, /sin internet/);
+  assert.match(app.$("p-local-text").textContent, /sin red: Gemma sigue jugando/);
 });
 
 test("la terminal enseña el JSON de cada llamada como texto y no como HTML", async () => {

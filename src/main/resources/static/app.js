@@ -124,7 +124,7 @@
   let wasOnline = null;
   function refreshNet() {
     const online = navigator.onLine;
-    if (online) setStat("b-net", "warn link", "con red");
+    if (online) setStat("b-net", "warn link", "con red (Gemma no la usa)");
     else setStat("b-net", "ok cut", "sin internet · local");
     if (wasOnline !== null && wasOnline !== online) {
       announce(online ? "Hay red de nuevo. Gemma no la necesita." : "Sin internet. Gemma sigue jugando en local.");
@@ -138,7 +138,7 @@
   async function refreshScore() {
     try {
       const s = await api("/api/arena/scoreboard");
-      setStat("score", "ok", "marcador " + s.playerWins + " – " + s.gemmaWins);
+      setStat("score", "ok", "Tú " + s.playerWins + " – " + s.gemmaWins + " Gemma");
       $("score").title = "Tú " + s.playerWins + " · Gemma " + s.gemmaWins + " (batallas terminadas, guardadas en SQLite)";
     } catch (_) { /* el marcador no es crítico */ }
   }
@@ -442,13 +442,13 @@
     $("p-" + id).className = "proof-item" + (on ? " on" : "");
     $("p-" + id + "-text").textContent = text;
   }
-  const updateProofLocal = (online) => proof("local", !online, online ? "con red, pero no la usa: apágala y se enciende" : "funcionando sin internet");
+  const updateProofLocal = (online) => proof("local", !online, online ? "hay red conectada, pero Gemma no la usa. Apaga el Wi-Fi y se marca" : "sin red: Gemma sigue jugando en tu laptop");
   function updateProof(r) {
     const a = r.agent, calls = a.toolCalls || [];
-    proof("reason", !!a.thinking, a.thinking ? "razonamiento de " + a.thinking.length + " caracteres" : "activa «Ver cómo piensa»");
-    proof("tool", calls.length > 0, calls.length ? calls.map((c) => c.tool).join(" → ") : "no llamó a ninguna");
+    proof("reason", !!a.thinking, a.thinking ? "escribió " + a.thinking.length + " caracteres de razonamiento antes de decidir" : "no pedido: actívalo en ⚙ Opciones › «Ver cómo piensa»");
+    proof("tool", calls.length > 0, calls.length ? "llamó " + calls.map((c) => c.tool + "()").join(" → ") : "no llamó a ninguna herramienta");
     const state = a.data && a.data.getBattleState, history = state && state.history;
-    proof("data", !!history, history ? "marcador de SQLite: Gemma " + history.yourWins + " · tú " + history.rivalWins : "aún no consultó SQLite");
+    proof("data", !!history, history ? "leyó el historial guardado: Gemma " + history.yourWins + " victorias · tú " + history.rivalWins : "este turno no consultó la base de datos");
   }
 
   /* ---------- JSON de entrada y salida ---------- */

@@ -35,7 +35,7 @@ Pensada para una charla en vivo con el Wi-Fi apagado. Todo lo medido es en CPU d
 - Frase: *«Gemma no ataca. Pide atacar. Quien aplica el daño es Java.»*
 
 ### 3. El código en vivo (1 min)
-- Mira la franja de arriba: **Sin internet · Razonó · Eligió herramienta · Datos reales** se encienden solos con lo que pasó en el turno.
+- Bajo la terminal, **«Qué demostró el último turno»** marca solo: sin internet, eligió una herramienta, leyó datos reales (SQLite) y razonó.
 - La terminal de la derecha muestra cada llamada de Gemma (`→ attack({"move":"golpe"}) ✓ · 3.2 s`); al hacer clic se despliega su JSON.
   Debajo, el **veredicto**: «✓ Java aplicó…» o «✗ El servidor dijo no: …».
 - El código Java se enseña en IntelliJ (tabla de abajo), no en pantalla.

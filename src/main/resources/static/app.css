@@ -411,13 +411,6 @@
 
   /* ---- Pase de limpieza ---- */
   /* 1 · indicadores compactos en la barra: un punto y un nombre; el detalle sale al pasar el cursor o el foco */
-  .bar .proof { display: flex; flex-wrap: wrap; gap: var(--s-2); position: relative; }
-  .bar .proof-item { position: relative; display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border: 1px solid var(--rule); border-radius: 999px; font-size: .75rem; cursor: help; }
-  .bar .proof-item.on { border-color: var(--you); }
-  .bar .p-title { font: 700 .75rem/1.2 var(--font-mono); }
-  .bar .p-text { display: none; position: absolute; top: calc(100% + 6px); right: 0; z-index: 20; width: 240px; padding: var(--s-2) var(--s-3);
-    background: var(--surface-3); border: 1px solid var(--rule-strong); border-radius: 8px; color: var(--text); box-shadow: 3px 3px 0 var(--p-platform-edge); }
-  .bar .proof-item:hover .p-text, .bar .proof-item:focus .p-text, .bar .proof-item:focus-within .p-text { display: block; }
   .tab { min-height: 40px; padding: var(--s-1) var(--s-4); }
   .views { padding-top: var(--s-3); gap: var(--s-3); }
 
@@ -465,7 +458,7 @@
   .tcall .json { max-height: 220px; margin-top: var(--s-1); background: rgba(255, 255, 255, .06); }
   .term .thinking summary { color: #b3acd0; }
   .term .thinking pre { background: rgba(255, 255, 255, .06); color: #e9e4ff; }
-  @media (max-width: 900px) { .bar .p-text { right: auto; left: 0; } }
+  
   .tcall > summary { list-style: none; }
   .tcall > summary::-webkit-details-marker { display: none; }
   .tcall > summary::after { content: " ▾"; opacity: .6; }
@@ -588,3 +581,15 @@
   }
   /* La terminal es oscura en los dos temas: gana a `.code-side .panel` (que pinta el fondo del tema) por especificidad */
   .code-side .live-panel { background: var(--p-platform-edge); }
+
+  /* La lista de «qué demostró el último turno» vive junto a la terminal: una fila por prueba, con su texto siempre visible */
+  .checklist { margin-top: var(--s-3); padding-top: var(--s-3); border-top: 1px solid rgba(255, 255, 255, .15); color: #e9e4ff; }
+  .check-title { font: 700 .75rem/1.2 var(--font-mono); text-transform: uppercase; letter-spacing: .06em; color: #b3acd0; margin-bottom: var(--s-2); }
+  .live-panel .proof { grid-template-columns: 1fr; gap: var(--s-2); }
+  .live-panel .proof-item { padding: var(--s-1) var(--s-2); border: 0; border-left: 3px dashed #6f6699; border-radius: 0; background: rgba(255, 255, 255, .05); }
+  .live-panel .proof-item.on { border-left: 3px solid #4fd8c4; }
+  .live-panel .p-title { font-weight: 700; font-size: .8125rem; color: #e9e4ff; }
+  .live-panel .p-text { grid-column: 2; font: .75rem/1.4 var(--font-mono); color: #b3acd0; }
+  .live-panel .p-dot { border-color: #8a82b3; }
+  .live-panel .proof-item.on .p-dot { background: #4fd8c4; border-color: #4fd8c4; }
+  .live-panel .proof-item.on .p-title::after { content: ""; }

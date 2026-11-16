@@ -6,7 +6,7 @@
 <title>Arena · Gemma local</title>
 <meta name="description" content="Una batalla por turnos contra Gemma, un modelo de IA que corre en tu laptop sin internet: ella elige su jugada con herramientas Java y el servidor decide si se puede.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2314121f'/%3E%3Cpath d='M16 4 6 8v8c0 6 4 10 10 12 6-2 10-6 10-12V8z' fill='%23ffb23e'/%3E%3Cpath d='M16 9v14M10 14h12' stroke='%2314121f' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="app.css?v=22">
+<link rel="stylesheet" href="app.css?v=23">
 </head>
 <body>
 <a class="skip" href="#main">Saltar al contenido</a>
@@ -15,15 +15,9 @@
   <div class="bar-in">
     <h1 class="brand"><span class="brand-mark" aria-hidden="true"></span>Arena <span class="brand-sub">tú contra Gemma, sin internet</span></h1>
     <div class="status">
-  <ul class="proof" id="proof" aria-label="Qué demuestra esta demostración">
-    <li class="proof-item" tabindex="0" id="p-local"><span class="p-dot" aria-hidden="true"></span><span class="p-title">Sin internet</span><span class="p-text" id="p-local-text">comprobando…</span></li>
-    <li class="proof-item" tabindex="0" id="p-reason"><span class="p-dot" aria-hidden="true"></span><span class="p-title">Razonó</span><span class="p-text" id="p-reason-text">activa «Ver cómo piensa»</span></li>
-    <li class="proof-item" tabindex="0" id="p-tool"><span class="p-dot" aria-hidden="true"></span><span class="p-title">Eligió herramienta</span><span class="p-text" id="p-tool-text">aún no jugó</span></li>
-    <li class="proof-item" tabindex="0" id="p-data"><span class="p-dot" aria-hidden="true"></span><span class="p-title">Datos reales</span><span class="p-text" id="p-data-text">aún no consultó SQLite</span></li>
-  </ul>
-      <span id="score" class="stat score" title="Batallas terminadas, guardadas en SQLite"><span class="mk" aria-hidden="true"></span><span>marcador 0 – 0</span></span>
+      <span id="score" class="stat score" title="Batallas terminadas, guardadas en SQLite"><span class="mk" aria-hidden="true"></span><span>Tú 0 – 0 Gemma</span></span>
       <span id="b-model" class="stat"><span class="mk" aria-hidden="true"></span><span>comprobando modelo…</span></span>
-      <span id="b-net" class="stat"><span class="mk" aria-hidden="true"></span><span>red</span></span>
+      <span id="b-net" class="stat"><span class="mk" aria-hidden="true"></span><span>comprobando red…</span></span>
       <button class="btn btn-quiet" id="theme" type="button" aria-label="Cambiar entre tema claro y oscuro">Tema</button>
     </div>
   </div>
@@ -231,6 +225,15 @@
             <p class="term-empty">$ esperando el turno de Gemma…</p>
           </div>
           <div id="verdict" class="verdict" hidden></div>
+          <div class="checklist">
+            <h3 class="check-title">Qué demostró el último turno</h3>
+            <ul class="proof" id="proof">
+              <li class="proof-item" id="p-local"><span class="p-dot" aria-hidden="true"></span><span class="p-title">Sin internet</span><span class="p-text" id="p-local-text">comprobando…</span></li>
+              <li class="proof-item" id="p-tool"><span class="p-dot" aria-hidden="true"></span><span class="p-title">Eligió una herramienta</span><span class="p-text" id="p-tool-text">todavía no ha jugado</span></li>
+              <li class="proof-item" id="p-data"><span class="p-dot" aria-hidden="true"></span><span class="p-title">Leyó datos reales (SQLite)</span><span class="p-text" id="p-data-text">todavía no ha jugado</span></li>
+              <li class="proof-item" id="p-reason"><span class="p-dot" aria-hidden="true"></span><span class="p-title">Razonó</span><span class="p-text" id="p-reason-text">no pedido: actívalo en ⚙ Opciones › «Ver cómo piensa»</span></li>
+            </ul>
+          </div>
         </section>
         <section class="panel" id="summary-panel" aria-labelledby="h-sum" hidden>
           <h2 id="h-sum" class="label">Resumen (salida estructurada)</h2>
@@ -291,6 +294,6 @@
 </main>
 
 <div id="live" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
-<script src="app.js?v=21" defer></script>
+<script src="app.js?v=22" defer></script>
 </body>
 </html>
