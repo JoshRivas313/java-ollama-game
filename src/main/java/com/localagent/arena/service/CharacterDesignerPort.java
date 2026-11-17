@@ -1,0 +1,16 @@
+package com.localagent.arena.service;
+
+import com.localagent.agent.service.AgentOptions;
+import com.localagent.agent.service.ModelReply;
+
+import java.util.function.Consumer;
+
+/** Le pide al modelo que diseñe un personaje eligiendo piezas del catálogo, y entrega lo que escribe a medida que lo escribe. */
+public interface CharacterDesignerPort {
+
+    /**
+     * @param onText recibe cada trozo de texto en cuanto el modelo lo produce (en el hilo que llama)
+     * @return lo que escribió el modelo completo, SIN verificar
+     */
+    ModelReply design(String description, AgentOptions options, Consumer<String> onText);
+}

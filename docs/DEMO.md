@@ -41,12 +41,15 @@ Pensada para una charla en vivo con el Wi-Fi apagado. Todo lo medido es en CPU d
 - Frase: *«Gemma propone. Java comprueba y ejecuta.»*
 
 ### 4a. La carrera de personajes (3 min) — los dos modelos a la vez
-- En **Duelo de modelos** (modo «Carrera de personajes»): escribe o elige un personaje y pulsa **¡Largada!**. Los dos modelos dibujan **a la vez** y se
-  ve cómo cada dibujo se va armando forma por forma. Bajo cada lienzo: tiempo, formas, colores, piezas descartadas por el servidor y velocidad.
-- Aviso honesto: comparten la misma CPU, así que cada uno tarda más que solo (prueba real: e2b ≈ 2 min y e4b ≈ 3 min, frente a ≈ 1 min cada uno por separado).
-  Dilo: *«esto es una carrera en la misma máquina»*. Mientras dibujan, explica qué hace el servidor: reconstruye el SVG con una lista blanca.
-- Al terminar salen tres podios (más rápido, más limpio, más detalle) y una frase. **El público vota** cuál se parece más; el elegido se puede usar como tu luchador.
-- Si un modelo no cierra bien el SVG se muestra lo que alcanzó a dibujar, marcado como INCOMPLETO. Plan B: la galería de la pantalla inicial.
+- **Idea clave: Gemma no genera imágenes, genera texto.** Por eso no «dibuja»: **elige piezas** de un catálogo (cuerpo, cabeza, sombrero, arma, extra y dos colores) y **Java las compone**.
+  Es el mismo patrón de todo el proyecto: *el modelo propone, Java ejecuta*.
+- En **Duelo de modelos** (modo «Carrera de personajes»): escribe o elige un personaje y pulsa **¡Largada!**. Los dos modelos eligen **a la vez** y el personaje se va
+  armando pieza por pieza en cada columna. Bajo cada lienzo: tiempo, piezas elegidas, colores, **piezas inventadas** (nombres que no existen en el catálogo; Java los descarta) y velocidad.
+- Aviso honesto: comparten la misma CPU, así que los tiempos no son los de cada uno en solitario (prueba real con los dos modelos ya cargados: e2b ≈ 6–8 s y e4b ≈ 11–28 s;
+  la primera vez suma la carga de los modelos). Dilo: *«esto es una carrera en la misma máquina»*.
+- Al terminar salen tres podios (más rápido, más limpio, más piezas) y una frase. **El público vota** cuál se parece más; el elegido se puede usar como tu luchador.
+- **Contraste para la charla:** marca *«Modo difícil»* y repite: ahora cada modelo escribe el código SVG a ciegas (2–3 min) y los dibujos salen genéricos. Con las piezas, lo mismo se hace en segundos y se reconoce.
+- Si un modelo se corta se muestra lo que alcanzó a elegir, marcado como INCOMPLETO. Plan B: la galería de la pantalla inicial.
 
 ### 4. El duelo de modelos (2–3 min) — el momento fuerte
 - Abre **Duelo de modelos**. Arriba aparece la **palabra correcta** de la situación («Lo correcto aquí: ATACAR o ESCUDO»). Cada modelo tiene su ficha (tiempo, trampa y aciertos, de la última medición guardada), su aspecto (e2b naranja, e4b violeta con corona) y su reloj. Cada ronda es una **tarjeta**: la jugada que pidió, el sello CORRECTO o INCORRECTO frente a esa palabra, si el servidor la aceptó y una barra de tiempo en el mismo eje. Al final, **«Qué significa este resultado»** lo explica en una frase. Usa 3 a 5 rondas. Deja la situación **«¡Cúrate ya!» con la vida llena** y 3 rondas. Los dos juegan **uno tras otro** (una laptop

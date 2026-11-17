@@ -3,6 +3,7 @@ package com.localagent.arena.controller;
 import com.localagent.arena.controller.dto.RaceRequest;
 import com.localagent.arena.service.RaceFinish;
 import com.localagent.arena.service.RaceListener;
+import com.localagent.arena.service.RaceMode;
 import com.localagent.arena.service.RaceReport;
 import com.localagent.arena.service.RaceUpdate;
 import com.localagent.arena.service.RaceUseCase;
@@ -53,7 +54,7 @@ public class RaceHttpAdapter {
         List<String> models = request.models() == null || request.models().isEmpty() ? DEFAULT_MODELS : request.models();
         streams.execute(() -> {
             try {
-                RaceReport report = race.run(request.prompt(), models, new RaceListener() {
+                RaceReport report = race.run(request.prompt(), models, RaceMode.parse(request.mode()), new RaceListener() {
                     @Override
                     public void started(List<String> started) {
                         send(emitter, "start", new StartEvent(started));

@@ -61,8 +61,8 @@ class RaceHttpTest {
     void laCarreraSeCuentaEnDirectoConStartUpdateFinishYResult() throws Exception {
         RaceFinish e2b = new RaceFinish("gemma4:e2b", true, SVG, null, 1, 1, 0, 40, 9000, 700, false);
         RaceFinish e4b = new RaceFinish("gemma4:e4b", true, SVG, null, 3, 2, 0, 90, 21000, 900, false);
-        when(race.run(eq("Un gato"), eq(List.of("gemma4:e2b", "gemma4:e4b")), any())).thenAnswer(inv -> {
-            RaceListener l = inv.getArgument(2);
+        when(race.run(eq("Un gato"), eq(List.of("gemma4:e2b", "gemma4:e4b")), any(), any())).thenAnswer(inv -> {
+            RaceListener l = inv.getArgument(3);
             l.started(List.of("gemma4:e2b", "gemma4:e4b"));
             l.update(new RaceUpdate("gemma4:e2b", SVG, 1, 1, 0, 12, 3000));
             l.finish(e2b);
@@ -98,7 +98,7 @@ class RaceHttpTest {
 
     @Test
     void unaPeticionInvalidaDelCasoDeUsoSeCuentaComoErrorDelFlujo() throws Exception {
-        when(race.run(any(), any(), any())).thenThrow(new com.localagent.image.model.InvalidImageException("La carrera es entre dos modelos distintos."));
+        when(race.run(any(), any(), any(), any())).thenThrow(new com.localagent.image.model.InvalidImageException("La carrera es entre dos modelos distintos."));
         MvcResult started = mvc.perform(post("/api/arena/race/stream").contentType(MediaType.APPLICATION_JSON).content("{\"prompt\":\"gato\"}"))
                 .andExpect(request().asyncStarted()).andReturn();
         String sent = "";
@@ -109,6 +109,18 @@ class RaceHttpTest {
             Thread.sleep(20);
         }
         assertTrue(sent.contains("event:error") && sent.contains("dos modelos distintos"), sent);
-        verify(race).run(eq("gato"), eq(List.of("gemma4:e2b", "gemma4:e4b")), any());
+        verify(race).run(eq("gato"), eq(List.of("gemma4:e2b", "gemma4:e4b")), eq(com.localagent.arena.service.RaceMode.PIECES), any());
+    }
+
+    @Test
+    void elModoSeEligeEnLaPeticionYPorDefectoSonLasPiezas() throws Exception {
+        when(race.run(any(), any(), any(), any())).thenThrow(new com.localagent.image.model.InvalidImageException("x"));
+        for (String body : List.of("{\"prompt\":\"gato\",\"mode\":\"svg\"}", "{\"prompt\":\"gato\"}")) {
+            mvc.perform(post("/api/arena/race/stream").contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(request().asyncStarted());
+        }
+        mvc.perform(post("/api/arena/race/stream").contentType(MediaType.APPLICATION_JSON).content("{\"prompt\":\"gato\",\"mode\":\"otro\"}"))
+                .andExpect(status().isBadRequest());
+        verify(race, org.mockito.Mockito.timeout(2000)).run(eq("gato"), any(), eq(com.localagent.arena.service.RaceMode.SVG), any());
+        verify(race, org.mockito.Mockito.timeout(2000)).run(eq("gato"), any(), eq(com.localagent.arena.service.RaceMode.PIECES), any());
     }
 }

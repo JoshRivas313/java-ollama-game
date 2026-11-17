@@ -10,6 +10,7 @@ import com.localagent.agent.service.EvaluationScenarioPort;
 import com.localagent.agent.service.EvaluationRecorder;
 import com.localagent.arena.service.ArenaScenarios;
 import com.localagent.arena.service.BenchmarkPort;
+import com.localagent.arena.service.CharacterDesignerPort;
 import com.localagent.arena.service.RaceUseCase;
 import com.localagent.arena.service.RaceUseCaseImpl;
 import com.localagent.image.service.ImageStreamPort;
@@ -143,8 +144,8 @@ public class UseCaseConfig {
 
     /** Sin transacción a propósito: los dos modelos dibujan durante minutos y la carrera usa el turno único del modelo entero. */
     @Bean
-    RaceUseCase raceUseCase(ImageStreamPort stream, ModelPolicy modelPolicy, ModelGate gate) {
-        return new RaceUseCaseImpl(stream, modelPolicy, gate);
+    RaceUseCase raceUseCase(ImageStreamPort stream, CharacterDesignerPort designer, ModelPolicy modelPolicy, ModelGate gate) {
+        return new RaceUseCaseImpl(stream, designer, modelPolicy, gate);
     }
 
     @Bean

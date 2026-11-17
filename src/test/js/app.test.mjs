@@ -1030,7 +1030,7 @@ test("la carrera manda la descripción, pinta cada dibujo mientras llega y muest
 
   await app.$("race-go").onclick();
 
-  assert.deepEqual(bodyOf(app, "race/stream"), { prompt: "Un gato" });
+  assert.deepEqual(bodyOf(app, "race/stream"), { prompt: "Un gato", mode: "piezas" });
   assert.ok(app.$("race-img-0").src.startsWith("data:image/svg+xml;charset=utf-8,"), "el dibujo va en una etiqueta img, nunca como HTML");
   assert.ok(decodeURIComponent(app.$("race-img-1").src).includes("rect"));
   assert.equal(app.$("race-img-0").hidden, false);
@@ -1051,7 +1051,7 @@ test("al terminar salen los podios por criterio, la interpretación y se puede v
   const podios = app.$("race-podios").textContent;
   assert.match(podios, /Más rápido.*e2b/);
   assert.match(podios, /Más limpio.*empate/);
-  assert.match(podios, /Más detalle.*e4b/);
+  assert.match(podios, /Más piezas.*e4b/);
   assert.match(app.$("race-verdict").textContent, /e2b terminó primero/);
   assert.equal(app.$("race-result").hidden, false);
   assert.equal(app.$("race-vote-0").disabled, false);
@@ -1124,6 +1124,28 @@ test("un dibujo incompleto se marca como tal pero se puede ver y votar", async (
   await app.$("race-go").onclick();
   assert.equal(app.$("race-badge-0").textContent, "INCOMPLETO");
   assert.equal(app.$("race-badge-0").className, "finish-badge warn");
-  assert.match(app.$("race-err-0").textContent, /no cerró bien el dibujo/);
+  assert.match(app.$("race-err-0").textContent, /se cortó antes de elegir todas las piezas/);
   assert.equal(app.$("race-vote-0").disabled, false, "hay un dibujo que juzgar");
+});
+
+test("el modo difícil manda mode svg y cambia los nombres de los criterios", async () => {
+  const app = load({ fetchImpl: raceBackend() });
+  await tick();
+  app.$("race-prompt").value = "Un gato";
+  app.$("race-svg").checked = true;
+  await app.$("race-go").onclick();
+  assert.deepEqual(bodyOf(app, "race/stream"), { prompt: "Un gato", mode: "svg" });
+  assert.equal(app.$("race-lbl-shapes-0").textContent, "Formas dibujadas");
+  assert.equal(app.$("race-lbl-removed-1").textContent, "Piezas descartadas por el servidor");
+  assert.match(app.$("race-podios").textContent, /Más detalle/);
+  assert.match(app.$("race-how").textContent, /a ciegas/);
+});
+
+test("el modo por defecto es el de piezas y sus criterios hablan de piezas", async () => {
+  const app = load({ fetchImpl: raceBackend() });
+  await tick();
+  app.$("race-prompt").value = "Un gato";
+  await app.$("race-go").onclick();
+  assert.equal(app.$("race-lbl-shapes-0").textContent, "Piezas elegidas");
+  assert.equal(app.$("race-lbl-removed-0").textContent, "Piezas inventadas (no existen)");
 });

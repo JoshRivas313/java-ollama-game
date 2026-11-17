@@ -881,6 +881,24 @@
     $("race-removed-" + i).textContent = String(u.removed);
     $("race-speed-" + i).textContent = u.ms > 0 ? "≈ " + (u.chunks / (u.ms / 1000)).toFixed(1) + " trozos/s" : "—";
   }
+  const RACE_TEXT = {
+    pieces: { shapes: "Piezas elegidas", removed: "Piezas inventadas (no existen)", detail: "Más piezas", axis: 45000,
+      how: "Gemma no dibuja: elige una pieza por ranura de un catálogo (cuerpo, cabeza, sombrero, arma, extra) y dos colores, y Java las compone. El modelo propone, Java ejecuta.",
+      partial: "El modelo se cortó antes de elegir todas las piezas: se muestra lo que alcanzó a elegir.", fail: "No eligió ninguna pieza." },
+    svg: { shapes: "Formas dibujadas", removed: "Piezas descartadas por el servidor", detail: "Más detalle", axis: 120000,
+      how: "Modo difícil: cada modelo escribe el código SVG a ciegas, sin verlo. Un modelo de texto dibuja mal así, y justo por eso lo comparamos.",
+      partial: "El modelo no cerró bien el dibujo: se muestra lo que alcanzó a hacer.", fail: "No llegó a dibujar." }
+  };
+  let raceText = RACE_TEXT.pieces;
+  function setRaceMode(svg) {
+    raceText = svg ? RACE_TEXT.svg : RACE_TEXT.pieces;
+    [0, 1].forEach((i) => {
+      $("race-lbl-shapes-" + i).textContent = raceText.shapes;
+      $("race-lbl-removed-" + i).textContent = raceText.removed;
+    });
+    $("race-how").textContent = raceText.how;
+  }
+  $("race-svg").addEventListener("change", () => { if (!busy) setRaceMode(!!$("race-svg").checked); });
   function raceUpdate(u) {
     const i = raceColumn(u.model);
     if (i < 0 || raceState.done[i]) return;
@@ -906,18 +924,18 @@
       $("race-empty-" + i).hidden = true;
       raceCriteria(i, f);
       $("race-speed-" + i).textContent = f.tokens ? f.tokens + " tokens" : "—";
-      if (f.partial) { $("race-err-" + i).textContent = "El modelo no cerró bien el dibujo: se muestra lo que alcanzó a hacer."; $("race-err-" + i).hidden = false; }
+      if (f.partial) { $("race-err-" + i).textContent = raceText.partial; $("race-err-" + i).hidden = false; }
     } else {
       $("race-err-" + i).textContent = f.error;
       $("race-err-" + i).hidden = false;
-      $("race-empty-" + i).textContent = "No llegó a dibujar.";
+      $("race-empty-" + i).textContent = raceText.fail;
     }
   }
   const raceLabel = (m) => (m ? shortModel(m) : null);
   function raceResult(report) {
     const row = (title, winner) => el("li", "podio" + (winner ? "" : " tie"), null,
       el("span", "podio-title", title), el("strong", "", winner ? raceLabel(winner) : "empate"));
-    $("race-podios").replaceChildren(row("Más rápido", report.speedWinner), row("Más limpio", report.cleanWinner), row("Más detalle", report.detailWinner));
+    $("race-podios").replaceChildren(row("Más rápido", report.speedWinner), row("Más limpio", report.cleanWinner), row(raceText.detail, report.detailWinner));
     $("race-verdict").textContent = report.interpretation || "";
     $("race-result").hidden = false;
     $("race-vote-note").textContent = "¿Cuál se parece más a «" + report.prompt + "»? Eso lo decide quien mira.";
@@ -938,6 +956,8 @@
     const prompt = $("race-prompt").value.trim();
     if (!prompt) { $("race-status").replaceChildren(el("p", "callout", "Escribe primero cómo es el personaje.")); return; }
     hideNotice();
+    const svgMode = !!$("race-svg").checked;
+    setRaceMode(svgMode);
     busy = true; renderMoves();
     raceState.prompt = prompt; raceState.svg = [null, null]; raceState.done = [false, false]; raceState.started = [null, null]; raceState.voted = -1;
     RACE_MODELS.forEach((_, i) => {
@@ -951,7 +971,8 @@
     const clock = el("span", "clock", "00:00");
     const note = el("span", "wait-txt", " Cargando a los dos modelos…");
     $("race-status").replaceChildren(clock, note);
-    announce("Carrera en marcha. Los dos modelos dibujan a la vez; en CPU puede tardar un par de minutos.");
+    announce(svgMode ? "Carrera en marcha. Los dos modelos dibujan a la vez; en CPU puede tardar un par de minutos."
+      : "Carrera en marcha. Los dos modelos eligen piezas a la vez; en CPU tarda menos de un minuto.");
     let t0 = performance.now();
     timer = setInterval(() => {
       const now = performance.now();
@@ -960,16 +981,16 @@
         if (raceState.started[i] !== null && !raceState.done[i]) {
           const ms = now - raceState.started[i];
           $("race-t-" + i).textContent = fmtClock(Math.round(ms / 1000));
-          $("race-fill-" + i).style.width = Math.min(95, Math.round(100 * ms / 120000)) + "%";   // la barra avanza hacia 2 minutos; al terminar salta al 100 %
+          $("race-fill-" + i).style.width = Math.min(95, Math.round(100 * ms / raceText.axis)) + "%";   // la barra avanza hacia lo que suele tardar este modo; al terminar salta al 100 %
         }
       });
     }, 500);
     try {
-      const report = await stream("/api/arena/race/stream", { prompt }, undefined, () => {}, (name, payload) => {
+      const report = await stream("/api/arena/race/stream", { prompt, mode: svgMode ? "svg" : "piezas" }, undefined, () => {}, (name, payload) => {
         if (name === "start") {
           t0 = performance.now();
           RACE_MODELS.forEach((_, i) => { raceState.started[i] = performance.now(); });
-          note.textContent = " ¡Ya! Los dos dibujan a la vez y se reparten la CPU.";
+          note.textContent = svgMode ? " ¡Ya! Los dos dibujan a la vez y se reparten la CPU." : " ¡Ya! Los dos eligen piezas a la vez y se reparten la CPU.";
         } else if (name === "update") raceUpdate(payload);
         else if (name === "finish") raceFinish(payload);
       });

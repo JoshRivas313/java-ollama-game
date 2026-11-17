@@ -31,17 +31,19 @@ public class RaceUseCaseImpl implements RaceUseCase {
     private static final Pattern PAINT = Pattern.compile("(?:fill|stroke|stop-color)=\"([^\"]+)\"");
 
     private final ImageStreamPort stream;
+    private final CharacterDesignerPort designer;
     private final ModelPolicy modelPolicy;
     private final ModelGate gate;
 
-    public RaceUseCaseImpl(ImageStreamPort stream, ModelPolicy modelPolicy, ModelGate gate) {
+    public RaceUseCaseImpl(ImageStreamPort stream, CharacterDesignerPort designer, ModelPolicy modelPolicy, ModelGate gate) {
         this.stream = stream;
+        this.designer = designer;
         this.modelPolicy = modelPolicy;
         this.gate = gate;
     }
 
     @Override
-    public RaceReport run(String prompt, List<String> models, RaceListener listener) {
+    public RaceReport run(String prompt, List<String> models, RaceMode mode, RaceListener listener) {
         if (prompt == null || prompt.isBlank()) {
             throw new InvalidImageException("Describe al personaje que van a dibujar.");
         }
@@ -54,10 +56,11 @@ public class RaceUseCaseImpl implements RaceUseCase {
         models.forEach(modelPolicy::ensureAllowed);   // antes de tocar al modelo
         RaceListener out = listener == null ? RaceListener.NONE : listener;
         String description = prompt.strip();
-        return gate.run(() -> race(description, List.copyOf(models), out));
+        RaceMode how = mode == null ? RaceMode.PIECES : mode;
+        return gate.run(() -> race(description, List.copyOf(models), how, out));
     }
 
-    private RaceReport race(String prompt, List<String> models, RaceListener out) {
+    private RaceReport race(String prompt, List<String> models, RaceMode mode, RaceListener out) {
         List<RaceFinish> results = new ArrayList<>();
         try (ExecutorService pool = Executors.newVirtualThreadPerTaskExecutor()) {
             CountDownLatch ready = new CountDownLatch(models.size());
@@ -67,7 +70,7 @@ public class RaceUseCaseImpl implements RaceUseCase {
                 futures.add(pool.submit(() -> {
                     ready.countDown();
                     gun.await();   // los dos salen a la vez: nadie tiene ventaja por haber empezado antes
-                    return drawOne(prompt, model, out);
+                    return mode == RaceMode.SVG ? drawOne(prompt, model, out) : designOne(prompt, model, out);
                 }));
             }
             ready.await();
@@ -82,7 +85,7 @@ public class RaceUseCaseImpl implements RaceUseCase {
         } catch (ExecutionException e) {
             throw new IllegalStateException("La carrera falló: " + e.getCause().getMessage(), e.getCause());
         }
-        return report(prompt, results);
+        return report(prompt, results, mode);
     }
 
     private RaceFinish drawOne(String prompt, String model, RaceListener out) {
@@ -126,12 +129,60 @@ public class RaceUseCaseImpl implements RaceUseCase {
         return finish;
     }
 
+    /** El modelo elige piezas del catálogo línea a línea y Java las dibuja: cada línea nueva que llega actualiza el dibujo. */
+    private RaceFinish designOne(String prompt, String model, RaceListener out) {
+        long t0 = System.nanoTime();
+        StringBuilder text = new StringBuilder();
+        int[] chunks = {0};
+        CharacterSheet[] shown = new CharacterSheet[1];
+        SvgSanitizer.Result[] lastGood = new SvgSanitizer.Result[1];
+        RaceFinish finish;
+        try {
+            ModelReply reply = designer.design(prompt, new AgentOptions(model, false), chunk -> {
+                text.append(chunk);
+                chunks[0]++;
+                if (!chunk.contains("\n")) {
+                    return;   // la línea aún no terminó: no se sabe qué eligió
+                }
+                CharacterSheet sheet = CharacterSheet.parse(text.toString(), false);
+                if (sheet.equals(shown[0]) || !sheet.drawable()) {
+                    return;
+                }
+                shown[0] = sheet;
+                SvgSanitizer.Result drawn = CharacterRenderer.render(sheet);
+                lastGood[0] = drawn;
+                safe(() -> out.update(new RaceUpdate(model, drawn.svg(), sheet.pieceCount(), sheet.colorCount(), sheet.invented(), chunks[0], millis(t0))));
+            });
+            String full = reply.text() == null || reply.text().isBlank() ? text.toString() : reply.text();
+            CharacterSheet sheet = CharacterSheet.parse(full, true);
+            if (!sheet.drawable()) {
+                finish = new RaceFinish(model, false, null, "El modelo no eligió ninguna pieza válida del catálogo.", 0, 0, sheet.invented(), chunks[0], millis(t0), null, false);
+            } else {
+                SvgSanitizer.Result drawn = CharacterRenderer.render(sheet);
+                finish = new RaceFinish(model, true, drawn.svg(), null, sheet.pieceCount(), sheet.colorCount(), sheet.invented(), chunks[0],
+                        millis(t0), reply.usage() == null ? null : reply.usage().totalTokens(), false);
+            }
+        } catch (RuntimeException e) {
+            finish = partialOrFailure(model, e, lastGood[0], shown[0], chunks[0], millis(t0));
+        }
+        RaceFinish done = finish;
+        safe(() -> out.finish(done));
+        return finish;
+    }
+
     /** Si el final del dibujo se rompió pero antes había algo dibujable, se entrega eso marcado como incompleto; si no, es un fallo. */
     private static RaceFinish partialOrFailure(String model, RuntimeException cause, SvgSanitizer.Result lastGood, int chunks, long ms) {
         if (lastGood != null) {
             return new RaceFinish(model, true, lastGood.svg(), null, lastGood.shapes(), colors(lastGood.svg()), lastGood.removed(), chunks, ms, null, true);
         }
         return new RaceFinish(model, false, null, cause.getMessage() == null ? "No pudo dibujar." : cause.getMessage(), 0, 0, 0, chunks, ms, null, false);
+    }
+
+    private static RaceFinish partialOrFailure(String model, RuntimeException cause, SvgSanitizer.Result lastGood, CharacterSheet sheet, int chunks, long ms) {
+        if (lastGood != null && sheet != null) {
+            return new RaceFinish(model, true, lastGood.svg(), null, sheet.pieceCount(), sheet.colorCount(), sheet.invented(), chunks, ms, null, true);
+        }
+        return new RaceFinish(model, false, null, cause.getMessage() == null ? "No pudo diseñar al personaje." : cause.getMessage(), 0, 0, 0, chunks, ms, null, false);
     }
 
     static int colors(String svg) {
@@ -146,13 +197,13 @@ public class RaceUseCaseImpl implements RaceUseCase {
         return seen.size();
     }
 
-    static RaceReport report(String prompt, List<RaceFinish> results) {
+    static RaceReport report(String prompt, List<RaceFinish> results, RaceMode mode) {
         List<RaceFinish> ok = results.stream().filter(RaceFinish::ok).toList();
         // Quien se quedó a medias no gana en velocidad: no terminó.
         String speed = ok.stream().filter(r -> !r.partial()).min(Comparator.comparingLong(RaceFinish::ms)).map(RaceFinish::model).orElse(null);
         String clean = uniqueBest(ok, Comparator.comparingInt(RaceFinish::removed));
         String detail = uniqueBest(ok, Comparator.comparingInt(RaceFinish::shapes).reversed());
-        return new RaceReport(prompt, List.copyOf(results), speed, clean, detail, interpret(results, ok, speed, clean, detail));
+        return new RaceReport(prompt, List.copyOf(results), speed, clean, detail, interpret(results, ok, speed, clean, detail, mode == RaceMode.SVG));
     }
 
     /** El mejor según el criterio, o null si hay empate en lo mejor (o no hay a quién comparar). */
@@ -164,7 +215,7 @@ public class RaceUseCaseImpl implements RaceUseCase {
         return order.compare(sorted.get(0), sorted.get(1)) == 0 ? null : sorted.get(0).model();
     }
 
-    private static String interpret(List<RaceFinish> all, List<RaceFinish> ok, String speed, String clean, String detail) {
+    private static String interpret(List<RaceFinish> all, List<RaceFinish> ok, String speed, String clean, String detail, boolean svg) {
         if (ok.isEmpty()) {
             return "Ninguno pudo dibujar al personaje. Prueba con una descripción más simple.";
         }
@@ -173,38 +224,41 @@ public class RaceUseCaseImpl implements RaceUseCase {
             return "%s fue el único que entregó un dibujo; %s no pudo: %s".formatted(shortName(ok.get(0).model()), shortName(loser.model()), loser.error());
         }
         if (ok.stream().anyMatch(RaceFinish::partial)) {
-            return interpretWithPartial(ok, detail);
+            return interpretWithPartial(ok, detail, svg);
         }
         RaceFinish first = ok.stream().filter(r -> r.model().equals(speed)).findFirst().orElseThrow();
         RaceFinish second = ok.stream().filter(r -> !r.model().equals(speed)).findFirst().orElseThrow();
         StringBuilder text = new StringBuilder("%s terminó primero (%s frente a %s). ".formatted(shortName(first.model()), seconds(first.ms()), seconds(second.ms())));
         if (detail == null) {
-            text.append("Dibujaron la misma cantidad de formas (%d). ".formatted(first.shapes()));
+            text.append("%s la misma cantidad de %s (%d). ".formatted(svg ? "Dibujaron" : "Eligieron", svg ? "formas" : "piezas", first.shapes()));
         } else {
             RaceFinish more = detail.equals(first.model()) ? first : second;
             RaceFinish less = more == first ? second : first;
-            text.append("%s dibujó más formas (%d frente a %d). ".formatted(shortName(more.model()), more.shapes(), less.shapes()));
+            text.append("%s %s más %s (%d frente a %d). ".formatted(shortName(more.model()), svg ? "dibujó" : "eligió", svg ? "formas" : "piezas", more.shapes(), less.shapes()));
         }
         if (clean != null) {
             RaceFinish dirty = clean.equals(first.model()) ? second : first;
-            text.append("El servidor descartó %d piezas de %s. ".formatted(dirty.removed(), shortName(dirty.model())));
+            text.append(svg ? "El servidor descartó %d piezas de %s. ".formatted(dirty.removed(), shortName(dirty.model()))
+                    : "%s pidió %d cosas que no existen en el catálogo y Java las descartó. ".formatted(shortName(dirty.model()), dirty.removed()));
         }
-        text.append("Más rápido o con más formas no siempre es mejor dibujo: vota cuál se parece más a lo pedido.");
+        text.append(svg ? "Más rápido o con más formas no siempre es mejor dibujo: vota cuál se parece más a lo pedido."
+                : "Más rápido o con más piezas no siempre es mejor diseño: vota cuál se parece más a lo pedido.");
         return text.toString();
     }
 
-    private static String interpretWithPartial(List<RaceFinish> ok, String detail) {
+    private static String interpretWithPartial(List<RaceFinish> ok, String detail, boolean svg) {
         StringBuilder text = new StringBuilder();
         for (RaceFinish r : ok) {
             if (r.partial()) {
-                text.append("%s se quedó a medias: no cerró bien el SVG, y se muestra lo que alcanzó a dibujar (%s). ".formatted(shortName(r.model()), seconds(r.ms())));
+                text.append(svg ? "%s se quedó a medias: no cerró bien el SVG, y se muestra lo que alcanzó a dibujar (%s). ".formatted(shortName(r.model()), seconds(r.ms()))
+                        : "%s se quedó a medias: se cortó antes de elegir todas las piezas (%s). ".formatted(shortName(r.model()), seconds(r.ms())));
             } else {
-                text.append("%s terminó su dibujo en %s. ".formatted(shortName(r.model()), seconds(r.ms())));
+                text.append("%s terminó %s en %s. ".formatted(shortName(r.model()), svg ? "su dibujo" : "su diseño", seconds(r.ms())));
             }
         }
         if (detail != null) {
             RaceFinish more = ok.stream().filter(r -> r.model().equals(detail)).findFirst().orElseThrow();
-            text.append("%s dibujó más formas (%d). ".formatted(shortName(more.model()), more.shapes()));
+            text.append("%s %s más %s (%d). ".formatted(shortName(more.model()), svg ? "dibujó" : "eligió", svg ? "formas" : "piezas", more.shapes()));
         }
         text.append("Vota cuál se parece más a lo pedido.");
         return text.toString();
