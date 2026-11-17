@@ -52,6 +52,7 @@ class ArenaHttpTest {
     @MockitoBean BattleSummaryUseCase summaries;
     @MockitoBean com.localagent.arena.service.DuelUseCase duel;
     @MockitoBean com.localagent.arena.service.BenchmarkUseCase benchmarks;
+    @MockitoBean com.localagent.arena.service.RaceUseCase race;
     @MockitoBean com.localagent.arena.service.ToolCatalogPort toolCatalog;
     @MockitoBean CostEstimator costEstimator;
     @MockitoBean AskAgentUseCase askAgent;

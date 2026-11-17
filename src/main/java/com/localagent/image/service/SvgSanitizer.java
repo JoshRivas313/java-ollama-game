@@ -61,8 +61,12 @@ public final class SvgSanitizer {
     private SvgSanitizer() {
     }
 
-    /** @param svg el dibujo seguro; @param removed cuántos elementos o atributos se descartaron por no estar permitidos */
-    public record Result(String svg, int removed) {
+    /**
+     * @param svg     el dibujo seguro
+     * @param removed cuántos elementos o atributos se descartaron por no estar permitidos
+     * @param shapes  cuántas formas dibuja (rect, circle, ellipse, line, polyline, polygon, path, text)
+     */
+    public record Result(String svg, int removed, int shapes) {
     }
 
     /** @throws InvalidImageException si el texto no contiene un SVG utilizable */
@@ -82,7 +86,7 @@ public final class SvgSanitizer {
         if (out.length() > MAX_CHARS) {
             throw new InvalidImageException("El dibujo es demasiado complejo. Prueba con una descripción más simple.");
         }
-        return new Result(out, b.removed);
+        return new Result(out, b.removed, b.drawn);
     }
 
     private static String extractSvg(String text) {
@@ -120,6 +124,8 @@ public final class SvgSanitizer {
         int elements;
         int drawn;
         int removed;
+        /** Dentro de defs hay piezas que se definen pero no se dibujan (degradados, formas para reutilizar): no cuentan como dibujadas. */
+        int inDefs;
 
         /** Pasa a atributos las declaraciones de presentación seguras de un style; lo demás se descarta y se cuenta. */
         void styleToAttributes(String style, java.util.Map<String, String> kept) {
@@ -144,7 +150,11 @@ public final class SvgSanitizer {
                 removed++;   // se descarta con todo lo que contiene
                 return;
             }
-            if (Set.of("rect", "circle", "ellipse", "line", "polyline", "polygon", "path", "text").contains(name)) {
+            boolean isDefs = name.equals("defs");
+            if (isDefs) {
+                inDefs++;
+            }
+            if (inDefs == 0 && Set.of("rect", "circle", "ellipse", "line", "polyline", "polygon", "path", "text").contains(name)) {
                 drawn++;
             }
             out.append('<').append(name);
@@ -190,6 +200,9 @@ public final class SvgSanitizer {
                 }
             }
             out.append("</").append(name).append('>');
+            if (isDefs) {
+                inDefs--;
+            }
         }
     }
 

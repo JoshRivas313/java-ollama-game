@@ -49,6 +49,7 @@ class DuelHttpTest {
     @Autowired MockMvc mvc;
     @MockitoBean DuelUseCase duel;
     @MockitoBean com.localagent.arena.service.BenchmarkUseCase benchmarks;
+    @MockitoBean com.localagent.arena.service.RaceUseCase race;
     @MockitoBean ToolCatalogPort catalog;
     @MockitoBean BattleUseCase battles;
     @MockitoBean GemmaTurnUseCase gemmaTurn;

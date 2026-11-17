@@ -327,6 +327,7 @@
     $("gemma-go").hidden = !(battle && battle.status === "IN_PROGRESS" && battle.turn === "GEMMA" && !busy);
     $("new").disabled = busy;
     $("duel-go").disabled = busy;
+    $("race-go").disabled = busy;
     $("summary").hidden = empty || battle.status === "IN_PROGRESS";
     $("summary").disabled = busy;
   }
@@ -858,6 +859,146 @@
     }
   }
 
+  /* ---------- la pestaña tiene dos modos: carrera de personajes (a la vez) y duelo de criterio (uno tras otro) ---------- */
+  function setMode(name) {
+    const race = name === "race";
+    $("race-panel").hidden = !race;
+    $("duel-panel").hidden = race;
+    $("mode-race").setAttribute("aria-pressed", String(race));
+    $("mode-duel").setAttribute("aria-pressed", String(!race));
+  }
+  $("mode-race").onclick = () => setMode("race");
+  $("mode-duel").onclick = () => setMode("duel");
+
+  /* ---------- carrera de personajes: los dos modelos dibujan a la vez y se ve cómo se va armando cada dibujo ---------- */
+  const RACE_MODELS = ["gemma4:e2b", "gemma4:e4b"];
+  const raceState = { prompt: "", svg: [null, null], done: [false, false], started: [null, null], voted: -1 };
+  const svgUrl = (svg) => "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+  const raceColumn = (model) => RACE_MODELS.indexOf(model);
+  function raceCriteria(i, u) {
+    $("race-shapes-" + i).textContent = String(u.shapes);
+    $("race-colors-" + i).textContent = String(u.colors);
+    $("race-removed-" + i).textContent = String(u.removed);
+    $("race-speed-" + i).textContent = u.ms > 0 ? "≈ " + (u.chunks / (u.ms / 1000)).toFixed(1) + " trozos/s" : "—";
+  }
+  function raceUpdate(u) {
+    const i = raceColumn(u.model);
+    if (i < 0 || raceState.done[i]) return;
+    raceState.svg[i] = u.svg;
+    $("race-img-" + i).src = svgUrl(u.svg);
+    $("race-img-" + i).hidden = false;
+    $("race-empty-" + i).hidden = true;
+    raceCriteria(i, u);
+  }
+  function raceFinish(f) {
+    const i = raceColumn(f.model);
+    if (i < 0) return;
+    raceState.done[i] = true;
+    $("race-t-" + i).textContent = fmtSecs(f.ms);
+    $("race-fill-" + i).style.width = "100%";
+    $("race-badge-" + i).hidden = false;
+    $("race-badge-" + i).textContent = !f.ok ? "NO PUDO" : f.partial ? "INCOMPLETO" : "TERMINÓ";
+    $("race-badge-" + i).className = "finish-badge " + (!f.ok ? "bad" : f.partial ? "warn" : "ok");
+    if (f.ok) {
+      raceState.svg[i] = f.svg;
+      $("race-img-" + i).src = svgUrl(f.svg);
+      $("race-img-" + i).hidden = false;
+      $("race-empty-" + i).hidden = true;
+      raceCriteria(i, f);
+      $("race-speed-" + i).textContent = f.tokens ? f.tokens + " tokens" : "—";
+      if (f.partial) { $("race-err-" + i).textContent = "El modelo no cerró bien el dibujo: se muestra lo que alcanzó a hacer."; $("race-err-" + i).hidden = false; }
+    } else {
+      $("race-err-" + i).textContent = f.error;
+      $("race-err-" + i).hidden = false;
+      $("race-empty-" + i).textContent = "No llegó a dibujar.";
+    }
+  }
+  const raceLabel = (m) => (m ? shortModel(m) : null);
+  function raceResult(report) {
+    const row = (title, winner) => el("li", "podio" + (winner ? "" : " tie"), null,
+      el("span", "podio-title", title), el("strong", "", winner ? raceLabel(winner) : "empate"));
+    $("race-podios").replaceChildren(row("Más rápido", report.speedWinner), row("Más limpio", report.cleanWinner), row("Más detalle", report.detailWinner));
+    $("race-verdict").textContent = report.interpretation || "";
+    $("race-result").hidden = false;
+    $("race-vote-note").textContent = "¿Cuál se parece más a «" + report.prompt + "»? Eso lo decide quien mira.";
+    [0, 1].forEach((i) => { $("race-vote-" + i).disabled = !(report.results.find((r) => r.model === RACE_MODELS[i]) || {}).ok; });
+  }
+  function raceVote(i) {
+    raceState.voted = i;
+    [0, 1].forEach((k) => {
+      $("race-col-" + k).className = "race-col" + (k === i ? " chosen" : "");
+      $("race-vote-" + k).textContent = k === i ? "Elegido" : "Este se parece más";
+    });
+    $("race-vote-note").textContent = "Elegiste el dibujo de " + shortModel(RACE_MODELS[i]) + ".";
+    $("race-use").hidden = false;
+    announce("Elegiste el dibujo de " + shortModel(RACE_MODELS[i]) + ".");
+  }
+  async function race() {
+    if (busy) return;
+    const prompt = $("race-prompt").value.trim();
+    if (!prompt) { $("race-status").replaceChildren(el("p", "callout", "Escribe primero cómo es el personaje.")); return; }
+    hideNotice();
+    busy = true; renderMoves();
+    raceState.prompt = prompt; raceState.svg = [null, null]; raceState.done = [false, false]; raceState.started = [null, null]; raceState.voted = -1;
+    RACE_MODELS.forEach((_, i) => {
+      $("race-img-" + i).hidden = true; $("race-empty-" + i).hidden = false; $("race-empty-" + i).textContent = "Esperando la largada…";
+      $("race-badge-" + i).hidden = true; $("race-err-" + i).hidden = true; $("race-col-" + i).className = "race-col";
+      $("race-t-" + i).textContent = "—"; $("race-shapes-" + i).textContent = "0"; $("race-colors-" + i).textContent = "0";
+      $("race-removed-" + i).textContent = "0"; $("race-speed-" + i).textContent = "—"; $("race-fill-" + i).style.width = "0%";
+      $("race-vote-" + i).disabled = true; $("race-vote-" + i).textContent = "Este se parece más";
+    });
+    $("race-result").hidden = true; $("race-use").hidden = true;
+    const clock = el("span", "clock", "00:00");
+    const note = el("span", "wait-txt", " Cargando a los dos modelos…");
+    $("race-status").replaceChildren(clock, note);
+    announce("Carrera en marcha. Los dos modelos dibujan a la vez; en CPU puede tardar un par de minutos.");
+    let t0 = performance.now();
+    timer = setInterval(() => {
+      const now = performance.now();
+      clock.textContent = fmtClock(Math.round((now - t0) / 1000));
+      RACE_MODELS.forEach((_, i) => {
+        if (raceState.started[i] !== null && !raceState.done[i]) {
+          const ms = now - raceState.started[i];
+          $("race-t-" + i).textContent = fmtClock(Math.round(ms / 1000));
+          $("race-fill-" + i).style.width = Math.min(95, Math.round(100 * ms / 120000)) + "%";   // la barra avanza hacia 2 minutos; al terminar salta al 100 %
+        }
+      });
+    }, 500);
+    try {
+      const report = await stream("/api/arena/race/stream", { prompt }, undefined, () => {}, (name, payload) => {
+        if (name === "start") {
+          t0 = performance.now();
+          RACE_MODELS.forEach((_, i) => { raceState.started[i] = performance.now(); });
+          note.textContent = " ¡Ya! Los dos dibujan a la vez y se reparten la CPU.";
+        } else if (name === "update") raceUpdate(payload);
+        else if (name === "finish") raceFinish(payload);
+      });
+      raceResult(report);
+      note.textContent = " Carrera terminada.";
+      announce("Carrera terminada. " + (report.interpretation || ""));
+    } catch (e) {
+      $("race-status").replaceChildren(el("p", "callout", "No se pudo hacer la carrera. " + e.message));
+    } finally {
+      clearInterval(timer);
+      busy = false;
+      renderMoves();
+    }
+  }
+  async function useRaceWinner() {
+    const i = raceState.voted;
+    if (i < 0 || !raceState.svg[i]) return;
+    const markup = await pixelArt(raceState.svg[i]);
+    if (!markup) { $("race-vote-note").textContent = "Este navegador no pudo pasar el dibujo a píxeles. Prueba con el otro."; return; }
+    showIntro(true);
+    showReady(raceState.prompt, markup);
+  }
+  $("race-go").onclick = race;
+  $("race-prompt").addEventListener("keydown", (e) => { if (e.key === "Enter") race(); });
+  $("race-vote-0").onclick = () => raceVote(0);
+  $("race-vote-1").onclick = () => raceVote(1);
+  $("race-use").onclick = useRaceWinner;
+  [...(document.querySelectorAll ? document.querySelectorAll(".race-ex") : [])].forEach((b) => { b.onclick = () => { $("race-prompt").value = b.textContent; }; });
+
   /* ---------- duelo de modelos, en directo ---------- */
   let situations = [];
   function showSituationHint() {
@@ -1050,7 +1191,10 @@
     // Los mismos dibujos de Gemma, en la ficha de cada modelo del duelo.
     ["small", "big"].forEach((kind, i) => {
       const src = $("s-gemma").querySelector && $("s-gemma").querySelector("svg.sprite-" + kind);
-      if (src && typeof src.cloneNode === "function") $("duel-sprite-" + i).replaceChildren(src.cloneNode(true));
+      if (src && typeof src.cloneNode === "function") {
+        $("duel-sprite-" + i).replaceChildren(src.cloneNode(true));
+        $("race-sprite-" + i).replaceChildren(src.cloneNode(true));
+      }
     });
   });
   syncModelUI();

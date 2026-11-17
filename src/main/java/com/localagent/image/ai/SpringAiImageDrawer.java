@@ -7,6 +7,7 @@ import com.localagent.agent.service.AgentOptions;
 import com.localagent.agent.service.ModelReply;
 import com.localagent.image.service.ImageStyle;
 import com.localagent.image.service.ImageDrawerPort;
+import com.localagent.image.service.ImageStreamPort;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.prompt.PromptTemplate;
@@ -24,7 +25,7 @@ import org.springframework.stereotype.Component;
  * Un dibujo sencillo ocupa 500-900.
  */
 @Component
-public class SpringAiImageDrawer implements ImageDrawerPort {
+public class SpringAiImageDrawer implements ImageDrawerPort, ImageStreamPort {
 
     static final int MAX_TOKENS = 1800;
     private static final PromptTemplate SYSTEM = new PromptTemplate(new ClassPathResource("prompts/draw.st"));
@@ -44,6 +45,36 @@ public class SpringAiImageDrawer implements ImageDrawerPort {
     @Override
     public ModelReply draw(String description, AgentOptions options) {
         return draw(description, options, ImageStyle.ILLUSTRATION);
+    }
+
+    @Override
+    public ModelReply drawStreaming(String description, AgentOptions options, ImageStyle style, java.util.function.Consumer<String> onText) {
+        String model = options.model() == null || options.model().isBlank() ? defaultModel : options.model();
+        try {
+            StringBuilder all = new StringBuilder();
+            com.localagent.common.service.TokenUsage[] usage = new com.localagent.common.service.TokenUsage[1];
+            client.prompt()
+                    .system(SYSTEM.render() + "\n" + style.instruction())
+                    .user(description)
+                    .options(OllamaChatOptions.builder().model(model).temperature(0.4).numPredict(MAX_TOKENS).disableThinking().build())
+                    .stream()
+                    .chatResponse()
+                    .toIterable()
+                    .forEach(chunk -> {
+                        String text = OllamaUsage.textOf(chunk);
+                        if (text != null && !text.isEmpty()) {
+                            all.append(text);
+                            onText.accept(text);
+                        }
+                        com.localagent.common.service.TokenUsage u = OllamaUsage.of(chunk);
+                        if (u != null) {
+                            usage[0] = u;
+                        }
+                    });
+            return new ModelReply(all.toString(), null, model, usage[0]);
+        } catch (RuntimeException e) {
+            throw OllamaErrors.translate(e, model, baseUrl);
+        }
     }
 
     @Override

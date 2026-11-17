@@ -6,7 +6,7 @@
 <title>Arena · Gemma local</title>
 <meta name="description" content="Una batalla por turnos contra Gemma, un modelo de IA que corre en tu laptop sin internet: ella elige su jugada con herramientas Java y el servidor decide si se puede.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2314121f'/%3E%3Cpath d='M16 4 6 8v8c0 6 4 10 10 12 6-2 10-6 10-12V8z' fill='%23ffb23e'/%3E%3Cpath d='M16 9v14M10 14h12' stroke='%2314121f' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="app.css?v=27">
+<link rel="stylesheet" href="app.css?v=28">
 </head>
 <body>
 <a class="skip" href="#main">Saltar al contenido</a>
@@ -235,6 +235,81 @@
 
   <!-- ============ 3 · DUELO DE MODELOS ============ -->
   <section class="view" id="view-duel" role="tabpanel" aria-labelledby="tab-duel" hidden>
+    <div class="mode-switch" role="group" aria-label="Tipo de enfrentamiento">
+      <button class="mode-btn" id="mode-race" type="button" aria-pressed="true"><span class="mode-name">Carrera de personajes</span><span class="mode-desc">Los dos a la vez</span></button>
+      <button class="mode-btn" id="mode-duel" type="button" aria-pressed="false"><span class="mode-name">Duelo de criterio</span><span class="mode-desc">Uno tras otro, con la respuesta correcta</span></button>
+    </div>
+    <div id="race-panel">
+      <div class="race-controls">
+        <label class="field" for="race-prompt">Personaje</label>
+        <input type="text" id="race-prompt" maxlength="120" placeholder="Un gato samurái con espada de fuego" autocomplete="off">
+        <button class="btn btn-primary" id="race-go" type="button">¡Largada!</button>
+      </div>
+      <ul class="ex-list" aria-label="Ideas de personaje">
+        <li><button class="link race-ex" type="button">Un gato samurái con espada de fuego</button></li>
+        <li><button class="link race-ex" type="button">Un robot pequeño con paraguas</button></li>
+        <li><button class="link race-ex" type="button">Un dragón con sombrero de mago</button></li>
+      </ul>
+      <div id="race-status" class="duel-status" role="status"></div>
+      <div class="duel-cols">
+      <section class="race-col" id="race-col-0" aria-labelledby="race-name-0">
+        <div class="duel-head">
+          <div class="duel-sprite" id="race-sprite-0" aria-hidden="true"></div>
+          <div>
+            <h2 class="duel-name" id="race-name-0">gemma4:e2b</h2>
+            <p class="meta">pequeño · 7,2 GB</p>
+          </div>
+          <span class="finish-badge" id="race-badge-0" hidden></span>
+        </div>
+        <div class="canvas" id="race-canvas-0">
+          <img id="race-img-0" alt="Dibujo de gemma4:e2b" hidden>
+          <p class="canvas-empty" id="race-empty-0">Esperando la largada…</p>
+        </div>
+        <div class="tbar" aria-hidden="true"><span class="tbar-fill" id="race-fill-0"></span></div>
+        <dl class="crit" aria-label="Criterios en vivo de gemma4:e2b">
+          <div><dt>Tiempo</dt><dd id="race-t-0">—</dd></div>
+          <div><dt>Formas dibujadas</dt><dd id="race-shapes-0">0</dd></div>
+          <div><dt>Colores usados</dt><dd id="race-colors-0">0</dd></div>
+          <div><dt>Piezas descartadas por el servidor</dt><dd id="race-removed-0">0</dd></div>
+          <div><dt>Velocidad</dt><dd id="race-speed-0">—</dd></div>
+        </dl>
+        <p class="move-why" id="race-err-0" hidden></p>
+        <button class="btn" id="race-vote-0" type="button" disabled>Este se parece más</button>
+      </section>
+      <section class="race-col" id="race-col-1" aria-labelledby="race-name-1">
+        <div class="duel-head">
+          <div class="duel-sprite" id="race-sprite-1" aria-hidden="true"></div>
+          <div>
+            <h2 class="duel-name" id="race-name-1">gemma4:e4b</h2>
+            <p class="meta">grande · 9,6 GB</p>
+          </div>
+          <span class="finish-badge" id="race-badge-1" hidden></span>
+        </div>
+        <div class="canvas" id="race-canvas-1">
+          <img id="race-img-1" alt="Dibujo de gemma4:e4b" hidden>
+          <p class="canvas-empty" id="race-empty-1">Esperando la largada…</p>
+        </div>
+        <div class="tbar" aria-hidden="true"><span class="tbar-fill" id="race-fill-1"></span></div>
+        <dl class="crit" aria-label="Criterios en vivo de gemma4:e4b">
+          <div><dt>Tiempo</dt><dd id="race-t-1">—</dd></div>
+          <div><dt>Formas dibujadas</dt><dd id="race-shapes-1">0</dd></div>
+          <div><dt>Colores usados</dt><dd id="race-colors-1">0</dd></div>
+          <div><dt>Piezas descartadas por el servidor</dt><dd id="race-removed-1">0</dd></div>
+          <div><dt>Velocidad</dt><dd id="race-speed-1">—</dd></div>
+        </dl>
+        <p class="move-why" id="race-err-1" hidden></p>
+        <button class="btn" id="race-vote-1" type="button" disabled>Este se parece más</button>
+      </section>
+      </div>
+      <section class="panel result" id="race-result" aria-labelledby="h-race-result" hidden>
+        <h2 id="h-race-result" class="label">Resultado de la carrera</h2>
+        <ul class="podios" id="race-podios"></ul>
+        <p class="say" id="race-verdict"></p>
+        <p class="hint" id="race-vote-note"></p>
+        <button class="btn btn-primary" id="race-use" type="button" hidden>Usar el elegido como mi luchador</button>
+      </section>
+    </div>
+    <div id="duel-panel" hidden>
     <div class="duel-controls">
       <label class="field" for="duel-situation">Situación</label>
       <select id="duel-situation"></select>
@@ -282,10 +357,11 @@
       <h2 id="h-result" class="label">Qué significa este resultado</h2>
       <p class="say" id="duel-verdict"></p>
     </section>
+    </div>
   </section>
 </main>
 
 <div id="live" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
-<script src="app.js?v=26" defer></script>
+<script src="app.js?v=27" defer></script>
 </body>
 </html>

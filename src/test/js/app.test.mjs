@@ -992,3 +992,138 @@ test("si el dibujo termina pero el navegador no puede pasarlo a píxeles, se dic
   assert.equal(memory.has("arena.avatar"), false, "no se guarda nada");
   memory.clear();
 });
+
+// ---------- carrera de personajes: los dos modelos dibujan a la vez ----------
+
+const SVG_A = "<svg xmlns='http://www.w3.org/2000/svg'><circle cx='5' cy='5' r='2' fill='red'/></svg>";
+const SVG_B = "<svg xmlns='http://www.w3.org/2000/svg'><circle cx='5' cy='5' r='2' fill='blue'/><rect x='1' y='1' width='3' height='3' fill='green'/></svg>";
+const upd = (model, svg, shapes, colors, removed, chunks, ms) => ({ model, svg, shapes, colors, removed, chunks, ms });
+const fin = (model, svg, shapes, colors, ms, tokens = 800) => ({ model, ok: true, svg, error: null, shapes, colors, removed: 0, chunks: 50, ms, tokens });
+const raceStream = () => sse([
+  ["start", { models: ["gemma4:e2b", "gemma4:e4b"] }],
+  ["update", upd("gemma4:e2b", SVG_A, 1, 1, 0, 20, 4000)],
+  ["update", upd("gemma4:e4b", SVG_B, 2, 3, 1, 30, 6000)],
+  ["finish", fin("gemma4:e2b", SVG_A, 1, 1, 9000)],
+  ["finish", fin("gemma4:e4b", SVG_B, 2, 3, 21000, 950)],
+  ["result", { prompt: "Un gato", speedWinner: "gemma4:e2b", cleanWinner: null, detailWinner: "gemma4:e4b",
+    interpretation: "e2b terminó primero (9.0 s frente a 21 s). e4b dibujó más formas (2 frente a 1).",
+    results: [fin("gemma4:e2b", SVG_A, 1, 1, 9000), fin("gemma4:e4b", SVG_B, 2, 3, 21000)] }],
+]);
+const raceBackend = (extra = {}) => backend({ "GET /api/arena/battles/current": json(battle()), "POST /api/arena/race/stream": raceStream(), ...extra });
+
+test("la pestaña abre en la carrera y se puede cambiar al duelo de criterio", async () => {
+  const app = load({ fetchImpl: raceBackend() });
+  await tick();
+  app.$("mode-duel").onclick();
+  assert.equal(app.$("race-panel").hidden, true);
+  assert.equal(app.$("duel-panel").hidden, false);
+  assert.equal(app.$("mode-duel").getAttribute("aria-pressed"), "true");
+  app.$("mode-race").onclick();
+  assert.equal(app.$("race-panel").hidden, false);
+  assert.equal(app.$("duel-panel").hidden, true);
+});
+
+test("la carrera manda la descripción, pinta cada dibujo mientras llega y muestra sus criterios", async () => {
+  const app = load({ fetchImpl: raceBackend() });
+  await tick();
+  app.$("race-prompt").value = "Un gato";
+
+  await app.$("race-go").onclick();
+
+  assert.deepEqual(bodyOf(app, "race/stream"), { prompt: "Un gato" });
+  assert.ok(app.$("race-img-0").src.startsWith("data:image/svg+xml;charset=utf-8,"), "el dibujo va en una etiqueta img, nunca como HTML");
+  assert.ok(decodeURIComponent(app.$("race-img-1").src).includes("rect"));
+  assert.equal(app.$("race-img-0").hidden, false);
+  assert.equal(app.$("race-shapes-1").textContent, "2");
+  assert.equal(app.$("race-colors-1").textContent, "3");
+  assert.equal(app.$("race-t-0").textContent, "9.0 s");
+  assert.equal(app.$("race-t-1").textContent, "21 s");
+  assert.equal(app.$("race-badge-0").textContent, "TERMINÓ");
+  assert.equal(app.$("race-speed-1").textContent, "950 tokens");
+});
+
+test("al terminar salen los podios por criterio, la interpretación y se puede votar", async () => {
+  const app = load({ fetchImpl: raceBackend() });
+  await tick();
+  app.$("race-prompt").value = "Un gato";
+  await app.$("race-go").onclick();
+
+  const podios = app.$("race-podios").textContent;
+  assert.match(podios, /Más rápido.*e2b/);
+  assert.match(podios, /Más limpio.*empate/);
+  assert.match(podios, /Más detalle.*e4b/);
+  assert.match(app.$("race-verdict").textContent, /e2b terminó primero/);
+  assert.equal(app.$("race-result").hidden, false);
+  assert.equal(app.$("race-vote-0").disabled, false);
+  assert.equal(app.$("race-use").hidden, true, "hasta que se vota no hay elegido");
+
+  app.$("race-vote-1").onclick();
+
+  assert.equal(app.$("race-vote-1").textContent, "Elegido");
+  assert.equal(app.$("race-col-1").className, "race-col chosen");
+  assert.equal(app.$("race-col-0").className, "race-col");
+  assert.equal(app.$("race-use").hidden, false);
+});
+
+test("la carrera pide una descripción antes de empezar y no llama al servidor", async () => {
+  const app = load({ fetchImpl: raceBackend() });
+  await tick();
+  await app.$("race-go").onclick();
+  assert.match(app.$("race-status").textContent, /Escribe primero cómo es el personaje/);
+  assert.equal(app.fetched.some((f) => f.url.includes("race/stream")), false);
+});
+
+test("si un modelo no puede dibujar se dice en su columna y no se puede votar por él", async () => {
+  const failed = { model: "gemma4:e4b", ok: false, svg: null, error: "El modelo no devolvió un dibujo SVG.", shapes: 0, colors: 0, removed: 0, chunks: 3, ms: 4000, tokens: null };
+  const app = load({ fetchImpl: raceBackend({ "POST /api/arena/race/stream": sse([
+    ["start", { models: ["gemma4:e2b", "gemma4:e4b"] }],
+    ["finish", fin("gemma4:e2b", SVG_A, 1, 1, 9000)],
+    ["finish", failed],
+    ["result", { prompt: "Un gato", speedWinner: "gemma4:e2b", cleanWinner: null, detailWinner: null, interpretation: "e2b fue el único que entregó un dibujo.", results: [fin("gemma4:e2b", SVG_A, 1, 1, 9000), failed] }]]) }) });
+  await tick();
+  app.$("race-prompt").value = "Un gato";
+  await app.$("race-go").onclick();
+  assert.equal(app.$("race-badge-1").textContent, "NO PUDO");
+  assert.match(app.$("race-err-1").textContent, /no devolvió un dibujo/);
+  assert.equal(app.$("race-vote-1").disabled, true);
+  assert.equal(app.$("race-vote-0").disabled, false);
+});
+
+test("un error de la carrera se cuenta sin romper la página y libera los controles", async () => {
+  const app = load({ fetchImpl: raceBackend({ "POST /api/arena/race/stream": sse([["error", { status: 429, body: { error: "MODEL_BUSY", message: "El modelo local está ocupado con otra consulta." } }]]) }) });
+  await tick();
+  app.$("race-prompt").value = "Un gato";
+  await app.$("race-go").onclick();
+  assert.match(app.$("race-status").textContent, /No se pudo hacer la carrera\. El modelo local está ocupado/);
+  assert.equal(app.$("race-go").disabled, false);
+  assert.equal(app.$("new").disabled, false);
+});
+
+test("un dibujo parcial de un modelo que ya terminó no pisa su resultado final", async () => {
+  const app = load({ fetchImpl: raceBackend({ "POST /api/arena/race/stream": sse([
+    ["start", { models: ["gemma4:e2b", "gemma4:e4b"] }],
+    ["finish", fin("gemma4:e2b", SVG_B, 2, 3, 9000)],
+    ["update", upd("gemma4:e2b", SVG_A, 1, 1, 0, 99, 9500)],
+    ["result", { prompt: "x", speedWinner: null, cleanWinner: null, detailWinner: null, interpretation: "", results: [] }]]) }) });
+  await tick();
+  app.$("race-prompt").value = "x";
+  await app.$("race-go").onclick();
+  assert.ok(decodeURIComponent(app.$("race-img-0").src).includes("rect"), "queda el dibujo final");
+  assert.equal(app.$("race-shapes-0").textContent, "2");
+});
+
+test("un dibujo incompleto se marca como tal pero se puede ver y votar", async () => {
+  const partial = { ...fin("gemma4:e2b", SVG_A, 1, 1, 9000), partial: true, tokens: null };
+  const app = load({ fetchImpl: raceBackend({ "POST /api/arena/race/stream": sse([
+    ["start", { models: ["gemma4:e2b", "gemma4:e4b"] }],
+    ["finish", partial],
+    ["finish", fin("gemma4:e4b", SVG_B, 2, 3, 21000)],
+    ["result", { prompt: "x", speedWinner: "gemma4:e4b", cleanWinner: null, detailWinner: "gemma4:e4b", interpretation: "e2b se quedó a medias.", results: [partial, fin("gemma4:e4b", SVG_B, 2, 3, 21000)] }]]) }) });
+  await tick();
+  app.$("race-prompt").value = "x";
+  await app.$("race-go").onclick();
+  assert.equal(app.$("race-badge-0").textContent, "INCOMPLETO");
+  assert.equal(app.$("race-badge-0").className, "finish-badge warn");
+  assert.match(app.$("race-err-0").textContent, /no cerró bien el dibujo/);
+  assert.equal(app.$("race-vote-0").disabled, false, "hay un dibujo que juzgar");
+});

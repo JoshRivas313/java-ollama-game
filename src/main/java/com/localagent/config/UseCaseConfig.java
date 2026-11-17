@@ -10,6 +10,9 @@ import com.localagent.agent.service.EvaluationScenarioPort;
 import com.localagent.agent.service.EvaluationRecorder;
 import com.localagent.arena.service.ArenaScenarios;
 import com.localagent.arena.service.BenchmarkPort;
+import com.localagent.arena.service.RaceUseCase;
+import com.localagent.arena.service.RaceUseCaseImpl;
+import com.localagent.image.service.ImageStreamPort;
 import com.localagent.arena.service.BenchmarkUseCase;
 import com.localagent.arena.service.BenchmarkUseCaseImpl;
 import com.localagent.arena.service.BattleNarratorPort;
@@ -136,6 +139,12 @@ public class UseCaseConfig {
     @Bean
     DuelUseCase duelUseCase(AskAgentUseCase askAgent, EvaluationScenarioPort scenarios, BattleStorePort store) {
         return new DuelUseCaseImpl(askAgent, scenarios, store);
+    }
+
+    /** Sin transacción a propósito: los dos modelos dibujan durante minutos y la carrera usa el turno único del modelo entero. */
+    @Bean
+    RaceUseCase raceUseCase(ImageStreamPort stream, ModelPolicy modelPolicy, ModelGate gate) {
+        return new RaceUseCaseImpl(stream, modelPolicy, gate);
     }
 
     @Bean
