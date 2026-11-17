@@ -37,7 +37,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * convertidos en silencio).
  */
 @WebMvcTest
-@Import(JsonConfig.class)
+@Import({JsonConfig.class, com.localagent.common.controller.SseRunner.class})
 class ApiContractHttpTest {
 
     @Autowired MockMvc mvc;

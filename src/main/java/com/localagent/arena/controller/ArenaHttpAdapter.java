@@ -12,9 +12,7 @@ import com.localagent.arena.service.BattleView;
 import com.localagent.arena.service.GemmaTurn;
 import com.localagent.arena.service.GemmaTurnUseCase;
 import com.localagent.arena.service.Scoreboard;
-import com.localagent.common.controller.GlobalExceptionHandler;
-import com.localagent.common.controller.dto.ApiFailure;
-import com.localagent.common.controller.dto.ErrorResponse;
+import com.localagent.common.controller.SseRunner;
 import com.localagent.common.service.CostEstimator;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -31,9 +29,6 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
-import java.io.IOException;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 @RestController
 @RequestMapping("/api/arena")
@@ -47,17 +42,15 @@ public class ArenaHttpAdapter {
     private final GemmaTurnUseCase gemmaTurn;
     private final BattleSummaryUseCase summaries;
     private final CostEstimator costs;
-    private final GlobalExceptionHandler errors;
-    // Un hilo por turno en curso; el turno único del modelo (ModelGate) ya limita cuántos trabajan a la vez.
-    private final ExecutorService streams = Executors.newVirtualThreadPerTaskExecutor();
+    private final SseRunner sse;
 
     public ArenaHttpAdapter(BattleUseCase battles, GemmaTurnUseCase gemmaTurn, BattleSummaryUseCase summaries,
-                            CostEstimator costs, GlobalExceptionHandler errors) {
+                            CostEstimator costs, SseRunner sse) {
         this.battles = battles;
         this.gemmaTurn = gemmaTurn;
         this.summaries = summaries;
         this.costs = costs;
-        this.errors = errors;
+        this.sse = sse;
     }
 
     @Operation(summary = "Empezar una batalla nueva", description = "Vida completa para los dos; empieza la persona.")
@@ -102,19 +95,10 @@ public class ArenaHttpAdapter {
     @PostMapping(value = "/battles/current/gemma-turn/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter gemmaTurnStream(@Valid @RequestBody(required = false) GemmaTurnRequest request) {
         GemmaTurnRequest r = request == null ? new GemmaTurnRequest(null, null, null, null) : request;
-        SseEmitter emitter = new SseEmitter(STREAM_TIMEOUT_MS);
-        streams.execute(() -> {
-            try {
-                GemmaTurn turn = gemmaTurn.play(r.message(), options(r), progress -> send(emitter, "progress", progress));
-                send(emitter, "result", toResponse(turn, Boolean.TRUE.equals(r.debug())));
-            } catch (Exception e) {
-                ResponseEntity<ErrorResponse> failure = errors.translate(e);
-                send(emitter, "error", new ApiFailure(failure.getStatusCode().value(), failure.getBody()));
-            } finally {
-                emitter.complete();
-            }
+        return sse.run(STREAM_TIMEOUT_MS, sink -> {
+            GemmaTurn turn = gemmaTurn.play(r.message(), options(r), progress -> sink.send("progress", progress));
+            sink.send("result", toResponse(turn, Boolean.TRUE.equals(r.debug())));
         });
-        return emitter;
     }
 
     @Operation(summary = "Resumen de la batalla terminada (salida estructurada)",
@@ -137,14 +121,5 @@ public class ArenaHttpAdapter {
 
     private GemmaTurnResponse toResponse(GemmaTurn turn, boolean debug) {
         return new GemmaTurnResponse(turn.battle(), turn.skipped(), AgentResponse.from(turn.agent(), costs, debug));
-    }
-
-    /** Un cliente que se fue no debe romper el turno: el modelo termina igual, solo se deja de avisar. */
-    private static void send(SseEmitter emitter, String name, Object data) {
-        try {
-            emitter.send(SseEmitter.event().name(name).data(data, MediaType.APPLICATION_JSON));
-        } catch (IOException | IllegalStateException gone) {
-            // conexión cerrada
-        }
     }
 }

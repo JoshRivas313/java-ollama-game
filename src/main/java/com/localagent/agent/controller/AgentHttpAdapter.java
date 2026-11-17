@@ -1,14 +1,12 @@
 package com.localagent.agent.controller;
 
-import com.localagent.common.controller.GlobalExceptionHandler;
+import com.localagent.common.controller.SseRunner;
 
 import com.localagent.agent.controller.dto.EvaluationReportResponse;
 import com.localagent.agent.controller.dto.EvaluationCaseResponse;
 import com.localagent.agent.controller.dto.AgentQueryRequest;
 import com.localagent.agent.controller.dto.EvaluateRequest;
 import com.localagent.agent.controller.dto.AgentResponse;
-import com.localagent.common.controller.dto.ApiFailure;
-import com.localagent.common.controller.dto.ErrorResponse;
 import com.localagent.common.controller.dto.UsageViews;
 import com.localagent.agent.controller.dto.AgentStatusResponse;
 import com.localagent.common.service.CostEstimator;
@@ -32,11 +30,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
-import java.io.IOException;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 @RestController
 @RequestMapping("/api/agent")
@@ -49,16 +44,14 @@ public class AgentHttpAdapter {
     private final AskAgentUseCase askAgent;
     private final EvaluateAgentUseCase evaluateAgent;
     private final CostEstimator costs;
-    private final GlobalExceptionHandler errors;
-    // Un hilo por consulta en curso; el turno del modelo (ModelGate) ya limita cuántas trabajan a la vez.
-    private final ExecutorService streams = Executors.newVirtualThreadPerTaskExecutor();
+    private final SseRunner sse;
 
     public AgentHttpAdapter(AskAgentUseCase askAgent, EvaluateAgentUseCase evaluateAgent, CostEstimator costs,
-                            GlobalExceptionHandler errors) {
+                            SseRunner sse) {
         this.askAgent = askAgent;
         this.evaluateAgent = evaluateAgent;
         this.costs = costs;
-        this.errors = errors;
+        this.sse = sse;
     }
 
     @Operation(summary = "Preguntar al agente",
@@ -78,30 +71,12 @@ public class AgentHttpAdapter {
                     + "sigue respondiendo un 400 normal antes de abrir el flujo.")
     @PostMapping(value = "/query/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter queryStream(@Valid @RequestBody AgentQueryRequest request) {
-        SseEmitter emitter = new SseEmitter(STREAM_TIMEOUT_MS);
-        streams.execute(() -> {
-            try {
-                AgentResult r = askAgent.ask(request.message(),
-                        new AgentOptions(request.model(), Boolean.TRUE.equals(request.thinking())),
-                        progress -> send(emitter, "progress", progress));
-                send(emitter, "result", toResponse(r));
-            } catch (Exception e) {
-                ResponseEntity<ErrorResponse> failure = errors.translate(e);
-                send(emitter, "error", new ApiFailure(failure.getStatusCode().value(), failure.getBody()));
-            } finally {
-                emitter.complete();
-            }
+        return sse.run(STREAM_TIMEOUT_MS, sink -> {
+            AgentResult r = askAgent.ask(request.message(),
+                    new AgentOptions(request.model(), Boolean.TRUE.equals(request.thinking())),
+                    progress -> sink.send("progress", progress));
+            sink.send("result", toResponse(r));
         });
-        return emitter;
-    }
-
-    /** Un cliente que se fue no debe romper la consulta: el modelo termina igual, solo se deja de avisar. */
-    private static void send(SseEmitter emitter, String name, Object data) {
-        try {
-            emitter.send(SseEmitter.event().name(name).data(data, MediaType.APPLICATION_JSON));
-        } catch (IOException | IllegalStateException gone) {
-            // conexión cerrada
-        }
     }
 
     @Operation(summary = "Estado del modelo local",

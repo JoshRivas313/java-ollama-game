@@ -40,7 +40,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * con el mismo cuerpo de siempre (el estado HTTP ya es 200 cuando el error ocurre, por eso viaja dentro del evento).
  */
 @WebMvcTest
-@Import(JsonConfig.class)
+@Import({JsonConfig.class, com.localagent.common.controller.SseRunner.class})
 class AgentStreamHttpTest {
 
     @Autowired MockMvc mvc;

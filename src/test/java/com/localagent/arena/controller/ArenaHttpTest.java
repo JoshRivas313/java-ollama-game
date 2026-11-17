@@ -43,7 +43,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /** El contrato HTTP de la Arena: códigos, cuerpos y el flujo en directo del turno de Gemma. */
 @WebMvcTest
-@Import(JsonConfig.class)
+@Import({JsonConfig.class, com.localagent.common.controller.SseRunner.class})
 class ArenaHttpTest {
 
     @Autowired MockMvc mvc;

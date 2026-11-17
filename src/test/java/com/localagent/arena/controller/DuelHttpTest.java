@@ -43,7 +43,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /** El contrato HTTP del duelo y del catálogo de herramientas. */
 @WebMvcTest
-@Import(JsonConfig.class)
+@Import({JsonConfig.class, com.localagent.common.controller.SseRunner.class})
 class DuelHttpTest {
 
     @Autowired MockMvc mvc;

@@ -11,9 +11,7 @@ import com.localagent.arena.service.DuelUseCase;
 import com.localagent.arena.service.ToolCatalogPort;
 import com.localagent.arena.service.ToolInfo;
 import com.localagent.agent.service.Progress;
-import com.localagent.common.controller.GlobalExceptionHandler;
-import com.localagent.common.controller.dto.ApiFailure;
-import com.localagent.common.controller.dto.ErrorResponse;
+import com.localagent.common.controller.SseRunner;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -26,10 +24,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
-import java.io.IOException;
 import java.util.List;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 @RestController
 @RequestMapping("/api/arena")
@@ -42,14 +37,13 @@ public class DuelHttpAdapter {
     private final DuelUseCase duel;
     private final BenchmarkUseCase benchmarks;
     private final ToolCatalogPort catalog;
-    private final GlobalExceptionHandler errors;
-    private final ExecutorService streams = Executors.newVirtualThreadPerTaskExecutor();
+    private final SseRunner sse;
 
-    public DuelHttpAdapter(DuelUseCase duel, BenchmarkUseCase benchmarks, ToolCatalogPort catalog, GlobalExceptionHandler errors) {
+    public DuelHttpAdapter(DuelUseCase duel, BenchmarkUseCase benchmarks, ToolCatalogPort catalog, SseRunner sse) {
         this.duel = duel;
         this.benchmarks = benchmarks;
         this.catalog = catalog;
-        this.errors = errors;
+        this.sse = sse;
     }
 
     public record SituationView(String key, String label, String hint, String scenario, String answer) {
@@ -87,29 +81,20 @@ public class DuelHttpAdapter {
             description = "Eventos: `progress` (model, round, phase, detail, failed, atMs), `run` (una jugada terminada) y al final `result` (el informe) o `error`.")
     @PostMapping(value = "/duel/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter stream(@Valid @RequestBody DuelRequest request) {
-        SseEmitter emitter = new SseEmitter(STREAM_TIMEOUT_MS);
-        streams.execute(() -> {
-            try {
-                DuelReport report = duel.run(request.situation(), models(request), rounds(request), new DuelListener() {
-                    @Override
-                    public void progress(String model, int round, Progress progress) {
-                        send(emitter, "progress", new ProgressEvent(model, round, progress.phase(), progress.detail(), progress.failed(), progress.atMs()));
-                    }
+        return sse.run(STREAM_TIMEOUT_MS, sink -> {
+            DuelReport report = duel.run(request.situation(), models(request), rounds(request), new DuelListener() {
+                @Override
+                public void progress(String model, int round, Progress progress) {
+                    sink.send("progress", new ProgressEvent(model, round, progress.phase(), progress.detail(), progress.failed(), progress.atMs()));
+                }
 
-                    @Override
-                    public void run(DuelRun run) {
-                        send(emitter, "run", run);
-                    }
-                });
-                send(emitter, "result", report);
-            } catch (Exception e) {
-                ResponseEntity<ErrorResponse> failure = errors.translate(e);
-                send(emitter, "error", new ApiFailure(failure.getStatusCode().value(), failure.getBody()));
-            } finally {
-                emitter.complete();
-            }
+                @Override
+                public void run(DuelRun run) {
+                    sink.send("run", run);
+                }
+            });
+            sink.send("result", report);
         });
-        return emitter;
     }
 
     public record ProgressEvent(String model, int round, String phase, String detail, boolean failed, long atMs) {
@@ -121,13 +106,5 @@ public class DuelHttpAdapter {
 
     private static int rounds(DuelRequest r) {
         return r.rounds() == null ? 3 : r.rounds();
-    }
-
-    private static void send(SseEmitter emitter, String name, Object data) {
-        try {
-            emitter.send(SseEmitter.event().name(name).data(data, MediaType.APPLICATION_JSON));
-        } catch (IOException | IllegalStateException gone) {
-            // conexión cerrada
-        }
     }
 }

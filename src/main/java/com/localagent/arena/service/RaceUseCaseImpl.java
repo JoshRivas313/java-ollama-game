@@ -73,11 +73,16 @@ public class RaceUseCaseImpl implements RaceUseCase {
                     return mode == RaceMode.SVG ? drawOne(prompt, model, out) : designOne(prompt, model, mode.catalog(), out);
                 }));
             }
-            ready.await();
-            safe(() -> out.started(models));
-            gun.countDown();
-            for (Future<RaceFinish> f : futures) {
-                results.add(f.get());
+            try {
+                ready.await();
+                safe(() -> out.started(models));
+                gun.countDown();
+                for (Future<RaceFinish> f : futures) {
+                    results.add(f.get());
+                }
+            } catch (InterruptedException e) {
+                pool.shutdownNow();   // el cliente se fue: se corta a los dos modelos en vez de esperar a que terminen
+                throw e;
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
