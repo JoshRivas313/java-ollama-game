@@ -66,7 +66,7 @@ class RaceUseCaseTest {
     }
 
     private static RaceUseCase race(ImageStreamPort port) {
-        return new RaceUseCaseImpl(port, (d, o, t) -> { throw new IllegalStateException("no se usa"); }, new ModelPolicy(Set.of("rapido", "detallista", "roto")), new ModelGate(1, Duration.ofMillis(50)));
+        return new RaceUseCaseImpl(port, (c, d, o, t) -> { throw new IllegalStateException("no se usa"); }, new ModelPolicy(Set.of("rapido", "detallista", "roto")), new ModelGate(1, Duration.ofMillis(50)));
     }
 
     private static final class Recorder implements RaceListener {
@@ -201,7 +201,7 @@ class RaceUseCaseTest {
             return null;
         }));
         inside.await(5, TimeUnit.SECONDS);
-        RaceUseCase uc = new RaceUseCaseImpl(port(java.util.Map.of("rapido", SMALL, "detallista", BIG), java.util.Map.of()), (d, o, t) -> { throw new IllegalStateException("no se usa"); },
+        RaceUseCase uc = new RaceUseCaseImpl(port(java.util.Map.of("rapido", SMALL, "detallista", BIG), java.util.Map.of()), (c, d, o, t) -> { throw new IllegalStateException("no se usa"); },
                 new ModelPolicy(Set.of("rapido", "detallista")), gate);
 
         assertThrows(ModelBusyException.class, () -> uc.run("gato", List.of("rapido", "detallista"), RaceListener.NONE));

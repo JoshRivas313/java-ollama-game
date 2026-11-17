@@ -9,14 +9,14 @@ public final class CharacterRenderer {
     }
 
     /** @throws com.localagent.image.model.InvalidImageException si no hay ninguna pieza que dibujar */
-    public static SvgSanitizer.Result render(CharacterSheet sheet) {
-        String color = sheet.color() == null ? CharacterCatalog.DEFAULT_COLOR : sheet.color();
-        String detail = sheet.detail() == null ? CharacterCatalog.DEFAULT_DETAIL : sheet.detail();
-        StringBuilder svg = new StringBuilder("<svg viewBox=\"0 0 120 160\">");
-        for (String slot : CharacterCatalog.DRAW_ORDER) {
+    public static SvgSanitizer.Result render(PieceCatalog catalog, CharacterSheet sheet) {
+        String color = sheet.color() == null ? catalog.defaultColor() : sheet.color();
+        String detail = sheet.detail() == null ? catalog.defaultDetail() : sheet.detail();
+        StringBuilder svg = new StringBuilder("<svg viewBox=\"" + catalog.viewBox() + "\">");
+        for (String slot : catalog.drawOrder()) {
             String piece = sheet.pieces().get(slot);
-            if (piece != null && !piece.equals(CharacterCatalog.NONE)) {
-                svg.append("<g>").append(CharacterCatalog.fragment(slot, piece, color, detail)).append("</g>");
+            if (piece != null && !piece.equals(PieceCatalog.NONE)) {
+                svg.append("<g>").append(catalog.fragment(slot, piece, color, detail)).append("</g>");
             }
         }
         svg.append("</svg>");

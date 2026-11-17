@@ -4,7 +4,7 @@ import com.localagent.agent.ai.OllamaErrors;
 import com.localagent.agent.ai.OllamaUsage;
 import com.localagent.agent.service.AgentOptions;
 import com.localagent.agent.service.ModelReply;
-import com.localagent.arena.service.CharacterCatalog;
+import com.localagent.arena.service.PieceCatalog;
 import com.localagent.arena.service.CharacterDesignerPort;
 import com.localagent.common.service.TokenUsage;
 import org.springframework.ai.chat.client.ChatClient;
@@ -16,7 +16,7 @@ import org.springframework.stereotype.Component;
 import java.util.function.Consumer;
 
 /**
- * Adaptador de salida: Gemma (vía Ollama) elige piezas del catálogo. Usa el cliente SIN herramientas. La respuesta son siete líneas
+ * Adaptador de salida: Gemma (vía Ollama) elige piezas de un catálogo (personajes o lugares). Usa el cliente SIN herramientas. La respuesta son siete u ocho líneas
  * cortas, así que un tope de pocos tokens basta y protege de un modelo que se enrolla.
  */
 @Component
@@ -37,13 +37,13 @@ public class SpringAiCharacterDesigner implements CharacterDesignerPort {
     }
 
     @Override
-    public ModelReply design(String description, AgentOptions options, Consumer<String> onText) {
+    public ModelReply design(PieceCatalog catalog, String description, AgentOptions options, Consumer<String> onText) {
         String model = options.model() == null || options.model().isBlank() ? defaultModel : options.model();
         try {
             StringBuilder all = new StringBuilder();
             TokenUsage[] usage = new TokenUsage[1];
             client.prompt()
-                    .system(CharacterCatalog.prompt())
+                    .system(catalog.prompt())
                     .user(description)   // la descripción va como mensaje del usuario, nunca dentro del prompt del sistema
                     .options(OllamaChatOptions.builder().model(model).temperature(0.3).numPredict(MAX_TOKENS).disableThinking().build())
                     .stream()

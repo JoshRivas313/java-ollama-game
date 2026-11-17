@@ -9,8 +9,9 @@ import java.util.function.Consumer;
 public interface CharacterDesignerPort {
 
     /**
+     * @param catalog de qué piezas puede elegir (personajes o lugares)
      * @param onText recibe cada trozo de texto en cuanto el modelo lo produce (en el hilo que llama)
      * @return lo que escribió el modelo completo, SIN verificar
      */
-    ModelReply design(String description, AgentOptions options, Consumer<String> onText);
+    ModelReply design(PieceCatalog catalog, String description, AgentOptions options, Consumer<String> onText);
 }

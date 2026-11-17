@@ -43,12 +43,13 @@ Pensada para una charla en vivo con el Wi-Fi apagado. Todo lo medido es en CPU d
 ### 4a. La carrera de personajes (3 min) — los dos modelos a la vez
 - **Idea clave: Gemma no genera imágenes, genera texto.** Por eso no «dibuja»: **elige piezas** de un catálogo (cuerpo, cabeza, sombrero, arma, extra y dos colores) y **Java las compone**.
   Es el mismo patrón de todo el proyecto: *el modelo propone, Java ejecuta*.
-- En **Duelo de modelos** (modo «Carrera de personajes»): escribe o elige un personaje y pulsa **¡Largada!**. Los dos modelos eligen **a la vez** y el personaje se va
+- En **Duelo de modelos** (modo «Carrera de creación»): elige **Un personaje** o **Un lugar**, escribe o elige una idea y pulsa **¡Largada!**. Los dos modelos eligen **a la vez** y el personaje se va
   armando pieza por pieza en cada columna. Bajo cada lienzo: tiempo, piezas elegidas, colores, **piezas inventadas** (nombres que no existen en el catálogo; Java los descarta) y velocidad.
 - Aviso honesto: comparten la misma CPU, así que los tiempos no son los de cada uno en solitario (prueba real con los dos modelos ya cargados: e2b ≈ 6–8 s y e4b ≈ 11–28 s;
   la primera vez suma la carga de los modelos). Dilo: *«esto es una carrera en la misma máquina»*.
 - Al terminar salen tres podios (más rápido, más limpio, más piezas) y una frase. **El público vota** cuál se parece más; el elegido se puede usar como tu luchador.
 - **Contraste para la charla:** marca *«Modo difícil»* y repite: ahora cada modelo escribe el código SVG a ciegas (2–3 min) y los dibujos salen genéricos. Con las piezas, lo mismo se hace en segundos y se reconoce.
+- **Un lugar** usa otro catálogo (cielo, montañas, suelo, edificios, primer plano, clima): «La ciudad de Ayacucho» sale en segundos. Un lugar no se puede usar como luchador. Si pides un personaje con el selector en «lugar» (o al revés), las piezas no existen y Java las cuenta como inventadas.
 - Si un modelo se corta se muestra lo que alcanzó a elegir, marcado como INCOMPLETO. Plan B: la galería de la pantalla inicial.
 
 ### 4. El duelo de modelos (2–3 min) — el momento fuerte

@@ -20,7 +20,7 @@ public record RaceRequest(
              @Size(max = 64, message = "el nombre del modelo es demasiado largo")
              @Pattern(regexp = AgentQueryRequest.MODEL_PATTERN, message = "el nombre del modelo tiene un formato inválido") String> models,
 
-        @Schema(description = "piezas (por defecto): eligen piezas de un catálogo y Java las dibuja; svg: escriben el código SVG a ciegas", nullable = true,
-                allowableValues = {"piezas", "svg"})
-        @Pattern(regexp = "piezas|svg", message = "mode debe ser piezas o svg") String mode) {
+        @Schema(description = "piezas (por defecto): eligen piezas de personaje y Java las dibuja; lugar: eligen piezas de un lugar; svg: escriben el código SVG a ciegas", nullable = true,
+                allowableValues = {"piezas", "lugar", "svg"})
+        @Pattern(regexp = "piezas|lugar|svg", message = "mode debe ser piezas, lugar o svg") String mode) {
 }

@@ -889,16 +889,38 @@
       how: "Modo difícil: cada modelo escribe el código SVG a ciegas, sin verlo. Un modelo de texto dibuja mal así, y justo por eso lo comparamos.",
       partial: "El modelo no cerró bien el dibujo: se muestra lo que alcanzó a hacer.", fail: "No llegó a dibujar." }
   };
+  RACE_TEXT.scene = { ...RACE_TEXT.pieces,
+    how: "Gemma no dibuja: elige una pieza por ranura de un catálogo de lugares (cielo, montañas, suelo, edificios, primer plano, clima) y dos colores, y Java las compone. El modelo propone, Java ejecuta." };
+  const RACE_EXAMPLES = {
+    piezas: { placeholder: "Un gato samurái con espada de fuego",
+      list: ["Un gato samurái con espada de fuego", "Un robot pequeño con paraguas", "Un dragón con sombrero de mago"] },
+    lugar: { placeholder: "La ciudad de Ayacucho",
+      list: ["La ciudad de Ayacucho", "Un pueblo de los Andes al atardecer", "Un puerto de noche con faro"] }
+  };
   let raceText = RACE_TEXT.pieces;
-  function setRaceMode(svg) {
-    raceText = svg ? RACE_TEXT.svg : RACE_TEXT.pieces;
+  /** Lo que se le pide a la carrera según la casilla del modo difícil y el selector: «svg», «lugar» o «piezas». */
+  const raceModeValue = () => ($("race-svg").checked ? "svg" : $("race-kind").value === "lugar" ? "lugar" : "piezas");
+  function setRaceMode() {
+    const mode = raceModeValue();
+    raceText = mode === "svg" ? RACE_TEXT.svg : mode === "lugar" ? RACE_TEXT.scene : RACE_TEXT.pieces;
     [0, 1].forEach((i) => {
       $("race-lbl-shapes-" + i).textContent = raceText.shapes;
       $("race-lbl-removed-" + i).textContent = raceText.removed;
     });
     $("race-how").textContent = raceText.how;
+    // el lienzo de un lugar es apaisado: sin franjas de fondo arriba y abajo
+    [0, 1].forEach((i) => { $("race-canvas-" + i).className = mode === "lugar" ? "canvas wide" : "canvas"; });
   }
-  $("race-svg").addEventListener("change", () => { if (!busy) setRaceMode(!!$("race-svg").checked); });
+  function setRaceKind() {
+    const ex = RACE_EXAMPLES[$("race-kind").value === "lugar" ? "lugar" : "piezas"];
+    $("race-prompt").placeholder = ex.placeholder;
+    $("race-prompt-label").textContent = $("race-kind").value === "lugar" ? "Lugar" : "Personaje";
+    const buttons = document.querySelectorAll ? [...document.querySelectorAll(".race-ex")] : [];
+    buttons.forEach((b, i) => { if (ex.list[i]) b.textContent = ex.list[i]; });
+    setRaceMode();
+  }
+  $("race-svg").addEventListener("change", () => { if (!busy) setRaceMode(); });
+  $("race-kind").addEventListener("change", () => { if (!busy) setRaceKind(); });
   function raceUpdate(u) {
     const i = raceColumn(u.model);
     if (i < 0 || raceState.done[i]) return;
@@ -948,7 +970,7 @@
       $("race-vote-" + k).textContent = k === i ? "Elegido" : "Este se parece más";
     });
     $("race-vote-note").textContent = "Elegiste el dibujo de " + shortModel(RACE_MODELS[i]) + ".";
-    $("race-use").hidden = false;
+    $("race-use").hidden = raceState.mode === "lugar";   // una ciudad no puede ser tu luchador
     announce("Elegiste el dibujo de " + shortModel(RACE_MODELS[i]) + ".");
   }
   async function race() {
@@ -956,10 +978,11 @@
     const prompt = $("race-prompt").value.trim();
     if (!prompt) { $("race-status").replaceChildren(el("p", "callout", "Escribe primero cómo es el personaje.")); return; }
     hideNotice();
-    const svgMode = !!$("race-svg").checked;
-    setRaceMode(svgMode);
+    const mode = raceModeValue();
+    const svgMode = mode === "svg";
+    setRaceMode();
     busy = true; renderMoves();
-    raceState.prompt = prompt; raceState.svg = [null, null]; raceState.done = [false, false]; raceState.started = [null, null]; raceState.voted = -1;
+    raceState.mode = mode; raceState.prompt = prompt; raceState.svg = [null, null]; raceState.done = [false, false]; raceState.started = [null, null]; raceState.voted = -1;
     RACE_MODELS.forEach((_, i) => {
       $("race-img-" + i).hidden = true; $("race-empty-" + i).hidden = false; $("race-empty-" + i).textContent = "Esperando la largada…";
       $("race-badge-" + i).hidden = true; $("race-err-" + i).hidden = true; $("race-col-" + i).className = "race-col";
@@ -986,7 +1009,7 @@
       });
     }, 500);
     try {
-      const report = await stream("/api/arena/race/stream", { prompt, mode: svgMode ? "svg" : "piezas" }, undefined, () => {}, (name, payload) => {
+      const report = await stream("/api/arena/race/stream", { prompt, mode }, undefined, () => {}, (name, payload) => {
         if (name === "start") {
           t0 = performance.now();
           RACE_MODELS.forEach((_, i) => { raceState.started[i] = performance.now(); });

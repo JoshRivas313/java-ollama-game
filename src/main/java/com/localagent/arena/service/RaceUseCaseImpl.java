@@ -70,7 +70,7 @@ public class RaceUseCaseImpl implements RaceUseCase {
                 futures.add(pool.submit(() -> {
                     ready.countDown();
                     gun.await();   // los dos salen a la vez: nadie tiene ventaja por haber empezado antes
-                    return mode == RaceMode.SVG ? drawOne(prompt, model, out) : designOne(prompt, model, out);
+                    return mode == RaceMode.SVG ? drawOne(prompt, model, out) : designOne(prompt, model, mode.catalog(), out);
                 }));
             }
             ready.await();
@@ -130,7 +130,7 @@ public class RaceUseCaseImpl implements RaceUseCase {
     }
 
     /** El modelo elige piezas del catálogo línea a línea y Java las dibuja: cada línea nueva que llega actualiza el dibujo. */
-    private RaceFinish designOne(String prompt, String model, RaceListener out) {
+    private RaceFinish designOne(String prompt, String model, PieceCatalog catalog, RaceListener out) {
         long t0 = System.nanoTime();
         StringBuilder text = new StringBuilder();
         int[] chunks = {0};
@@ -138,27 +138,27 @@ public class RaceUseCaseImpl implements RaceUseCase {
         SvgSanitizer.Result[] lastGood = new SvgSanitizer.Result[1];
         RaceFinish finish;
         try {
-            ModelReply reply = designer.design(prompt, new AgentOptions(model, false), chunk -> {
+            ModelReply reply = designer.design(catalog, prompt, new AgentOptions(model, false), chunk -> {
                 text.append(chunk);
                 chunks[0]++;
                 if (!chunk.contains("\n")) {
                     return;   // la línea aún no terminó: no se sabe qué eligió
                 }
-                CharacterSheet sheet = CharacterSheet.parse(text.toString(), false);
+                CharacterSheet sheet = CharacterSheet.parse(catalog, text.toString(), false);
                 if (sheet.equals(shown[0]) || !sheet.drawable()) {
                     return;
                 }
                 shown[0] = sheet;
-                SvgSanitizer.Result drawn = CharacterRenderer.render(sheet);
+                SvgSanitizer.Result drawn = CharacterRenderer.render(catalog, sheet);
                 lastGood[0] = drawn;
                 safe(() -> out.update(new RaceUpdate(model, drawn.svg(), sheet.pieceCount(), sheet.colorCount(), sheet.invented(), chunks[0], millis(t0))));
             });
             String full = reply.text() == null || reply.text().isBlank() ? text.toString() : reply.text();
-            CharacterSheet sheet = CharacterSheet.parse(full, true);
+            CharacterSheet sheet = CharacterSheet.parse(catalog, full, true);
             if (!sheet.drawable()) {
                 finish = new RaceFinish(model, false, null, "El modelo no eligió ninguna pieza válida del catálogo.", 0, 0, sheet.invented(), chunks[0], millis(t0), null, false);
             } else {
-                SvgSanitizer.Result drawn = CharacterRenderer.render(sheet);
+                SvgSanitizer.Result drawn = CharacterRenderer.render(catalog, sheet);
                 finish = new RaceFinish(model, true, drawn.svg(), null, sheet.pieceCount(), sheet.colorCount(), sheet.invented(), chunks[0],
                         millis(t0), reply.usage() == null ? null : reply.usage().totalTokens(), false);
             }

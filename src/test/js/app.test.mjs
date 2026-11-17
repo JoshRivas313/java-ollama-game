@@ -1149,3 +1149,26 @@ test("el modo por defecto es el de piezas y sus criterios hablan de piezas", asy
   assert.equal(app.$("race-lbl-shapes-0").textContent, "Piezas elegidas");
   assert.equal(app.$("race-lbl-removed-0").textContent, "Piezas inventadas (no existen)");
 });
+
+test("elegir un lugar manda mode lugar, cambia los ejemplos y no ofrece usarlo como luchador", async () => {
+  const app = load({ fetchImpl: raceBackend() });
+  await tick();
+  app.$("race-kind").value = "lugar";
+  app.$("race-kind").onchange && app.$("race-kind").onchange();
+  app.$("race-prompt").value = "La ciudad de Ayacucho";
+  await app.$("race-go").onclick();
+  assert.deepEqual(bodyOf(app, "race/stream"), { prompt: "La ciudad de Ayacucho", mode: "lugar" });
+  assert.match(app.$("race-how").textContent, /catálogo de lugares/);
+  app.$("race-vote-0").onclick();
+  assert.equal(app.$("race-use").hidden, true, "una ciudad no puede ser tu luchador");
+});
+
+test("el modo difícil pesa más que el selector: con la casilla marcada siempre se pide svg", async () => {
+  const app = load({ fetchImpl: raceBackend() });
+  await tick();
+  app.$("race-kind").value = "lugar";
+  app.$("race-svg").checked = true;
+  app.$("race-prompt").value = "La ciudad de Ayacucho";
+  await app.$("race-go").onclick();
+  assert.equal(bodyOf(app, "race/stream").mode, "svg");
+});

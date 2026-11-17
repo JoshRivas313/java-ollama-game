@@ -115,12 +115,13 @@ class RaceHttpTest {
     @Test
     void elModoSeEligeEnLaPeticionYPorDefectoSonLasPiezas() throws Exception {
         when(race.run(any(), any(), any(), any())).thenThrow(new com.localagent.image.model.InvalidImageException("x"));
-        for (String body : List.of("{\"prompt\":\"gato\",\"mode\":\"svg\"}", "{\"prompt\":\"gato\"}")) {
+        for (String body : List.of("{\"prompt\":\"gato\",\"mode\":\"svg\"}", "{\"prompt\":\"gato\"}", "{\"prompt\":\"gato\",\"mode\":\"lugar\"}")) {
             mvc.perform(post("/api/arena/race/stream").contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(request().asyncStarted());
         }
         mvc.perform(post("/api/arena/race/stream").contentType(MediaType.APPLICATION_JSON).content("{\"prompt\":\"gato\",\"mode\":\"otro\"}"))
                 .andExpect(status().isBadRequest());
         verify(race, org.mockito.Mockito.timeout(2000)).run(eq("gato"), any(), eq(com.localagent.arena.service.RaceMode.SVG), any());
         verify(race, org.mockito.Mockito.timeout(2000)).run(eq("gato"), any(), eq(com.localagent.arena.service.RaceMode.PIECES), any());
+        verify(race, org.mockito.Mockito.timeout(2000)).run(eq("gato"), any(), eq(com.localagent.arena.service.RaceMode.SCENE), any());
     }
 }

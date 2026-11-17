@@ -23,7 +23,7 @@ class RacePiecesTest {
     private static final String SHORT = "color: azul\ndetalle: blanco\ncuerpo: robot\ncabeza: robot\n";
 
     private static RaceUseCase race(Map<String, String> replies) {
-        CharacterDesignerPort designer = (description, options, onText) -> {
+        CharacterDesignerPort designer = (catalog, description, options, onText) -> {
             String text = replies.get(options.model());
             if (text == null) {
                 throw new IllegalStateException("Ollama se cayó");
@@ -92,7 +92,7 @@ class RacePiecesTest {
 
     @Test
     void siElModeloFallaAMitadSeConservaLoQueYaHabiaEligido() {
-        CharacterDesignerPort designer = (description, options, onText) -> {
+        CharacterDesignerPort designer = (catalog, description, options, onText) -> {
             if (options.model().equals("a")) {
                 onText.accept(FULL);
                 return new ModelReply(FULL, null, "a");

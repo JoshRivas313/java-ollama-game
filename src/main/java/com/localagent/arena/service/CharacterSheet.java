@@ -30,9 +30,10 @@ public record CharacterSheet(Map<String, String> pieces, String color, String de
     }
 
     /**
+     * @param catalog  el catálogo contra el que se verifica lo que eligió
      * @param complete si es false, la última línea se ignora si aún no terminó (el modelo la sigue escribiendo)
      */
-    public static CharacterSheet parse(String text, boolean complete) {
+    public static CharacterSheet parse(PieceCatalog catalog, String text, boolean complete) {
         Map<String, String> pieces = new LinkedHashMap<>();
         Set<String> inventedSlots = new LinkedHashSet<>();
         String color = null;
@@ -52,7 +53,7 @@ public record CharacterSheet(Map<String, String> pieces, String color, String de
                     continue;
                 }
                 if (slot.equals("color") || slot.equals("detalle")) {
-                    if (CharacterCatalog.hasColor(value)) {
+                    if (catalog.hasColor(value)) {
                         if (slot.equals("color")) {
                             color = value;
                         } else {
@@ -62,8 +63,8 @@ public record CharacterSheet(Map<String, String> pieces, String color, String de
                     } else {
                         inventedSlots.add(slot);
                     }
-                } else if (CharacterCatalog.hasSlot(slot)) {
-                    if (CharacterCatalog.hasPiece(slot, value)) {
+                } else if (catalog.hasSlot(slot)) {
+                    if (catalog.hasPiece(slot, value)) {
                         pieces.put(slot, value);
                         inventedSlots.remove(slot);
                     } else {
@@ -77,7 +78,7 @@ public record CharacterSheet(Map<String, String> pieces, String color, String de
 
     /** Cuántas piezas reales eligió (sin contar «ninguno»). */
     public int pieceCount() {
-        return (int) pieces.values().stream().filter(p -> !p.equals(CharacterCatalog.NONE)).count();
+        return (int) pieces.values().stream().filter(p -> !p.equals(PieceCatalog.NONE)).count();
     }
 
     /** Cuántos colores distintos eligió. */

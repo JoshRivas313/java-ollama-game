@@ -667,3 +667,6 @@
   @media (max-width: 700px) { .podios { grid-template-columns: 1fr; } }
   .finish-badge.warn { color: var(--gemma); }
   .race-mode { margin: var(--s-2) 0; }
+  .race-kind { display: flex; align-items: center; gap: var(--s-2); margin: var(--s-2) 0; flex-wrap: wrap; }
+  .race-kind select { min-height: 44px; padding: 0 var(--s-3); border-radius: var(--r); border: 2px solid var(--rule-strong); background: var(--surface-2); color: var(--text); font: inherit; }
+  .canvas.wide { aspect-ratio: 4 / 3; background: var(--surface-2); }
