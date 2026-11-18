@@ -13,7 +13,7 @@ public enum Item {
     public enum Kind { HEAL, ENERGY }
 
     /** Cuántos de cada objeto lleva cada luchador al empezar. */
-    public static final int STARTING_COUNT = 2;
+    public static final int STARTING_COUNT = 1;
 
     private final String key;
     private final String label;

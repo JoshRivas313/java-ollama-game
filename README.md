@@ -36,7 +36,7 @@ Cada luchador tiene **100 de vida** y **energía** (empieza en 30, +10 al empeza
 | **Escudo** | el próximo golpe que recibas hace la mitad | 10 |
 | **Curar** | +25 de vida (no sirve con la vida completa) | 20 |
 
-Cada luchador lleva una **mochila**: 2 **botiquines** (+40 de vida) y 2 **batidos** (+25 de energía). Usar un objeto gasta el turno
+Cada luchador lleva una **mochila**: 1 **botiquín** (+40 de vida) y 1 **batido** (+25 de energía). Usar un objeto gasta el turno
 (Gemma lo hace con la herramienta `useItem`).
 
 Gana quien deja al otro sin vida. Por la API puedes **decirle algo** a Gemma antes de que juegue (`"message": "¡Cúrate ya!"`):

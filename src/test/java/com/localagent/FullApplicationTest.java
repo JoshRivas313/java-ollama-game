@@ -352,7 +352,7 @@ class FullApplicationTest {
         assertTrue(state.get("history").get("rivalWins").asInt() >= 1, state.toString());
         assertEquals("SQLite", state.get("history").get("source").asText());
         assertEquals("botiquin", state.get("bag").get(0).get("item").asText());
-        assertEquals(2, state.get("bag").get(0).get("count").asInt());
+        assertEquals(1, state.get("bag").get(0).get("count").asInt());
         assertFalse(state.get("bag").get(0).get("usable").asBoolean(), "con la vida completa el botiquín no sirve");
     }
 
@@ -370,7 +370,7 @@ class FullApplicationTest {
 
         assertEquals(HttpStatus.OK, used.getStatusCode());
         assertEquals(100, used.getBody().get("player").get("hp").asInt(), "70 + 40 con tope de 100");
-        assertEquals(1, used.getBody().get("player").get("bag").get("botiquin").asInt());
+        assertEquals(0, used.getBody().get("player").get("bag").get("botiquin").asInt());
         assertEquals("GEMMA", used.getBody().get("turn").asText(), "usar un objeto gasta el turno");
         assertEquals(HttpStatus.UNPROCESSABLE_ENTITY, postJson("/api/arena/battles/current/player-item", "{\"item\":\"botiquin\"}").getStatusCode(), "fuera de turno");
         assertEquals(HttpStatus.UNPROCESSABLE_ENTITY, postJson("/api/arena/battles/current/player-item", "{\"item\":\"pocion\"}").getStatusCode());

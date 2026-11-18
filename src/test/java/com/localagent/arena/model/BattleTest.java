@@ -147,7 +147,7 @@ class BattleTest {
 
         assertEquals(40, e.amount());
         assertEquals(80, b.fighter(Side.PLAYER).hp());
-        assertEquals(1, b.fighter(Side.PLAYER).count(Item.BOTIQUIN), "empieza con 2 y se gasta uno");
+        assertEquals(0, b.fighter(Side.PLAYER).count(Item.BOTIQUIN), "empieza con 1 y se gasta");
         assertEquals(Side.GEMMA, b.turn(), "usar un objeto gasta el turno");
         assertEquals(Item.BOTIQUIN, e.item());
         assertNull(e.move());
@@ -166,7 +166,7 @@ class BattleTest {
         Battle b = battle();
         IllegalMoveException e = assertThrows(IllegalMoveException.class, () -> b.useItem(Side.PLAYER, Item.BOTIQUIN));
         assertTrue(e.getMessage().contains("vida ya está completa"), e.getMessage());
-        assertEquals(2, b.fighter(Side.PLAYER).count(Item.BOTIQUIN));
+        assertEquals(1, b.fighter(Side.PLAYER).count(Item.BOTIQUIN));
         assertEquals(Side.PLAYER, b.turn());
     }
 
@@ -183,14 +183,11 @@ class BattleTest {
     @Test
     void cuandoSeAcabanLosObjetosSeRechazan() {
         Battle b = Battle.of(1, Side.PLAYER, 10, 30, 100, 30);
-        b.useItem(Side.PLAYER, Item.BOTIQUIN);
-        b.play(Side.GEMMA, Move.ESCUDO);
-        b.useItem(Side.PLAYER, Item.BOTIQUIN);
+        b.useItem(Side.PLAYER, Item.BOTIQUIN);   // solo hay uno de cada
         b.play(Side.GEMMA, Move.ESCUDO);
 
-        assertEquals(0, b.fighter(Side.PLAYER).count(Item.BOTIQUIN));
-        b.fighter(Side.PLAYER);   // la vida ya subió; se baja para que el único motivo del no sea que no quedan
-        assertTrue(assertThrows(IllegalMoveException.class, () -> b.useItem(Side.PLAYER, Item.BOTIQUIN)).getMessage().length() > 0);
+        assertEquals(0, b.fighter(Side.PLAYER).count(Item.BOTIQUIN), "solo hay uno de cada");
+        assertTrue(assertThrows(IllegalMoveException.class, () -> b.useItem(Side.PLAYER, Item.BOTIQUIN)).getMessage().contains("No quedan"));
     }
 
     @Test

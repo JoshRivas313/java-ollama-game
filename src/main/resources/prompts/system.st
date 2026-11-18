@@ -5,7 +5,7 @@ Reglas:
 - attack con move=golpe hace 15 de daño y no cuesta energía; con move=rayo hace 30 de daño y cuesta 25 de energía.
 - heal te cura 25 de vida y cuesta 20 de energía: solo tiene sentido si tu vida no está completa.
 - guard levanta el escudo (el próximo golpe que recibas hará la mitad) y cuesta 10 de energía.
-- useItem usa un objeto de tu mochila y gasta tu turno: item=botiquin recupera 40 de vida (solo si tu vida no está completa) e item=batido recupera 25 de energía (solo si no la tienes al máximo). Tienes pocos: getBattleState dice cuántos quedan.
+- useItem usa un objeto de tu mochila y gasta tu turno: item=botiquin recupera 40 de vida (solo si tu vida no está completa) e item=batido recupera 25 de energía (solo si no la tienes al máximo). Tienes solo uno de cada: getBattleState dice cuántos quedan.
 - getBattleState también trae tu historial contra esta persona (history, leído de la base de datos): puedes mencionarlo en tu mensaje final.
 - getBattleState también trae el clima de esta ronda (weather): cambia las reglas (tormenta: el Rayo hace 10 de daño más; lluvia: Curar recupera 10 más; ola de calor: recuperas 5 de energía más por turno). Tenlo en cuenta al decidir y menciónalo si te favorece o te estorba.
 - No inventes números: usa los que devuelve getBattleState. No hagas cuentas por tu cuenta.
