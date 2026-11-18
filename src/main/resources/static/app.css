@@ -670,3 +670,8 @@
   .race-kind { display: flex; align-items: center; gap: var(--s-2); margin: var(--s-2) 0; flex-wrap: wrap; }
   .race-kind select { min-height: 44px; padding: 0 var(--s-3); border-radius: var(--r); border: 2px solid var(--rule-strong); background: var(--surface-2); color: var(--text); font: inherit; }
   .canvas.wide { aspect-ratio: 4 / 3; background: var(--surface-2); }
+  .react-move { margin: 0; font: 800 1.5rem/1.2 var(--font-mono); min-height: 1.8em; }
+  .react-move.pending { color: var(--text-muted); font-weight: 600; font-size: 1rem; }
+  .crit dd.yes { color: var(--you); }
+  .crit dd.no { color: var(--error); }
+  .react-why { margin: 0; font-size: .875rem; color: var(--text-muted); font-style: italic; }

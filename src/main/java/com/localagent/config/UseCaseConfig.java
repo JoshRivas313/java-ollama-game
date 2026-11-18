@@ -13,6 +13,9 @@ import com.localagent.arena.service.BenchmarkPort;
 import com.localagent.arena.service.CharacterDesignerPort;
 import com.localagent.arena.service.RaceUseCase;
 import com.localagent.arena.service.RaceUseCaseImpl;
+import com.localagent.arena.service.ReactionPort;
+import com.localagent.arena.service.ReactionUseCase;
+import com.localagent.arena.service.ReactionUseCaseImpl;
 import com.localagent.image.service.ImageStreamPort;
 import com.localagent.arena.service.BenchmarkUseCase;
 import com.localagent.arena.service.BenchmarkUseCaseImpl;
@@ -146,6 +149,12 @@ public class UseCaseConfig {
     @Bean
     RaceUseCase raceUseCase(ImageStreamPort stream, CharacterDesignerPort designer, ModelPolicy modelPolicy, ModelGate gate) {
         return new RaceUseCaseImpl(stream, designer, modelPolicy, gate);
+    }
+
+    /** Igual que la carrera de dibujo: sin transacción y con el turno único del modelo. */
+    @Bean
+    ReactionUseCase reactionUseCase(ReactionPort port, ModelPolicy modelPolicy, ModelGate gate) {
+        return new ReactionUseCaseImpl(port, modelPolicy, gate);
     }
 
     @Bean

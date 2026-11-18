@@ -41,6 +41,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class ApiContractHttpTest {
 
     @Autowired MockMvc mvc;
+    @MockitoBean com.localagent.arena.service.ReactionUseCase reaction;
     @MockitoBean AskAgentUseCase askAgent;
     @MockitoBean com.localagent.common.service.CostEstimator costEstimator;
     @MockitoBean EvaluateAgentUseCase evaluateAgent;

@@ -47,6 +47,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class ArenaHttpTest {
 
     @Autowired MockMvc mvc;
+    @MockitoBean com.localagent.arena.service.ReactionUseCase reaction;
     @MockitoBean BattleUseCase battles;
     @MockitoBean GemmaTurnUseCase gemmaTurn;
     @MockitoBean BattleSummaryUseCase summaries;

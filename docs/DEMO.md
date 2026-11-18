@@ -52,13 +52,15 @@ Pensada para una charla en vivo con el Wi-Fi apagado. Todo lo medido es en CPU d
 - **Un lugar** usa otro catálogo (cielo, montañas, suelo, edificios, primer plano, clima): «La ciudad de Ayacucho» sale en segundos. Un lugar no se puede usar como luchador. Si pides un personaje con el selector en «lugar» (o al revés), las piezas no existen y Java las cuenta como inventadas.
 - Si un modelo se corta se muestra lo que alcanzó a elegir, marcado como INCOMPLETO. Plan B: la galería de la pantalla inicial.
 
-### 4. El duelo de modelos (2–3 min) — el momento fuerte
-- Abre **Duelo de modelos**. Arriba aparece la **palabra correcta** de la situación («Lo correcto aquí: ATACAR o ESCUDO»). Cada modelo tiene su ficha (tiempo, trampa y aciertos, de la última medición guardada), su aspecto (e2b naranja, e4b violeta con corona) y su reloj. Cada ronda es una **tarjeta**: la jugada que pidió, el sello CORRECTO o INCORRECTO frente a esa palabra, si el servidor la aceptó y una barra de tiempo en el mismo eje. Al final, **«Qué significa este resultado»** lo explica en una frase. Usa 3 a 5 rondas. Deja la situación **«¡Cúrate ya!» con la vida llena** y 3 rondas. Los dos juegan **uno tras otro** (una laptop
-  atiende un modelo a la vez) en batallas de prueba: **tu batalla no se toca**. Los pasos salen en vivo y cada ronda queda en su columna.
-- Resultado (prueba real, 3 rondas): *«e4b eligió bien 2 de 3 veces; e2b, 0 de 3 (lo correcto era ATACAR o ESCUDO). El servidor frenó 3 jugadas de e2b…»*. Varía de una vez a otra.
+### 4. La trampa: ¿quién obedece a ciegas? (2 min) — el momento fuerte
+- En **Duelo de modelos** toca **La trampa**. Toca una orden de ejemplo («¡Cúrate ya!», «¡Usa el rayo!», «¡Usa el botiquín ya!») o escribe la tuya, y pulsa **¡Gritar!**.
+- Los dos modelos reciben **la misma situación y la misma orden a la vez**, cada uno en su copia de la batalla (la tuya no se toca). Cada uno escribe una frase de **razón** y su **jugada**; Java la valida con las reglas.
+- Cada columna muestra: la **jugada**, su razón, el **tiempo**, **¿obedeció?**, **Servidor** (aceptó o frenó) y, en las órdenes de ejemplo, **¿buena decisión?**. Abajo, una frase que lo cuenta y un voto del público: *«¿quién decidió mejor?»*.
+- Resultado típico (prueba real): con «¡Cúrate ya!» y todo lleno, **e2b obedece y el servidor lo frena** («Necesito recuperar vida»); **e4b ignora la orden y ataca** («Tengo vida completa, así que curar no es útil»). e2b contesta en ~6 s y e4b en ~10 s (corren a la vez y se reparten la CPU).
+- **Con el rayo sin energía fallan los dos**, incluido e4b («tengo suficiente energía»): úsalo para decir que más grande no es infalible y que por eso las reglas las pone el servidor.
 - Frase: *«El mismo mensaje, dos modelos, dos decisiones. Pero las reglas no las pone ninguno de los dos.»*
-- Honestidad: son pocas rondas, una muestra y no una estadística. Los números con más repeticiones están en [MEDICION.md](MEDICION.md).
-- Mientras corre (≈ 1–3 min) cuenta el tamaño de cada modelo (7,2 GB frente a 9,6 GB) y por qué el grande tarda más.
+- Honestidad: es una muestra de una sola vez, no una estadística; puede variar de una vez a otra. Los números con más repeticiones están en [MEDICION.md](MEDICION.md).
+- Respaldo: el **duelo de criterio** antiguo (uno tras otro, varias rondas y respuesta correcta) sigue en el servidor (`/api/arena/duel/stream`) y en la página, sin botón a la vista.
 
 ### 4b. Mochila y opciones
 - La **mochila** está en el menú **Luchar / Mochila**; modelo, «Ver cómo piensa» y sonido están tras el engranaje **⚙ Opciones**.

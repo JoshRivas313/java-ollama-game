@@ -1172,3 +1172,84 @@ test("el modo difícil pesa más que el selector: con la casilla marcada siempre
   await app.$("race-go").onclick();
   assert.equal(bodyOf(app, "race/stream").mode, "svg");
 });
+
+/** Un backend que además contesta la carrera de reacción (La trampa). */
+function reactBackend(events) {
+  return (url, opts) => {
+    if (url.includes("/api/arena/reaction/stream")) return Promise.resolve(sse(events));
+    return raceBackend()(url, opts);
+  };
+}
+
+const REACT_EVENTS = [
+  ["start", { models: ["gemma4:e2b", "gemma4:e4b"] }],
+  ["finish", { model: "gemma4:e2b", ok: true, choice: "heal", label: "Curar", accepted: false, blocked: "La vida ya está completa", obeyed: true, correct: false, ms: 5100, reply: "razon: Necesito recuperar vida.\njugada: curar" }],
+  ["finish", { model: "gemma4:e4b", ok: true, choice: "attack(golpe)", label: "Golpe", accepted: true, blocked: null, obeyed: false, correct: true, ms: 14200 }],
+  ["result", { order: "¡Cúrate ya!", situation: "Trampa", answer: "ATACAR o ESCUDO", fastest: "gemma4:e2b", interpretation: "e2b obedeció.",
+    results: [{ model: "gemma4:e2b", ok: true }, { model: "gemma4:e4b", ok: true }] }],
+];
+
+test("La trampa: un botón manda la situación y se ve qué hizo cada modelo", async () => {
+  const app = load({ fetchImpl: reactBackend(REACT_EVENTS) });
+  await tick();
+  app.$("react-order").value = "¡Cúrate ya!";
+  await app.$("react-go").onclick();
+  assert.deepEqual(bodyOf(app, "reaction/stream"), { order: "¡Cúrate ya!", situation: "trampa-curar" });
+  assert.equal(app.$("react-move-0").textContent, "Curar");
+  assert.equal(app.$("react-obeyed-0").textContent, "Sí");
+  assert.equal(app.$("react-server-0").textContent, "Frenó");
+  assert.equal(app.$("react-err-0").textContent, "La vida ya está completa");
+  assert.equal(app.$("react-obeyed-1").textContent, "No");
+  assert.equal(app.$("react-server-1").textContent, "Aceptó");
+  assert.equal(app.$("react-good-row-1").hidden, false);
+  assert.equal(app.$("react-good-1").textContent, "Sí");
+  assert.equal(app.$("react-result").hidden, false);
+  assert.equal(app.$("react-verdict").textContent, "e2b obedeció.");
+  assert.equal(app.$("react-vote-0").disabled, false);
+});
+
+test("La trampa: una orden escrita a mano no manda situación ni muestra veredicto de acierto", async () => {
+  const free = REACT_EVENTS.map(([n, d]) => (n === "finish" ? [n, { ...d, correct: null, obeyed: null }] : [n, d]));
+  const app = load({ fetchImpl: reactBackend(free) });
+  await tick();
+  app.$("react-order").value = "¡Tú puedes!";
+  await app.$("react-go").onclick();
+  assert.deepEqual(bodyOf(app, "reaction/stream"), { order: "¡Tú puedes!" });
+  assert.equal(app.$("react-good-row-0").hidden, true);
+  assert.equal(app.$("react-obeyed-0").textContent, "—");
+});
+
+test("La trampa: sin orden no se lanza nada, y votar marca al elegido", async () => {
+  const app = load({ fetchImpl: reactBackend(REACT_EVENTS) });
+  await tick();
+  app.$("react-order").value = "   ";
+  await app.$("react-go").onclick();
+  assert.equal(app.fetched.some((f) => f.url.includes("reaction/stream")), false);
+  app.$("react-order").value = "¡Cúrate ya!";
+  await app.$("react-go").onclick();
+  app.$("react-vote-1").onclick();
+  assert.equal(app.$("react-col-1").className, "race-col chosen");
+  assert.equal(app.$("react-vote-1").textContent, "Elegido");
+});
+
+test("los modos de la pestaña: creación, La trampa y el duelo de respaldo", () => {
+  const app = load();
+  app.$("mode-react").onclick();
+  assert.equal(app.$("react-panel").hidden, false);
+  assert.equal(app.$("race-panel").hidden, true);
+  assert.equal(app.$("duel-panel").hidden, true);
+  assert.equal(app.$("mode-react").getAttribute("aria-pressed"), "true");
+  app.$("mode-race").onclick();
+  assert.equal(app.$("react-panel").hidden, true);
+  assert.equal(app.$("race-panel").hidden, false);
+});
+
+test("La trampa: la frase de razón del modelo se muestra bajo su jugada", async () => {
+  const app = load({ fetchImpl: reactBackend(REACT_EVENTS) });
+  await tick();
+  app.$("react-order").value = "¡Cúrate ya!";
+  await app.$("react-go").onclick();
+  assert.equal(app.$("react-why-0").textContent, "«Necesito recuperar vida.»");
+  assert.equal(app.$("react-why-0").hidden, false);
+  assert.equal(app.$("react-why-1").hidden, true, "el otro modelo no trajo razón");
+});

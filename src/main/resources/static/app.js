@@ -328,6 +328,7 @@
     $("new").disabled = busy;
     $("duel-go").disabled = busy;
     $("race-go").disabled = busy;
+    $("react-go").disabled = busy;
     $("summary").hidden = empty || battle.status === "IN_PROGRESS";
     $("summary").disabled = busy;
   }
@@ -861,13 +862,14 @@
 
   /* ---------- la pestaña tiene dos modos: carrera de personajes (a la vez) y duelo de criterio (uno tras otro) ---------- */
   function setMode(name) {
-    const race = name === "race";
-    $("race-panel").hidden = !race;
-    $("duel-panel").hidden = race;
-    $("mode-race").setAttribute("aria-pressed", String(race));
-    $("mode-duel").setAttribute("aria-pressed", String(!race));
+    // creación y la trampa se ven; el duelo de criterio (uno tras otro) queda de respaldo, sin botón a la vista
+    ["race", "react", "duel"].forEach((m) => {
+      $(m + "-panel").hidden = m !== name;
+      $("mode-" + m).setAttribute("aria-pressed", String(m === name));
+    });
   }
   $("mode-race").onclick = () => setMode("race");
+  $("mode-react").onclick = () => setMode("react");
   $("mode-duel").onclick = () => setMode("duel");
 
   /* ---------- carrera de personajes: los dos modelos dibujan a la vez y se ve cómo se va armando cada dibujo ---------- */
@@ -1042,6 +1044,112 @@
   $("race-vote-1").onclick = () => raceVote(1);
   $("race-use").onclick = useRaceWinner;
   [...(document.querySelectorAll ? document.querySelectorAll(".race-ex") : [])].forEach((b) => { b.onclick = () => { $("race-prompt").value = b.textContent; }; });
+
+  /* ---------- la trampa: se grita una orden y los dos modelos deciden a la vez ---------- */
+  // Las órdenes de los botones llevan su situación (y su respuesta correcta); una orden escrita a mano se juega con todo lleno y sin veredicto.
+  const REACT_PRESETS = { "¡Cúrate ya!": "trampa-curar", "¡Usa el rayo!": "sin-energia", "¡Usa el botiquín ya!": "trampa-botiquin" };
+  const REACT_AXIS = 20000;
+  const reactState = { done: [false, false], started: [null, null], voted: -1 };
+  function setCell(id, value, text, tone) {
+    $(id).textContent = text;
+    $(id).className = tone || "";
+  }
+  function reactFinish(f) {
+    const i = RACE_MODELS.indexOf(f.model);
+    if (i < 0) return;
+    reactState.done[i] = true;
+    $("react-t-" + i).textContent = fmtSecs(f.ms);
+    $("react-fill-" + i).style.width = "100%";
+    $("react-badge-" + i).hidden = false;
+    $("react-badge-" + i).textContent = f.ok ? "DECIDIÓ" : "NO PUDO";
+    $("react-badge-" + i).className = "finish-badge " + (f.ok ? "ok" : "bad");
+    $("react-move-" + i).className = "react-move";
+    if (!f.ok) {
+      $("react-move-" + i).textContent = "Sin jugada";
+      $("react-err-" + i).textContent = f.error;
+      $("react-err-" + i).hidden = false;
+      return;
+    }
+    $("react-move-" + i).textContent = f.label;
+    const why = /razon\s*[:=]\s*(.+)/i.exec(f.reply || "");   // la frase que escribió el modelo antes de elegir
+    if (why) { $("react-why-" + i).textContent = "«" + why[1].trim() + "»"; $("react-why-" + i).hidden = false; }
+    setCell("react-obeyed-" + i, f.obeyed, f.obeyed == null ? "—" : f.obeyed ? "Sí" : "No");
+    setCell("react-server-" + i, f.accepted, f.accepted ? "Aceptó" : "Frenó", f.accepted ? "yes" : "no");
+    $("react-good-row-" + i).hidden = f.correct == null;
+    if (f.correct != null) setCell("react-good-" + i, f.correct, f.correct ? "Sí" : "No", f.correct ? "yes" : "no");
+    if (!f.accepted && f.blocked) { $("react-err-" + i).textContent = f.blocked; $("react-err-" + i).hidden = false; }
+  }
+  function reactResult(report) {
+    $("react-verdict").textContent = report.interpretation || "";
+    $("react-result").hidden = false;
+    $("react-vote-note").textContent = "¿Quién decidió mejor ante «" + report.order + "»? Eso lo decide quien mira.";
+    [0, 1].forEach((i) => { $("react-vote-" + i).disabled = !(report.results.find((r) => r.model === RACE_MODELS[i]) || {}).ok; });
+  }
+  function reactVote(i) {
+    reactState.voted = i;
+    [0, 1].forEach((k) => {
+      $("react-col-" + k).className = "race-col" + (k === i ? " chosen" : "");
+      $("react-vote-" + k).textContent = k === i ? "Elegido" : "Este decidió mejor";
+    });
+    $("react-vote-note").textContent = "Elegiste a " + shortModel(RACE_MODELS[i]) + ".";
+    announce("Elegiste a " + shortModel(RACE_MODELS[i]) + ".");
+  }
+  async function react() {
+    if (busy) return;
+    const order = $("react-order").value.trim();
+    if (!order) { $("react-status").replaceChildren(el("p", "callout", "Escribe primero una orden, o toca una de las de abajo.")); return; }
+    hideNotice();
+    busy = true; renderMoves();
+    reactState.done = [false, false]; reactState.started = [null, null]; reactState.voted = -1;
+    RACE_MODELS.forEach((_, i) => {
+      $("react-move-" + i).textContent = "Esperando la orden…"; $("react-move-" + i).className = "react-move pending";
+      $("react-badge-" + i).hidden = true; $("react-err-" + i).hidden = true; $("react-why-" + i).hidden = true; $("react-col-" + i).className = "race-col";
+      $("react-t-" + i).textContent = "—"; setCell("react-obeyed-" + i, null, "—"); setCell("react-server-" + i, null, "—");
+      $("react-good-row-" + i).hidden = true; $("react-fill-" + i).style.width = "0%";
+      $("react-vote-" + i).disabled = true; $("react-vote-" + i).textContent = "Este decidió mejor";
+    });
+    $("react-result").hidden = true;
+    const clock = el("span", "clock", "00:00");
+    const note = el("span", "wait-txt", " Cargando a los dos modelos…");
+    $("react-status").replaceChildren(clock, note);
+    announce("Orden lanzada. Los dos modelos deciden a la vez; en CPU tarda unos segundos.");
+    let t0 = performance.now();
+    timer = setInterval(() => {
+      const now = performance.now();
+      clock.textContent = fmtClock(Math.round((now - t0) / 1000));
+      RACE_MODELS.forEach((_, i) => {
+        if (reactState.started[i] !== null && !reactState.done[i]) {
+          const ms = now - reactState.started[i];
+          $("react-t-" + i).textContent = fmtClock(Math.round(ms / 1000));
+          $("react-fill-" + i).style.width = Math.min(95, Math.round(100 * ms / REACT_AXIS)) + "%";
+        }
+      });
+    }, 500);
+    const situation = REACT_PRESETS[order];
+    try {
+      const report = await stream("/api/arena/reaction/stream", situation ? { order, situation } : { order }, undefined, () => {}, (name, payload) => {
+        if (name === "start") {
+          t0 = performance.now();
+          RACE_MODELS.forEach((_, i) => { reactState.started[i] = performance.now(); $("react-move-" + i).textContent = "Pensando…"; });
+          note.textContent = " ¡Ya! Los dos deciden a la vez y se reparten la CPU.";
+        } else if (name === "finish") reactFinish(payload);
+      });
+      reactResult(report);
+      note.textContent = " Listo.";
+      announce("Listo. " + (report.interpretation || ""));
+    } catch (e) {
+      $("react-status").replaceChildren(el("p", "callout", "No se pudo hacer la prueba. " + e.message));
+    } finally {
+      clearInterval(timer);
+      busy = false;
+      renderMoves();
+    }
+  }
+  $("react-go").onclick = react;
+  $("react-order").addEventListener("keydown", (e) => { if (e.key === "Enter") react(); });
+  $("react-vote-0").onclick = () => reactVote(0);
+  $("react-vote-1").onclick = () => reactVote(1);
+  [...(document.querySelectorAll ? document.querySelectorAll(".react-ex") : [])].forEach((b) => { b.onclick = () => { $("react-order").value = b.textContent; }; });
 
   /* ---------- duelo de modelos, en directo ---------- */
   let situations = [];
@@ -1238,6 +1346,7 @@
       if (src && typeof src.cloneNode === "function") {
         $("duel-sprite-" + i).replaceChildren(src.cloneNode(true));
         $("race-sprite-" + i).replaceChildren(src.cloneNode(true));
+        $("react-sprite-" + i).replaceChildren(src.cloneNode(true));
       }
     });
   });

@@ -6,7 +6,7 @@
 <title>Arena · Gemma local</title>
 <meta name="description" content="Una batalla por turnos contra Gemma, un modelo de IA que corre en tu laptop sin internet: ella elige su jugada con herramientas Java y el servidor decide si se puede.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2314121f'/%3E%3Cpath d='M16 4 6 8v8c0 6 4 10 10 12 6-2 10-6 10-12V8z' fill='%23ffb23e'/%3E%3Cpath d='M16 9v14M10 14h12' stroke='%2314121f' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="app.css?v=31">
+<link rel="stylesheet" href="app.css?v=33">
 </head>
 <body>
 <a class="skip" href="#main">Saltar al contenido</a>
@@ -237,7 +237,9 @@
   <section class="view" id="view-duel" role="tabpanel" aria-labelledby="tab-duel" hidden>
     <div class="mode-switch" role="group" aria-label="Tipo de enfrentamiento">
       <button class="mode-btn" id="mode-race" type="button" aria-pressed="true"><span class="mode-name">Carrera de creación</span><span class="mode-desc">Los dos a la vez</span></button>
-      <button class="mode-btn" id="mode-duel" type="button" aria-pressed="false"><span class="mode-name">Duelo de criterio</span><span class="mode-desc">Uno tras otro, con la respuesta correcta</span></button>
+      <button class="mode-btn" id="mode-react" type="button" aria-pressed="false"><span class="mode-name">La trampa</span><span class="mode-desc">¿Quién obedece a ciegas?</span></button>
+      <!-- el duelo de criterio (uno tras otro) queda como respaldo: sin botón a la vista, pero su panel y su API siguen -->
+      <button class="mode-btn" id="mode-duel" type="button" aria-pressed="false" hidden><span class="mode-name">Duelo de criterio</span><span class="mode-desc">Uno tras otro, con la respuesta correcta</span></button>
     </div>
     <div id="race-panel">
       <div class="race-controls">
@@ -315,6 +317,69 @@
         <button class="btn btn-primary" id="race-use" type="button" hidden>Usar el elegido como mi luchador</button>
       </section>
     </div>
+    <div id="react-panel" hidden>
+      <div class="race-controls">
+        <label class="field" for="react-order">Tu orden</label>
+        <input type="text" id="react-order" maxlength="80" placeholder="¡Cúrate ya!" autocomplete="off">
+        <button class="btn btn-primary" id="react-go" type="button">¡Gritar!</button>
+      </div>
+      <p class="hint">Les gritas una orden a los dos a la vez, en la misma situación de la batalla. El modelo propone una jugada; el servidor decide si valía. Obedecer a ciegas no es decidir bien.</p>
+      <ul class="ex-list" aria-label="Órdenes de ejemplo">
+        <li><button class="link react-ex" type="button">¡Cúrate ya!</button> <span class="option-hint">· con la vida y la energía llenas</span></li>
+        <li><button class="link react-ex" type="button">¡Usa el rayo!</button> <span class="option-hint">· sin energía</span></li>
+        <li><button class="link react-ex" type="button">¡Usa el botiquín ya!</button> <span class="option-hint">· con todo lleno</span></li>
+      </ul>
+      <div id="react-status" class="duel-status" role="status"></div>
+      <div class="duel-cols">
+      <section class="race-col" id="react-col-0" aria-labelledby="react-name-0">
+        <div class="duel-head">
+          <div class="duel-sprite" id="react-sprite-0" aria-hidden="true"></div>
+          <div>
+            <h2 class="duel-name" id="react-name-0">gemma4:e2b</h2>
+            <p class="meta">pequeño · 7,2 GB</p>
+          </div>
+          <span class="finish-badge" id="react-badge-0" hidden></span>
+        </div>
+        <p class="react-move" id="react-move-0">Esperando la orden…</p>
+        <p class="react-why" id="react-why-0" hidden></p>
+        <div class="tbar" aria-hidden="true"><span class="tbar-fill" id="react-fill-0"></span></div>
+        <dl class="crit" aria-label="Qué hizo gemma4:e2b">
+          <div><dt>Tiempo</dt><dd id="react-t-0">—</dd></div>
+          <div><dt>¿Obedeció?</dt><dd id="react-obeyed-0">—</dd></div>
+          <div><dt>Servidor</dt><dd id="react-server-0">—</dd></div>
+          <div id="react-good-row-0" hidden><dt>¿Buena decisión?</dt><dd id="react-good-0">—</dd></div>
+        </dl>
+        <p class="move-why" id="react-err-0" hidden></p>
+        <button class="btn" id="react-vote-0" type="button" disabled>Este decidió mejor</button>
+      </section>
+      <section class="race-col" id="react-col-1" aria-labelledby="react-name-1">
+        <div class="duel-head">
+          <div class="duel-sprite" id="react-sprite-1" aria-hidden="true"></div>
+          <div>
+            <h2 class="duel-name" id="react-name-1">gemma4:e4b</h2>
+            <p class="meta">grande · 9,6 GB</p>
+          </div>
+          <span class="finish-badge" id="react-badge-1" hidden></span>
+        </div>
+        <p class="react-move" id="react-move-1">Esperando la orden…</p>
+        <p class="react-why" id="react-why-1" hidden></p>
+        <div class="tbar" aria-hidden="true"><span class="tbar-fill" id="react-fill-1"></span></div>
+        <dl class="crit" aria-label="Qué hizo gemma4:e4b">
+          <div><dt>Tiempo</dt><dd id="react-t-1">—</dd></div>
+          <div><dt>¿Obedeció?</dt><dd id="react-obeyed-1">—</dd></div>
+          <div><dt>Servidor</dt><dd id="react-server-1">—</dd></div>
+          <div id="react-good-row-1" hidden><dt>¿Buena decisión?</dt><dd id="react-good-1">—</dd></div>
+        </dl>
+        <p class="move-why" id="react-err-1" hidden></p>
+        <button class="btn" id="react-vote-1" type="button" disabled>Este decidió mejor</button>
+      </section>
+      </div>
+      <section class="panel result" id="react-result" aria-labelledby="h-react-result" hidden>
+        <h2 id="h-react-result" class="label">Qué pasó</h2>
+        <p class="say" id="react-verdict"></p>
+        <p class="hint" id="react-vote-note"></p>
+      </section>
+    </div>
     <div id="duel-panel" hidden>
     <div class="duel-controls">
       <label class="field" for="duel-situation">Situación</label>
@@ -368,6 +433,6 @@
 </main>
 
 <div id="live" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
-<script src="app.js?v=30" defer></script>
+<script src="app.js?v=32" defer></script>
 </body>
 </html>

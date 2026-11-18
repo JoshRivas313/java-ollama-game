@@ -47,6 +47,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class DuelHttpTest {
 
     @Autowired MockMvc mvc;
+    @MockitoBean com.localagent.arena.service.ReactionUseCase reaction;
     @MockitoBean DuelUseCase duel;
     @MockitoBean com.localagent.arena.service.BenchmarkUseCase benchmarks;
     @MockitoBean com.localagent.arena.service.RaceUseCase race;

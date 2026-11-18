@@ -43,7 +43,7 @@ Gana quien deja al otro sin vida. Por la API puedes **decirle algo** a Gemma ant
 es una sugerencia, no una orden. Ahí está la gracia: un modelo pequeño suele obedecer aunque las reglas no se lo permitan, y entonces
 el servidor dice que no. En la pantalla, la vista **Duelo de modelos** juega esa trampa con `gemma4:e2b` y con `gemma4:e4b`, varias rondas, y cuenta cuántas veces el servidor tuvo que frenar a cada uno (tu batalla no se toca).
 
-La página es **una sola pantalla para jugar**: la batalla a la izquierda y, a la derecha, **lo que pasa en el código en vivo** (herramientas, JSON de entrada y salida, datos de SQLite). Aparte hay una pestaña **Duelo de modelos** con dos modos: la **carrera de personajes** (los dos modelos eligen a la vez las piezas de un personaje o de un lugar (ciudad, pueblo, puerto) de un catálogo y Java lo dibuja; se ve cómo se arma, con criterios en vivo; un «modo difícil» les pide el SVG a ciegas) y el **duelo de criterio** (uno tras otro, con la respuesta correcta de cada situación). Arriba, una franja que se enciende con lo que ocurre de verdad:
+La página es **una sola pantalla para jugar**: la batalla a la izquierda y, a la derecha, **lo que pasa en el código en vivo** (herramientas, JSON de entrada y salida, datos de SQLite). Aparte hay una pestaña **Duelo de modelos** con dos modos: la **carrera de personajes** (los dos modelos eligen a la vez las piezas de un personaje o de un lugar (ciudad, pueblo, puerto) de un catálogo y Java lo dibuja; se ve cómo se arma, con criterios en vivo; un «modo difícil» les pide el SVG a ciegas) y **La trampa** (le gritas una orden a los dos a la vez y se ve quién la obedece a ciegas y qué dice el servidor; el duelo de criterio, uno tras otro, queda de respaldo). Arriba, una franja que se enciende con lo que ocurre de verdad:
 *sin internet · razonó · eligió herramienta · datos reales (SQLite)*.
 
 ## Requisitos
@@ -121,6 +121,7 @@ Documentación interactiva en `/swagger-ui/index.html`.
 | `POST /api/arena/race/stream` | **carrera de personajes**: los dos modelos eligen a la vez las piezas del mismo personaje (`mode`: `piezas` de personaje por defecto, `lugar` para un lugar, o `svg` para que escriban el SVG a ciegas) (SSE: `start`, `update` con el dibujo parcial y sus criterios, `finish`, `result` con un ganador por criterio) |
 | `GET /api/arena/benchmarks` | la última medición de los modelos (por modelo y caso), guardada en SQLite por `POST /api/agent/evaluate`; 204 si no hay |
 | `GET /api/arena/tools` | las herramientas de Gemma: nombre, descripción y esquema de argumentos |
+| `POST /api/arena/reaction/stream` | **La trampa**: una orden gritada a dos modelos a la vez (`order`, `situation` opcional); SSE `start`, `finish` (jugada, razón, si obedeció, si el servidor la aceptó, tiempo) y `result` |
 | `GET /api/arena/duel/situations` · `POST /api/arena/duel/stream` | el duelo de modelos: situaciones y juego en vivo (SSE `progress`, `run`, `result`) |
 | `POST /api/arena/battles/current/gemma-turn` | turno de Gemma `{"message":"¡Cúrate ya!","thinking":true,"model":"gemma4:e4b","debug":true}` (todo opcional; `debug` añade lo que entró y salió del modelo) |
 | `POST /api/arena/battles/current/gemma-turn/stream` | lo mismo como flujo de eventos (SSE): `progress` por cada herramienta, y `result` o `error` |

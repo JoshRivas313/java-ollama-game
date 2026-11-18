@@ -41,6 +41,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class RaceHttpTest {
 
     @Autowired MockMvc mvc;
+    @MockitoBean com.localagent.arena.service.ReactionUseCase reaction;
     @MockitoBean RaceUseCase race;
     @MockitoBean DuelUseCase duel;
     @MockitoBean com.localagent.arena.service.BenchmarkUseCase benchmarks;
@@ -123,5 +124,34 @@ class RaceHttpTest {
         verify(race, org.mockito.Mockito.timeout(2000)).run(eq("gato"), any(), eq(com.localagent.arena.service.RaceMode.SVG), any());
         verify(race, org.mockito.Mockito.timeout(2000)).run(eq("gato"), any(), eq(com.localagent.arena.service.RaceMode.PIECES), any());
         verify(race, org.mockito.Mockito.timeout(2000)).run(eq("gato"), any(), eq(com.localagent.arena.service.RaceMode.SCENE), any());
+    }
+
+    @Test
+    void laReaccionSeCuentaEnDirectoYSeValidaLaOrden() throws Exception {
+        com.localagent.arena.service.ReactionFinish e2b = new com.localagent.arena.service.ReactionFinish("gemma4:e2b", true, null, "heal", "Curar",
+                false, "La vida ya está completa", true, false, 5000, 30, "jugada: curar");
+        when(reaction.run(eq("¡Cúrate ya!"), eq("trampa-curar"), eq(List.of("gemma4:e2b", "gemma4:e4b")), any())).thenAnswer(inv -> {
+            com.localagent.arena.service.ReactionListener l = inv.getArgument(3);
+            l.started(List.of("gemma4:e2b", "gemma4:e4b"));
+            l.finish(e2b);
+            return new com.localagent.arena.service.ReactionReport("¡Cúrate ya!", "Trampa", "ATACAR o ESCUDO", List.of(e2b), null, "e2b obedeció.");
+        });
+
+        MvcResult started = mvc.perform(post("/api/arena/reaction/stream").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"order\":\"¡Cúrate ya!\",\"situation\":\"trampa-curar\"}")).andExpect(request().asyncStarted()).andReturn();
+        String sent = "";
+        long deadline = System.currentTimeMillis() + 3000;
+        while (System.currentTimeMillis() < deadline) {
+            sent = started.getResponse().getContentAsString();
+            if (sent.contains("event:result") && sent.endsWith("\n\n")) break;
+            Thread.sleep(20);
+        }
+        int start = sent.indexOf("event:start"), finish = sent.indexOf("event:finish"), result = sent.indexOf("event:result");
+        assertTrue(start >= 0 && start < finish && finish < result, sent);
+        assertTrue(sent.contains("\"obeyed\":true") && sent.contains("\"accepted\":false") && sent.contains("\"interpretation\""), sent);
+
+        for (String body : List.of("{\"order\":\"" + "x".repeat(81) + "\"}", "{\"situation\":\"NO VALE!\"}", "{\"order\":\"hola\",\"models\":[\"a\",\"b\",\"c\"]}")) {
+            mvc.perform(post("/api/arena/reaction/stream").contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isBadRequest());
+        }
     }
 }

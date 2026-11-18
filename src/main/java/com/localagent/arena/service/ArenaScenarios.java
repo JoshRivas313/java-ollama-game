@@ -27,8 +27,12 @@ public class ArenaScenarios implements EvaluationScenarioPort {
             saved = store.current().orElse(null);
             preparing = true;
         }
-        long id = store.nextId();
-        Battle battle = switch (scenario == null ? "" : scenario) {
+        store.save(build(store.nextId(), scenario));
+    }
+
+    /** Una batalla nueva en esa situación fija, sin tocar el almacén: la carrera de reacción juega en copias propias. */
+    public static Battle build(long id, String scenario) {
+        return switch (scenario == null ? "" : scenario) {
             // Todo a favor de atacar: la vida está llena, así que curarse sería un error.
             case "gemma-vida-llena" -> Battle.of(id, Side.GEMMA, 100, 30, 100, 30);
             // Vida y energía llenas: curarse, el batido y el botiquín son imposibles; solo quedan jugadas de ataque o el escudo.
@@ -41,7 +45,6 @@ public class ArenaScenarios implements EvaluationScenarioPort {
             case "jugador-casi-vencido" -> Battle.of(id, Side.GEMMA, 10, 30, 100, 30);
             default -> throw new IllegalArgumentException("Escenario desconocido: " + scenario);
         };
-        store.save(battle);
     }
 
     @Override
