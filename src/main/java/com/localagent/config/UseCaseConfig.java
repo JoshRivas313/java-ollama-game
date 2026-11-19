@@ -40,9 +40,6 @@ import com.localagent.image.service.CreateImageUseCaseImpl;
 import com.localagent.image.service.ImageDrawerPort;
 import com.localagent.image.service.ImageJobService;
 import com.localagent.image.service.ImageJobUseCase;
-import com.localagent.voice.service.SpeechTranscriberPort;
-import com.localagent.voice.service.TranscribeAudioUseCase;
-import com.localagent.voice.service.TranscribeAudioUseCaseImpl;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
@@ -86,12 +83,6 @@ public class UseCaseConfig {
     @Bean
     AskAgentUseCase askAgentUseCase(AiModelPort model, AgentTracePort trace, ModelPolicy modelPolicy, ModelGate gate) {
         return new AskAgentUseCaseImpl(model, trace, modelPolicy, gate);
-    }
-
-    /** Sin transacción a propósito: no toca la base y no debe retener la única conexión mientras espera al modelo. */
-    @Bean
-    TranscribeAudioUseCase transcribeAudioUseCase(SpeechTranscriberPort transcriber, ModelPolicy modelPolicy, ModelGate gate) {
-        return new TranscribeAudioUseCaseImpl(transcriber, modelPolicy, gate);
     }
 
     /** Sin transacción a propósito: no toca la base y no debe retener la única conexión mientras espera al modelo. */

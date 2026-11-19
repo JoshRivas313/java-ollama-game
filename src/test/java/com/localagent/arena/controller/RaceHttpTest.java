@@ -54,7 +54,6 @@ class RaceHttpTest {
     @MockitoBean EvaluateAgentUseCase evaluateAgent;
     @MockitoBean com.localagent.image.service.CreateImageUseCase createImage;
     @MockitoBean com.localagent.image.service.ImageJobUseCase imageJobs;
-    @MockitoBean com.localagent.voice.service.TranscribeAudioUseCase transcribeAudio;
 
     private static final String SVG = "<svg xmlns=\"http://www.w3.org/2000/svg\"><circle cx=\"5\" cy=\"5\" r=\"2\"/></svg>";
 

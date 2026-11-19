@@ -60,7 +60,6 @@ class ArenaHttpTest {
     @MockitoBean EvaluateAgentUseCase evaluateAgent;
     @MockitoBean com.localagent.image.service.CreateImageUseCase createImage;
     @MockitoBean com.localagent.image.service.ImageJobUseCase imageJobs;
-    @MockitoBean com.localagent.voice.service.TranscribeAudioUseCase transcribeAudio;
 
     private static BattleView view(String turn, int playerHp, int gemmaHp) {
         return new BattleView(1, "IN_PROGRESS", turn, 1, new FighterView("Tú", playerHp, 100, 30, 50, false, java.util.Map.of()),

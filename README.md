@@ -131,7 +131,7 @@ Documentación interactiva en `/swagger-ui/index.html`.
 | `POST /api/agent/evaluate` | evalúa la elección de herramientas: casos propios o los 7 por defecto, `models`, `runs` (1–5) |
 | `GET /api/agent/evaluate/cases` | los casos por defecto, con su escenario |
 | `GET /api/agent/status` | estado del modelo local |
-| `POST /api/voice/transcribe`, `POST /api/images/jobs` … | extras (voz y dibujo) sin pantalla: ver Swagger |
+| `POST /api/images/jobs` … | dibujo del avatar (lo usa la pantalla de crear tu luchador): ver Swagger |
 
 ### El turno de Gemma, paso a paso
 
@@ -179,7 +179,7 @@ Gemma (Ollama) ◄─ Spring AI ◄─ tools ┘                │
 |---|---|
 | `arena` | el juego: `model` (reglas), `service` (casos de uso), `tools` (lo que ve Gemma), `controller`, `repository`, `ai` |
 | `agent` | el agente genérico: preguntar, traza, evaluación con veredictos |
-| `image`, `voice` | extras: dibujo SVG y transcripción de voz (solo API) |
+| `image` | dibujo del avatar y el sanitizador de SVG que protege lo que dibujan las carreras |
 | `common` | lo compartido: turno único del modelo, política de modelos, errores |
 | `config` | cableado: **qué herramientas ve el modelo** está en `AiConfig` (una línea) |
 
@@ -209,7 +209,6 @@ El modelo se simula en las pruebas, así que no necesitan Ollama. Para medir al 
 - **Una batalla a la vez** y sin autenticación: la API solo escucha en `127.0.0.1`. Para exponerla en red hay que añadir antes
   Spring Security.
 - Los resultados de las mediciones son de **pocas repeticiones** (3 por caso): orientativos, no estadísticos.
-- Los extras (voz y dibujo) no tienen pantalla en esta versión; se usan por API.
 
 ## Licencia
 

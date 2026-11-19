@@ -12,7 +12,6 @@ import com.localagent.common.service.ModelBusyException;
 import com.localagent.agent.service.AskAgentUseCase;
 import com.localagent.image.service.CreateImageUseCase;
 import com.localagent.agent.service.EvaluateAgentUseCase;
-import com.localagent.voice.service.TranscribeAudioUseCase;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -50,7 +49,6 @@ class AgentStreamHttpTest {
     @MockitoBean EvaluateAgentUseCase evaluateAgent;
     @MockitoBean CreateImageUseCase createImage;
     @MockitoBean com.localagent.image.service.ImageJobUseCase imageJobs;
-    @MockitoBean TranscribeAudioUseCase transcribeAudio;
     @MockitoBean com.localagent.arena.service.BattleUseCase battles;
     @MockitoBean com.localagent.arena.service.GemmaTurnUseCase gemmaTurn;
     @MockitoBean com.localagent.arena.service.BattleSummaryUseCase summaries;

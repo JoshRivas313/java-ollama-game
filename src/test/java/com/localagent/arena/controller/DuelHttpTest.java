@@ -60,7 +60,6 @@ class DuelHttpTest {
     @MockitoBean EvaluateAgentUseCase evaluateAgent;
     @MockitoBean com.localagent.image.service.CreateImageUseCase createImage;
     @MockitoBean com.localagent.image.service.ImageJobUseCase imageJobs;
-    @MockitoBean com.localagent.voice.service.TranscribeAudioUseCase transcribeAudio;
 
     private static DuelRun run(String model, String verdict) {
         return new DuelRun(model, 1, List.of("getBattleState", "heal"), 1, false, null, 5000, 3100, "Me curo.", verdict, List.of("heal: no"), "heal", false, false);

@@ -12,7 +12,6 @@ public enum ErrorCode {
     MISSING_PARAMETER,
     INVALID_PARAMETER,
     UNSUPPORTED_MEDIA_TYPE,
-    PAYLOAD_TOO_LARGE,
 
     // Reglas de negocio
     BATTLE_NOT_FOUND,
