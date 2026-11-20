@@ -5,7 +5,7 @@ import com.localagent.agent.service.AgentTracePort;
 import com.localagent.agent.tools.ToolRunner;
 import com.localagent.arena.model.IllegalMoveException;
 import com.localagent.arena.dto.ActionResult;
-import com.localagent.arena.service.GemmaActionsUseCase;
+import com.localagent.arena.service.GemmaActionsService;
 import com.localagent.arena.dto.GemmaState;
 import org.junit.jupiter.api.Test;
 
@@ -39,7 +39,7 @@ class ArenaToolsTest {
 
     private final ActionResult result = new ActionResult("Gemma usa Golpe: 15 de daño a Tú", 100, 85, false);
 
-    private final GemmaActionsUseCase actions = new GemmaActionsUseCase() {
+    private final GemmaActionsService actions = new GemmaActionsService() {
         public GemmaState state() { calls.add("state"); return null; }
         public ActionResult attack(String move) { calls.add("attack:" + move); return result; }
         public ActionResult heal() { calls.add("heal"); throw new IllegalMoveException("La vida ya está completa (100/100): curar no sirve de nada"); }

@@ -1,6 +1,6 @@
 package com.localagent.arena.service;
 
-import com.localagent.image.service.SvgSanitizer;
+import com.localagent.image.model.SvgSanitizer;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.localagent.arena.model.CharacterSheet;
 import com.localagent.arena.model.PieceCatalog;
 import com.localagent.arena.model.CharacterCatalog;
+import com.localagent.arena.service.impl.CharacterRenderer;
 
 /** El catálogo, la lectura de lo que elige el modelo y el dibujo que Java compone con eso. */
 class CharacterPartsTest {

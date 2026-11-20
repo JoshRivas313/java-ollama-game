@@ -6,7 +6,9 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import com.localagent.common.model.ModelNotAllowedException;
+import com.localagent.common.model.ModelPolicy;
 
 class ModelPolicyTest {
 

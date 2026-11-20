@@ -2,8 +2,8 @@ package com.localagent.image.ai;
 
 import com.localagent.agent.model.AgentOptions;
 import com.localagent.agent.model.ModelReply;
-import com.localagent.agent.service.AgentExecutionException;
-import com.localagent.common.service.ModelUnavailableException;
+import com.localagent.agent.model.AgentExecutionException;
+import com.localagent.common.model.ModelUnavailableException;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.ai.chat.client.ChatClient;

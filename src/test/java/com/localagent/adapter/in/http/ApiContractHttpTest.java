@@ -2,11 +2,11 @@ package com.localagent.adapter.in.http;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import org.mockito.ArgumentCaptor;
-import com.localagent.common.service.PageResult;
-import com.localagent.common.service.PageQuery;
+import com.localagent.common.model.PageResult;
+import com.localagent.common.model.PageQuery;
 import com.localagent.config.JsonConfig;
-import com.localagent.agent.service.AskAgentUseCase;
-import com.localagent.agent.service.EvaluateAgentUseCase;
+import com.localagent.agent.service.AskAgentService;
+import com.localagent.agent.service.EvaluateAgentService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -41,18 +41,18 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class ApiContractHttpTest {
 
     @Autowired MockMvc mvc;
-    @MockitoBean com.localagent.arena.service.ReactionUseCase reaction;
-    @MockitoBean AskAgentUseCase askAgent;
+    @MockitoBean com.localagent.arena.service.ReactionService reaction;
+    @MockitoBean AskAgentService askAgent;
     @MockitoBean com.localagent.common.service.CostEstimator costEstimator;
-    @MockitoBean EvaluateAgentUseCase evaluateAgent;
-    @MockitoBean com.localagent.image.service.CreateImageUseCase createImage;
-    @MockitoBean com.localagent.image.service.ImageJobUseCase imageJobs;
-    @MockitoBean com.localagent.arena.service.BattleUseCase battles;
-    @MockitoBean com.localagent.arena.service.GemmaTurnUseCase gemmaTurn;
-    @MockitoBean com.localagent.arena.service.BattleSummaryUseCase summaries;
-    @MockitoBean com.localagent.arena.service.DuelUseCase duel;
-    @MockitoBean com.localagent.arena.service.BenchmarkUseCase benchmarks;
-    @MockitoBean com.localagent.arena.service.RaceUseCase race;
+    @MockitoBean EvaluateAgentService evaluateAgent;
+    @MockitoBean com.localagent.image.service.CreateImageService createImage;
+    @MockitoBean com.localagent.image.service.ImageJobService imageJobs;
+    @MockitoBean com.localagent.arena.service.BattleService battles;
+    @MockitoBean com.localagent.arena.service.GemmaTurnService gemmaTurn;
+    @MockitoBean com.localagent.arena.service.BattleSummaryService summaries;
+    @MockitoBean com.localagent.arena.service.DuelService duel;
+    @MockitoBean com.localagent.arena.service.BenchmarkService benchmarks;
+    @MockitoBean com.localagent.arena.service.RaceService race;
     @MockitoBean com.localagent.arena.service.ToolCatalogPort toolCatalog;
 
     private ResultActions postJson(String path, String json) throws Exception {
@@ -146,14 +146,14 @@ class ApiContractHttpTest {
     @Test
     void unModeloNoPermitidoEsUn422ConSuCodigoYLaListaDeLosPermitidos() throws Exception {
         when(askAgent.ask(any(), any())).thenThrow(
-                new com.localagent.common.service.ModelNotAllowedException("gemma4:31b", java.util.Set.of("gemma4:e4b")));
+                new com.localagent.common.model.ModelNotAllowedException("gemma4:31b", java.util.Set.of("gemma4:e4b")));
         assertError(postJson("/api/agent/query", "{\"message\":\"hola\",\"model\":\"gemma4:31b\"}"), 422, "MODEL_NOT_ALLOWED")
                 .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("gemma4:e4b")));
     }
 
     @Test
     void unFalloDelAgenteNoFiltraElTextoInternoDelProveedor() throws Exception {
-        when(askAgent.ask(any(), any())).thenThrow(new com.localagent.agent.service.AgentExecutionException(
+        when(askAgent.ask(any(), any())).thenThrow(new com.localagent.agent.model.AgentExecutionException(
                 "Error al ejecutar el modelo", new IllegalStateException("HTTP 500 - {\"error\":\"clave interna abc123\"}")));
         assertError(postJson("/api/agent/query", "{\"message\":\"hola\"}"), 500, "AGENT_EXECUTION_ERROR")
                 .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("abc123"))))
@@ -164,7 +164,7 @@ class ApiContractHttpTest {
 
     @Test
     void unModeloOcupadoEsUn429ConRetryAfterYSuCodigo() throws Exception {
-        when(askAgent.ask(any(), any())).thenThrow(new com.localagent.common.service.ModelBusyException());
+        when(askAgent.ask(any(), any())).thenThrow(new com.localagent.common.model.ModelBusyException());
         assertError(postJson("/api/agent/query", "{\"message\":\"hola\"}"), 429, "MODEL_BUSY")
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().string("Retry-After", "5"));
     }
@@ -224,7 +224,7 @@ class ApiContractHttpTest {
                 com.localagent.agent.model.AgentIntent.QUERY, "m", null, java.util.List.of(), 4000, java.util.Map.of(),
                 java.util.List.of(), java.util.List.of(), new com.localagent.common.model.TokenUsage(1000, 50)));
         when(costEstimator.estimate(any(), org.mockito.ArgumentMatchers.anyLong())).thenReturn(java.util.Optional.of(
-                new com.localagent.common.service.CostEstimate("USD", 0.00002, 0.0075)));
+                new com.localagent.common.dto.CostEstimate("USD", 0.00002, 0.0075)));
 
         postJson("/api/agent/query", "{\"message\":\"hola\"}").andExpect(status().isOk())
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.cost.currency").value("USD"))
@@ -298,15 +298,15 @@ class ApiContractHttpTest {
                 .when(createImage).create(any(), any());
         assertError(postJson("/api/images/create", "{\"prompt\":\"x\"}"), 422, "BUSINESS_RULE_VIOLATION");
 
-        org.mockito.Mockito.doThrow(new com.localagent.common.service.ModelUnavailableException("Ollama apagado", null))
+        org.mockito.Mockito.doThrow(new com.localagent.common.model.ModelUnavailableException("Ollama apagado", null))
                 .when(createImage).create(any(), any());
         assertError(postJson("/api/images/create", "{\"prompt\":\"x\"}"), 503, "MODEL_UNAVAILABLE");
 
-        org.mockito.Mockito.doThrow(new com.localagent.common.service.ModelBusyException())
+        org.mockito.Mockito.doThrow(new com.localagent.common.model.ModelBusyException())
                 .when(createImage).create(any(), any());
         assertError(postJson("/api/images/create", "{\"prompt\":\"x\"}"), 429, "MODEL_BUSY");
 
-        org.mockito.Mockito.doThrow(new com.localagent.agent.service.AgentExecutionException("Error al ejecutar el modelo 'm'", null))
+        org.mockito.Mockito.doThrow(new com.localagent.agent.model.AgentExecutionException("Error al ejecutar el modelo 'm'", null))
                 .when(createImage).create(any(), any());
         assertError(postJson("/api/images/create", "{\"prompt\":\"x\"}"), 500, "AGENT_EXECUTION_ERROR");
     }
@@ -342,7 +342,7 @@ class ApiContractHttpTest {
     @Test
     void unDibujoFallidoTraeElMismoErrorDeSiempreConSuEstado() throws Exception {
         when(imageJobs.find("abc")).thenReturn(java.util.Optional.of(new com.localagent.image.model.ImageJob("abc",
-                com.localagent.image.model.ImageJob.Status.FAILED, 10, null, new com.localagent.common.service.ModelBusyException())));
+                com.localagent.image.model.ImageJob.Status.FAILED, 10, null, new com.localagent.common.model.ModelBusyException())));
 
         mvc.perform(get("/api/images/jobs/abc")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("FAILED"))

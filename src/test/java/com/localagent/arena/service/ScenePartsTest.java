@@ -1,11 +1,11 @@
 package com.localagent.arena.service;
 
-import com.localagent.arena.service.impl.RaceUseCaseImpl;
+import com.localagent.arena.service.impl.RaceServiceImpl;
 
 import com.localagent.agent.model.ModelReply;
 import com.localagent.common.service.ModelGate;
-import com.localagent.common.service.ModelPolicy;
-import com.localagent.image.service.SvgSanitizer;
+import com.localagent.common.model.ModelPolicy;
+import com.localagent.image.model.SvgSanitizer;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
@@ -22,6 +22,8 @@ import com.localagent.arena.model.PieceCatalog;
 import com.localagent.arena.model.RaceMode;
 import com.localagent.arena.model.CharacterCatalog;
 import com.localagent.arena.model.SceneCatalog;
+import com.localagent.arena.service.impl.CharacterRenderer;
+import com.localagent.common.service.impl.ModelGateImpl;
 
 /** El catálogo de lugares: cada pieza se dibuja limpia y la carrera en modo lugar funciona igual que la de personajes. */
 class ScenePartsTest {
@@ -84,8 +86,8 @@ class ScenePartsTest {
             onText.accept(reply);
             return new ModelReply(reply, null, options.model());
         };
-        RaceUseCase uc = new RaceUseCaseImpl((d, o, s, t) -> { throw new IllegalStateException("no se usa"); }, designer,
-                new ModelPolicy(Set.of("a", "b")), new ModelGate(1, Duration.ofMillis(50)));
+        RaceService uc = new RaceServiceImpl((d, o, s, t) -> { throw new IllegalStateException("no se usa"); }, designer,
+                new ModelPolicy(Set.of("a", "b")), new ModelGateImpl(1, Duration.ofMillis(50)));
 
         RaceReport r = uc.run("La ciudad de Ayacucho", List.of("a", "b"), RaceMode.SCENE, RaceListener.NONE);
 

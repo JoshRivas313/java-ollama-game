@@ -4,7 +4,7 @@ import com.localagent.arena.dto.ReactionRequest;
 import com.localagent.arena.dto.ReactionFinish;
 import com.localagent.arena.service.ReactionListener;
 import com.localagent.arena.dto.ReactionReport;
-import com.localagent.arena.service.ReactionUseCase;
+import com.localagent.arena.service.ReactionService;
 import com.localagent.common.controller.SseRunner;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -26,10 +26,10 @@ public class ReactionHttpAdapter {
     private static final long STREAM_TIMEOUT_MS = 600_000;
     static final List<String> DEFAULT_MODELS = List.of("gemma4:e2b", "gemma4:e4b");
 
-    private final ReactionUseCase reaction;
+    private final ReactionService reaction;
     private final SseRunner sse;
 
-    public ReactionHttpAdapter(ReactionUseCase reaction, SseRunner sse) {
+    public ReactionHttpAdapter(ReactionService reaction, SseRunner sse) {
         this.reaction = reaction;
         this.sse = sse;
     }

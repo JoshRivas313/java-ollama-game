@@ -1,18 +1,18 @@
 package com.localagent.arena.controller;
 
-import com.localagent.agent.service.AskAgentUseCase;
-import com.localagent.agent.service.EvaluateAgentUseCase;
+import com.localagent.agent.service.AskAgentService;
+import com.localagent.agent.service.EvaluateAgentService;
 import com.localagent.agent.model.Progress;
 import com.localagent.arena.model.IllegalMoveException;
-import com.localagent.arena.service.BattleSummaryUseCase;
-import com.localagent.arena.service.BattleUseCase;
+import com.localagent.arena.service.BattleSummaryService;
+import com.localagent.arena.service.BattleService;
 import com.localagent.arena.service.DuelListener;
 import com.localagent.arena.dto.DuelReport;
 import com.localagent.arena.model.DuelRun;
 import com.localagent.arena.model.DuelSituation;
 import com.localagent.arena.dto.DuelSummary;
-import com.localagent.arena.service.DuelUseCase;
-import com.localagent.arena.service.GemmaTurnUseCase;
+import com.localagent.arena.service.DuelService;
+import com.localagent.arena.service.GemmaTurnService;
 import com.localagent.arena.service.ToolCatalogPort;
 import com.localagent.arena.dto.ToolInfo;
 import com.localagent.common.service.CostEstimator;
@@ -47,19 +47,19 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class DuelHttpTest {
 
     @Autowired MockMvc mvc;
-    @MockitoBean com.localagent.arena.service.ReactionUseCase reaction;
-    @MockitoBean DuelUseCase duel;
-    @MockitoBean com.localagent.arena.service.BenchmarkUseCase benchmarks;
-    @MockitoBean com.localagent.arena.service.RaceUseCase race;
+    @MockitoBean com.localagent.arena.service.ReactionService reaction;
+    @MockitoBean DuelService duel;
+    @MockitoBean com.localagent.arena.service.BenchmarkService benchmarks;
+    @MockitoBean com.localagent.arena.service.RaceService race;
     @MockitoBean ToolCatalogPort catalog;
-    @MockitoBean BattleUseCase battles;
-    @MockitoBean GemmaTurnUseCase gemmaTurn;
-    @MockitoBean BattleSummaryUseCase summaries;
+    @MockitoBean BattleService battles;
+    @MockitoBean GemmaTurnService gemmaTurn;
+    @MockitoBean BattleSummaryService summaries;
     @MockitoBean CostEstimator costEstimator;
-    @MockitoBean AskAgentUseCase askAgent;
-    @MockitoBean EvaluateAgentUseCase evaluateAgent;
-    @MockitoBean com.localagent.image.service.CreateImageUseCase createImage;
-    @MockitoBean com.localagent.image.service.ImageJobUseCase imageJobs;
+    @MockitoBean AskAgentService askAgent;
+    @MockitoBean EvaluateAgentService evaluateAgent;
+    @MockitoBean com.localagent.image.service.CreateImageService createImage;
+    @MockitoBean com.localagent.image.service.ImageJobService imageJobs;
 
     private static DuelRun run(String model, String verdict) {
         return new DuelRun(model, 1, List.of("getBattleState", "heal"), 1, false, null, 5000, 3100, "Me curo.", verdict, List.of("heal: no"), "heal", false, false);

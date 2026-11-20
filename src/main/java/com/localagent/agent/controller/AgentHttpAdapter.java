@@ -15,8 +15,8 @@ import com.localagent.agent.model.AgentResult;
 import com.localagent.agent.dto.EvaluationCase;
 import com.localagent.agent.dto.EvaluationReport;
 import com.localagent.agent.dto.ModelStatus;
-import com.localagent.agent.service.AskAgentUseCase;
-import com.localagent.agent.service.EvaluateAgentUseCase;
+import com.localagent.agent.service.AskAgentService;
+import com.localagent.agent.service.EvaluateAgentService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -41,12 +41,12 @@ public class AgentHttpAdapter {
     /** El modelo local puede tardar minutos; coincide con el margen de lectura hacia Ollama. */
     private static final long STREAM_TIMEOUT_MS = 600_000;
 
-    private final AskAgentUseCase askAgent;
-    private final EvaluateAgentUseCase evaluateAgent;
+    private final AskAgentService askAgent;
+    private final EvaluateAgentService evaluateAgent;
     private final CostEstimator costs;
     private final SseRunner sse;
 
-    public AgentHttpAdapter(AskAgentUseCase askAgent, EvaluateAgentUseCase evaluateAgent, CostEstimator costs,
+    public AgentHttpAdapter(AskAgentService askAgent, EvaluateAgentService evaluateAgent, CostEstimator costs,
                             SseRunner sse) {
         this.askAgent = askAgent;
         this.evaluateAgent = evaluateAgent;

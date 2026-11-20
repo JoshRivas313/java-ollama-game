@@ -13,18 +13,20 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import com.localagent.common.model.ModelBusyException;
+import com.localagent.common.service.impl.ModelGateImpl;
 
 /** Un modelo local atiende una consulta cada vez (hallazgo de concurrencia de la auditoría y del QA). */
 class ModelGateTest {
 
     @Test
     void ejecutaLaAccionYDevuelveSuResultado() {
-        assertEquals("ok", new ModelGate(1, Duration.ZERO).run(() -> "ok"));
+        assertEquals("ok", new ModelGateImpl(1, Duration.ZERO).run(() -> "ok"));
     }
 
     @Test
     void laSegundaConsultaSimultaneaSeRechazaEnLugarDeEncolarse() throws Exception {
-        ModelGate gate = new ModelGate(1, Duration.ofMillis(100));
+        ModelGate gate = new ModelGateImpl(1, Duration.ofMillis(100));
         CountDownLatch inside = new CountDownLatch(1);
         CountDownLatch release = new CountDownLatch(1);
         ExecutorService pool = Executors.newFixedThreadPool(2);
@@ -51,7 +53,7 @@ class ModelGateTest {
 
     @Test
     void elTurnoSeLiberaAunqueLaAccionFalle() {
-        ModelGate gate = new ModelGate(1, Duration.ZERO);
+        ModelGate gate = new ModelGateImpl(1, Duration.ZERO);
 
         assertThrows(IllegalStateException.class, () -> gate.run(() -> { throw new IllegalStateException("fallo del modelo"); }));
 
@@ -60,7 +62,7 @@ class ModelGateTest {
 
     @Test
     void conVariosTurnosPermiteEsaCantidadDeConsultasEnParaleloYNoMas() throws Exception {
-        ModelGate gate = new ModelGate(2, Duration.ofMillis(50));
+        ModelGate gate = new ModelGateImpl(2, Duration.ofMillis(50));
         AtomicInteger running = new AtomicInteger();
         AtomicInteger maxSeen = new AtomicInteger();
         CountDownLatch twoInside = new CountDownLatch(2);
@@ -87,9 +89,9 @@ class ModelGateTest {
 
     @Test
     void unaConfiguracionInvalidaFallaAlConstruir() {
-        assertThrows(IllegalArgumentException.class, () -> new ModelGate(0, Duration.ZERO));
-        assertThrows(IllegalArgumentException.class, () -> new ModelGate(1, Duration.ofSeconds(-1)));
-        assertThrows(IllegalArgumentException.class, () -> new ModelGate(1, null));
+        assertThrows(IllegalArgumentException.class, () -> new ModelGateImpl(0, Duration.ZERO));
+        assertThrows(IllegalArgumentException.class, () -> new ModelGateImpl(1, Duration.ofSeconds(-1)));
+        assertThrows(IllegalArgumentException.class, () -> new ModelGateImpl(1, null));
     }
 
     private static void await(CountDownLatch latch) {

@@ -11,8 +11,8 @@ import com.localagent.image.dto.ImageResponse;
 import com.localagent.common.service.CostEstimator;
 import com.localagent.agent.model.AgentOptions;
 import com.localagent.image.model.ImageJob;
-import com.localagent.image.service.CreateImageUseCase;
-import com.localagent.image.service.ImageJobUseCase;
+import com.localagent.image.service.CreateImageService;
+import com.localagent.image.service.ImageJobService;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -29,12 +29,12 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/images")
 public class ImageHttpAdapter {
 
-    private final CreateImageUseCase createImage;
-    private final ImageJobUseCase jobs;
+    private final CreateImageService createImage;
+    private final ImageJobService jobs;
     private final CostEstimator costs;
     private final GlobalExceptionHandler errors;
 
-    public ImageHttpAdapter(CreateImageUseCase createImage, ImageJobUseCase jobs, CostEstimator costs, GlobalExceptionHandler errors) {
+    public ImageHttpAdapter(CreateImageService createImage, ImageJobService jobs, CostEstimator costs, GlobalExceptionHandler errors) {
         this.createImage = createImage;
         this.jobs = jobs;
         this.costs = costs;

@@ -1,7 +1,7 @@
 package com.localagent.image.service;
 
 import com.localagent.agent.model.AgentOptions;
-import com.localagent.common.service.ModelBusyException;
+import com.localagent.common.model.ModelBusyException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -17,9 +17,10 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.localagent.image.dto.CreatedImage;
 import com.localagent.image.model.ImageJob;
+import com.localagent.image.service.impl.ImageJobServiceImpl;
 
 /** Los dibujos en segundo plano: el id llega enseguida y el resultado, el error o la cancelación se consultan después. */
 class ImageJobServiceTest {
@@ -33,7 +34,7 @@ class ImageJobServiceTest {
     }
 
     /** Un dibujante que espera la señal {@code release} antes de terminar, para observar el trabajo en curso. */
-    private static final class Gated implements CreateImageUseCase {
+    private static final class Gated implements CreateImageService {
         final CountDownLatch started = new CountDownLatch(1);
         final CountDownLatch release = new CountDownLatch(1);
         final RuntimeException failure;
@@ -54,7 +55,7 @@ class ImageJobServiceTest {
         }
     }
 
-    private static ImageJob waitUntilFinished(ImageJobService jobs, String id) throws Exception {
+    private static ImageJob waitUntilFinished(ImageJobServiceImpl jobs, String id) throws Exception {
         long deadline = System.currentTimeMillis() + 3000;
         while (System.currentTimeMillis() < deadline) {
             ImageJob j = jobs.find(id).orElseThrow();
@@ -67,7 +68,7 @@ class ImageJobServiceTest {
     @Test
     void devuelveElIdSinEsperarAlModeloYElTrabajoQuedaEnCursoHastaQueTermina() throws Exception {
         Gated drawer = new Gated(null);
-        ImageJobService jobs = new ImageJobService(drawer, executor, 5);
+        ImageJobServiceImpl jobs = new ImageJobServiceImpl(drawer, executor, 5);
 
         String id = jobs.start("un sol", AgentOptions.defaults());
 
@@ -86,7 +87,7 @@ class ImageJobServiceTest {
     @Test
     void siElDibujoFallaElTrabajoGuardaLaCausaParaMostrarlaConSuMismoError() throws Exception {
         Gated drawer = new Gated(new ModelBusyException());
-        ImageJobService jobs = new ImageJobService(drawer, executor, 5);
+        ImageJobServiceImpl jobs = new ImageJobServiceImpl(drawer, executor, 5);
 
         String id = jobs.start("un sol", AgentOptions.defaults());
         drawer.release.countDown();
@@ -100,7 +101,7 @@ class ImageJobServiceTest {
     @Test
     void cancelarDejaElTrabajoCanceladoYLoQueElModeloTermineDespuesSeDescarta() throws Exception {
         Gated drawer = new Gated(null);
-        ImageJobService jobs = new ImageJobService(drawer, executor, 5);
+        ImageJobServiceImpl jobs = new ImageJobServiceImpl(drawer, executor, 5);
         String id = jobs.start("un sol", AgentOptions.defaults());
         assertTrue(drawer.started.await(2, TimeUnit.SECONDS));
 
@@ -117,7 +118,7 @@ class ImageJobServiceTest {
     @Test
     void noSePuedeCancelarLoQueYaTerminoNiLoQueNoExiste() throws Exception {
         Gated drawer = new Gated(null);
-        ImageJobService jobs = new ImageJobService(drawer, executor, 5);
+        ImageJobServiceImpl jobs = new ImageJobServiceImpl(drawer, executor, 5);
         String id = jobs.start("un sol", AgentOptions.defaults());
         drawer.release.countDown();
         waitUntilFinished(jobs, id);
@@ -131,13 +132,13 @@ class ImageJobServiceTest {
     void alLlegarAlTopeSeOlvidaElTerminadoMasAntiguoYNuncaUnoEnCurso() throws Exception {
         AtomicInteger calls = new AtomicInteger();
         CountDownLatch holdThird = new CountDownLatch(1);
-        CreateImageUseCase drawer = (d, o) -> {
+        CreateImageService drawer = (d, o) -> {
             if (calls.incrementAndGet() == 3) {
                 try { holdThird.await(5, TimeUnit.SECONDS); } catch (InterruptedException ignored) { }
             }
             return IMAGE;
         };
-        ImageJobService jobs = new ImageJobService(drawer, executor, 2);
+        ImageJobServiceImpl jobs = new ImageJobServiceImpl(drawer, executor, 2);
 
         String first = jobs.start("a", AgentOptions.defaults());
         waitUntilFinished(jobs, first);
@@ -158,12 +159,12 @@ class ImageJobServiceTest {
 
     @Test
     void unTopeInvalidoSeRechaza() {
-        assertThrows(IllegalArgumentException.class, () -> new ImageJobService((d, o) -> IMAGE, executor, 0));
+        assertThrows(IllegalArgumentException.class, () -> new ImageJobServiceImpl((d, o) -> IMAGE, executor, 0));
     }
 
     @Test
     void noAceptaMasTrabajosSiTodosLosHuecosEstanOcupados() {
-        var jobs = new ImageJobService((d, o) -> IMAGE, task -> { }, 2);
+        var jobs = new ImageJobServiceImpl((d, o) -> IMAGE, task -> { }, 2);
         String first = jobs.start("a", AgentOptions.defaults());
         String second = jobs.start("b", AgentOptions.defaults());
         assertThrows(ModelBusyException.class, () -> jobs.start("c", AgentOptions.defaults()));
@@ -174,7 +175,7 @@ class ImageJobServiceTest {
     @Test
     void unaTareaRechazadaPorElEjecutorNoConsumeLaCapacidad() {
         AtomicInteger submitted = new AtomicInteger();
-        var jobs = new ImageJobService((d, o) -> IMAGE, task -> {
+        var jobs = new ImageJobServiceImpl((d, o) -> IMAGE, task -> {
             if (submitted.getAndIncrement() == 0) throw new java.util.concurrent.RejectedExecutionException();
         }, 1);
         assertThrows(java.util.concurrent.RejectedExecutionException.class, () -> jobs.start("a", AgentOptions.defaults()));

@@ -2,19 +2,19 @@ package com.localagent.arena.controller;
 
 import com.localagent.agent.model.AgentIntent;
 import com.localagent.agent.model.AgentResult;
-import com.localagent.agent.service.AskAgentUseCase;
-import com.localagent.agent.service.EvaluateAgentUseCase;
+import com.localagent.agent.service.AskAgentService;
+import com.localagent.agent.service.EvaluateAgentService;
 import com.localagent.agent.model.Progress;
 import com.localagent.agent.service.ProgressListener;
 import com.localagent.arena.model.BattleNotFoundException;
 import com.localagent.arena.model.IllegalMoveException;
 import com.localagent.arena.dto.BattleSummary;
-import com.localagent.arena.service.BattleSummaryUseCase;
-import com.localagent.arena.service.BattleUseCase;
+import com.localagent.arena.service.BattleSummaryService;
+import com.localagent.arena.service.BattleService;
 import com.localagent.arena.dto.BattleView;
 import com.localagent.arena.dto.FighterView;
 import com.localagent.arena.dto.GemmaTurn;
-import com.localagent.arena.service.GemmaTurnUseCase;
+import com.localagent.arena.service.GemmaTurnService;
 import com.localagent.arena.dto.Scoreboard;
 import com.localagent.common.service.CostEstimator;
 import com.localagent.config.JsonConfig;
@@ -47,19 +47,19 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class ArenaHttpTest {
 
     @Autowired MockMvc mvc;
-    @MockitoBean com.localagent.arena.service.ReactionUseCase reaction;
-    @MockitoBean BattleUseCase battles;
-    @MockitoBean GemmaTurnUseCase gemmaTurn;
-    @MockitoBean BattleSummaryUseCase summaries;
-    @MockitoBean com.localagent.arena.service.DuelUseCase duel;
-    @MockitoBean com.localagent.arena.service.BenchmarkUseCase benchmarks;
-    @MockitoBean com.localagent.arena.service.RaceUseCase race;
+    @MockitoBean com.localagent.arena.service.ReactionService reaction;
+    @MockitoBean BattleService battles;
+    @MockitoBean GemmaTurnService gemmaTurn;
+    @MockitoBean BattleSummaryService summaries;
+    @MockitoBean com.localagent.arena.service.DuelService duel;
+    @MockitoBean com.localagent.arena.service.BenchmarkService benchmarks;
+    @MockitoBean com.localagent.arena.service.RaceService race;
     @MockitoBean com.localagent.arena.service.ToolCatalogPort toolCatalog;
     @MockitoBean CostEstimator costEstimator;
-    @MockitoBean AskAgentUseCase askAgent;
-    @MockitoBean EvaluateAgentUseCase evaluateAgent;
-    @MockitoBean com.localagent.image.service.CreateImageUseCase createImage;
-    @MockitoBean com.localagent.image.service.ImageJobUseCase imageJobs;
+    @MockitoBean AskAgentService askAgent;
+    @MockitoBean EvaluateAgentService evaluateAgent;
+    @MockitoBean com.localagent.image.service.CreateImageService createImage;
+    @MockitoBean com.localagent.image.service.ImageJobService imageJobs;
 
     private static BattleView view(String turn, int playerHp, int gemmaHp) {
         return new BattleView(1, "IN_PROGRESS", turn, 1, new FighterView("Tú", playerHp, 100, 30, 50, false, java.util.Map.of()),

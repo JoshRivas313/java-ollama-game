@@ -6,7 +6,7 @@ import com.localagent.arena.service.RaceListener;
 import com.localagent.arena.model.RaceMode;
 import com.localagent.arena.dto.RaceReport;
 import com.localagent.arena.dto.RaceUpdate;
-import com.localagent.arena.service.RaceUseCase;
+import com.localagent.arena.service.RaceService;
 import com.localagent.common.controller.SseRunner;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -28,10 +28,10 @@ public class RaceHttpAdapter {
     private static final long STREAM_TIMEOUT_MS = 1_800_000;
     static final List<String> DEFAULT_MODELS = List.of("gemma4:e2b", "gemma4:e4b");
 
-    private final RaceUseCase race;
+    private final RaceService race;
     private final SseRunner sse;
 
-    public RaceHttpAdapter(RaceUseCase race, SseRunner sse) {
+    public RaceHttpAdapter(RaceService race, SseRunner sse) {
         this.race = race;
         this.sse = sse;
     }

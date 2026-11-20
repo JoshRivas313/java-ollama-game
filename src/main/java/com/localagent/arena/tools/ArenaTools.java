@@ -1,7 +1,7 @@
 package com.localagent.arena.tools;
 
 import com.localagent.agent.tools.ToolRunner;
-import com.localagent.arena.service.GemmaActionsUseCase;
+import com.localagent.arena.service.GemmaActionsService;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
 import org.springframework.stereotype.Component;
@@ -14,10 +14,10 @@ import org.springframework.stereotype.Component;
 @Component
 public class ArenaTools {
 
-    private final GemmaActionsUseCase actions;
+    private final GemmaActionsService actions;
     private final ToolRunner runner;
 
-    ArenaTools(GemmaActionsUseCase actions, ToolRunner runner) {
+    ArenaTools(GemmaActionsService actions, ToolRunner runner) {
         this.actions = actions;
         this.runner = runner;
     }

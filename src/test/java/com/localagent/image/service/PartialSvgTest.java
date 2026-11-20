@@ -3,7 +3,9 @@ package com.localagent.image.service;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import com.localagent.image.model.PartialSvg;
+import com.localagent.image.model.SvgSanitizer;
 
 /** Lo que el modelo lleva escrito a medias se convierte en un SVG completo que se puede reconstruir. */
 class PartialSvgTest {

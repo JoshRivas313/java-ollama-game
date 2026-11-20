@@ -1,6 +1,6 @@
 package com.localagent.image.dto;
 
-import com.localagent.image.service.impl.CreateImageUseCaseImpl;
+import com.localagent.image.service.impl.CreateImageServiceImpl;
 
 import com.localagent.agent.dto.AgentQueryRequest;
 
@@ -14,7 +14,7 @@ import jakarta.validation.constraints.Size;
 public record CreateImageRequest(
         @Schema(description = "Qué dibujar; el modelo hace un dibujo vectorial sencillo, no una foto", example = "Un paisaje de montañas andinas con un sol al atardecer")
         @NotBlank(message = "prompt es obligatorio")
-        @Size(max = CreateImageUseCaseImpl.MAX_DESCRIPTION, message = "prompt admite como máximo 300 caracteres") String prompt,
+        @Size(max = CreateImageServiceImpl.MAX_DESCRIPTION, message = "prompt admite como máximo 300 caracteres") String prompt,
 
         @Schema(description = "Modelo a usar; si se omite, el configurado", example = "gemma4:e2b", nullable = true)
         @Size(max = 64, message = "el nombre del modelo es demasiado largo")

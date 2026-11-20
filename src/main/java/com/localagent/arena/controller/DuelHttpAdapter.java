@@ -2,12 +2,12 @@ package com.localagent.arena.controller;
 
 import com.localagent.arena.dto.DuelRequest;
 import com.localagent.arena.dto.BenchmarkReport;
-import com.localagent.arena.service.BenchmarkUseCase;
+import com.localagent.arena.service.BenchmarkService;
 import com.localagent.arena.service.DuelListener;
 import com.localagent.arena.dto.DuelReport;
 import com.localagent.arena.model.DuelRun;
 import com.localagent.arena.model.DuelSituation;
-import com.localagent.arena.service.DuelUseCase;
+import com.localagent.arena.service.DuelService;
 import com.localagent.arena.service.ToolCatalogPort;
 import com.localagent.arena.dto.ToolInfo;
 import com.localagent.agent.model.Progress;
@@ -34,12 +34,12 @@ public class DuelHttpAdapter {
     private static final long STREAM_TIMEOUT_MS = 1_800_000;
     static final List<String> DEFAULT_MODELS = List.of("gemma4:e2b", "gemma4:e4b");
 
-    private final DuelUseCase duel;
-    private final BenchmarkUseCase benchmarks;
+    private final DuelService duel;
+    private final BenchmarkService benchmarks;
     private final ToolCatalogPort catalog;
     private final SseRunner sse;
 
-    public DuelHttpAdapter(DuelUseCase duel, BenchmarkUseCase benchmarks, ToolCatalogPort catalog, SseRunner sse) {
+    public DuelHttpAdapter(DuelService duel, BenchmarkService benchmarks, ToolCatalogPort catalog, SseRunner sse) {
         this.duel = duel;
         this.benchmarks = benchmarks;
         this.catalog = catalog;

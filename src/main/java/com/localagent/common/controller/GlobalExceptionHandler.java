@@ -2,10 +2,10 @@ package com.localagent.common.controller;
 
 import com.localagent.common.dto.ErrorCode;
 import com.localagent.common.dto.ErrorResponse;
-import com.localagent.agent.service.AgentExecutionException;
-import com.localagent.common.service.ModelBusyException;
-import com.localagent.common.service.ModelNotAllowedException;
-import com.localagent.common.service.ModelUnavailableException;
+import com.localagent.agent.model.AgentExecutionException;
+import com.localagent.common.model.ModelBusyException;
+import com.localagent.common.model.ModelNotAllowedException;
+import com.localagent.common.model.ModelUnavailableException;
 import com.localagent.common.model.DomainException;
 import com.localagent.arena.model.BattleNotFoundException;
 import org.slf4j.Logger;

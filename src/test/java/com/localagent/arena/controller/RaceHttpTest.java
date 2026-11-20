@@ -1,16 +1,16 @@
 package com.localagent.arena.controller;
 
-import com.localagent.agent.service.AskAgentUseCase;
-import com.localagent.agent.service.EvaluateAgentUseCase;
-import com.localagent.arena.service.BattleSummaryUseCase;
-import com.localagent.arena.service.BattleUseCase;
-import com.localagent.arena.service.DuelUseCase;
-import com.localagent.arena.service.GemmaTurnUseCase;
+import com.localagent.agent.service.AskAgentService;
+import com.localagent.agent.service.EvaluateAgentService;
+import com.localagent.arena.service.BattleSummaryService;
+import com.localagent.arena.service.BattleService;
+import com.localagent.arena.service.DuelService;
+import com.localagent.arena.service.GemmaTurnService;
 import com.localagent.arena.dto.RaceFinish;
 import com.localagent.arena.service.RaceListener;
 import com.localagent.arena.dto.RaceReport;
 import com.localagent.arena.dto.RaceUpdate;
-import com.localagent.arena.service.RaceUseCase;
+import com.localagent.arena.service.RaceService;
 import com.localagent.arena.service.ToolCatalogPort;
 import com.localagent.common.service.CostEstimator;
 import com.localagent.config.JsonConfig;
@@ -41,19 +41,19 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class RaceHttpTest {
 
     @Autowired MockMvc mvc;
-    @MockitoBean com.localagent.arena.service.ReactionUseCase reaction;
-    @MockitoBean RaceUseCase race;
-    @MockitoBean DuelUseCase duel;
-    @MockitoBean com.localagent.arena.service.BenchmarkUseCase benchmarks;
+    @MockitoBean com.localagent.arena.service.ReactionService reaction;
+    @MockitoBean RaceService race;
+    @MockitoBean DuelService duel;
+    @MockitoBean com.localagent.arena.service.BenchmarkService benchmarks;
     @MockitoBean ToolCatalogPort catalog;
-    @MockitoBean BattleUseCase battles;
-    @MockitoBean GemmaTurnUseCase gemmaTurn;
-    @MockitoBean BattleSummaryUseCase summaries;
+    @MockitoBean BattleService battles;
+    @MockitoBean GemmaTurnService gemmaTurn;
+    @MockitoBean BattleSummaryService summaries;
     @MockitoBean CostEstimator costEstimator;
-    @MockitoBean AskAgentUseCase askAgent;
-    @MockitoBean EvaluateAgentUseCase evaluateAgent;
-    @MockitoBean com.localagent.image.service.CreateImageUseCase createImage;
-    @MockitoBean com.localagent.image.service.ImageJobUseCase imageJobs;
+    @MockitoBean AskAgentService askAgent;
+    @MockitoBean EvaluateAgentService evaluateAgent;
+    @MockitoBean com.localagent.image.service.CreateImageService createImage;
+    @MockitoBean com.localagent.image.service.ImageJobService imageJobs;
 
     private static final String SVG = "<svg xmlns=\"http://www.w3.org/2000/svg\"><circle cx=\"5\" cy=\"5\" r=\"2\"/></svg>";
 

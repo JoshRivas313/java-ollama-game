@@ -1,16 +1,16 @@
 package com.localagent.application;
 
-import com.localagent.agent.service.impl.AskAgentUseCaseImpl;
+import com.localagent.agent.service.impl.AskAgentServiceImpl;
 
 import com.localagent.common.service.ModelGate;
-import com.localagent.common.service.ModelPolicy;
+import com.localagent.common.model.ModelPolicy;
 import com.localagent.agent.model.AgentIntent;
 import com.localagent.agent.model.AgentOptions;
 import com.localagent.agent.model.AgentTrace;
 import com.localagent.agent.model.ModelReply;
 import com.localagent.agent.dto.ModelStatus;
 import com.localagent.agent.model.Progress;
-import com.localagent.common.service.ModelBusyException;
+import com.localagent.common.model.ModelBusyException;
 import com.localagent.agent.service.AgentTracePort;
 import com.localagent.agent.service.AiModelPort;
 import org.junit.jupiter.api.Test;
@@ -24,6 +24,7 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import com.localagent.common.service.impl.ModelGateImpl;
 
 /** El aviso de que el modelo empezó llega ANTES de que el modelo trabaje (si no, no serviría para mostrar avance). */
 class AskAgentProgressTest {
@@ -39,19 +40,19 @@ class AskAgentProgressTest {
         };
     }
 
-    private AskAgentUseCaseImpl useCase(ModelGate gate) {
+    private AskAgentServiceImpl useCase(ModelGate gate) {
         AiModelPort model = new AiModelPort() {
             public ModelReply ask(String message, AgentOptions options) { order.add("modelo"); return new ModelReply("ok", null, "m"); }
             public AgentIntent classify(String q, String a, AgentOptions o) { return AgentIntent.OUT_OF_SCOPE; }
             public ModelStatus status() { return null; }
         };
-        return new AskAgentUseCaseImpl(model, quietTrace(order), new ModelPolicy(Set.of("m")), gate);
+        return new AskAgentServiceImpl(model, quietTrace(order), new ModelPolicy(Set.of("m")), gate);
     }
 
     @Test
     void avisaQueElModeloEmpiezaAntesDeLlamarloYSinOyenteTodoSigueIgual() {
         List<Progress> seen = new ArrayList<>();
-        AskAgentUseCaseImpl uc = useCase(new ModelGate(1, Duration.ofMillis(50)));
+        AskAgentServiceImpl uc = useCase(new ModelGateImpl(1, Duration.ofMillis(50)));
 
         uc.ask("hola", AgentOptions.defaults(), p -> { seen.add(p); order.add("aviso:" + p.phase()); });
 
@@ -65,8 +66,8 @@ class AskAgentProgressTest {
 
     @Test
     void siNoHayTurnoDelModeloNoSeAvisaDeNadaPorqueNadaEmpezo() throws Exception {
-        ModelGate gate = new ModelGate(1, Duration.ZERO);
-        AskAgentUseCaseImpl uc = useCase(gate);
+        ModelGate gate = new ModelGateImpl(1, Duration.ZERO);
+        AskAgentServiceImpl uc = useCase(gate);
         List<Progress> seen = new ArrayList<>();
 
         // Otra consulta ocupa el turno hasta que se libere.

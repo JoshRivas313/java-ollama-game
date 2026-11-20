@@ -6,11 +6,11 @@ import com.localagent.arena.dto.GemmaTurnRequest;
 import com.localagent.arena.dto.GemmaTurnResponse;
 import com.localagent.arena.dto.PlayerMoveRequest;
 import com.localagent.arena.dto.BattleSummary;
-import com.localagent.arena.service.BattleSummaryUseCase;
-import com.localagent.arena.service.BattleUseCase;
+import com.localagent.arena.service.BattleSummaryService;
+import com.localagent.arena.service.BattleService;
 import com.localagent.arena.dto.BattleView;
 import com.localagent.arena.dto.GemmaTurn;
-import com.localagent.arena.service.GemmaTurnUseCase;
+import com.localagent.arena.service.GemmaTurnService;
 import com.localagent.arena.dto.Scoreboard;
 import com.localagent.common.controller.SseRunner;
 import com.localagent.common.service.CostEstimator;
@@ -37,13 +37,13 @@ public class ArenaHttpAdapter {
     /** El modelo local puede tardar minutos; coincide con el margen de lectura hacia Ollama. */
     private static final long STREAM_TIMEOUT_MS = 600_000;
 
-    private final BattleUseCase battles;
-    private final GemmaTurnUseCase gemmaTurn;
-    private final BattleSummaryUseCase summaries;
+    private final BattleService battles;
+    private final GemmaTurnService gemmaTurn;
+    private final BattleSummaryService summaries;
     private final CostEstimator costs;
     private final SseRunner sse;
 
-    public ArenaHttpAdapter(BattleUseCase battles, GemmaTurnUseCase gemmaTurn, BattleSummaryUseCase summaries,
+    public ArenaHttpAdapter(BattleService battles, GemmaTurnService gemmaTurn, BattleSummaryService summaries,
                             CostEstimator costs, SseRunner sse) {
         this.battles = battles;
         this.gemmaTurn = gemmaTurn;

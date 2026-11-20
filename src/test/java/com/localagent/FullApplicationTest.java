@@ -40,7 +40,7 @@ class FullApplicationTest {
 
     @Autowired TestRestTemplate http;
     @Autowired ArenaTools arenaTools;
-    @Autowired com.localagent.agent.service.AskAgentUseCase askAgent;
+    @Autowired com.localagent.agent.service.AskAgentService askAgent;
     @MockitoBean AiModelPort model;
     @MockitoBean BattleNarratorPort narrator;
 

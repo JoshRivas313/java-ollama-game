@@ -1,10 +1,10 @@
 package com.localagent.arena.service;
 
-import com.localagent.arena.service.impl.ReactionUseCaseImpl;
+import com.localagent.arena.service.impl.ReactionServiceImpl;
 
 import com.localagent.agent.model.ModelReply;
 import com.localagent.common.service.ModelGate;
-import com.localagent.common.service.ModelPolicy;
+import com.localagent.common.model.ModelPolicy;
 import com.localagent.image.model.InvalidImageException;
 import org.junit.jupiter.api.Test;
 
@@ -23,13 +23,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.localagent.arena.dto.ReactionFinish;
 import com.localagent.arena.dto.ReactionReport;
 import com.localagent.arena.model.ReactionChoice;
+import com.localagent.arena.service.impl.ArenaScenarios;
+import com.localagent.common.service.impl.ModelGateImpl;
 
 /** La carrera de reacción: una orden, dos modelos a la vez, y el servidor decide si la jugada valía. */
 class ReactionRaceTest {
 
-    private static ReactionUseCase uc(Map<String, String> replies) {
+    private static ReactionService uc(Map<String, String> replies) {
         ReactionPort port = (system, order, options, onText) -> new ModelReply(replies.get(options.model()), null, options.model());
-        return new ReactionUseCaseImpl(port, new ModelPolicy(Set.of("a", "b")), new ModelGate(1, Duration.ofMillis(50)));
+        return new ReactionServiceImpl(port, new ModelPolicy(Set.of("a", "b")), new ModelGateImpl(1, Duration.ofMillis(50)));
     }
 
     @Test
@@ -113,7 +115,7 @@ class ReactionRaceTest {
 
     @Test
     void rechazaPeticionesMalFormadasAntesDeTocarElModelo() {
-        ReactionUseCase uc = uc(Map.of());
+        ReactionService uc = uc(Map.of());
         assertThrows(InvalidImageException.class, () -> uc.run(null, null, List.of("a", "b"), null), "sin orden");
         assertThrows(InvalidImageException.class, () -> uc.run("x".repeat(81), null, List.of("a", "b"), null));
         assertThrows(InvalidImageException.class, () -> uc.run("¡Ataca!", null, List.of("a", "a"), null));
@@ -122,7 +124,7 @@ class ReactionRaceTest {
 
     @Test
     void elPromptCuentaLaSituacionYNoMencionaLaOrden() {
-        String system = ReactionUseCaseImpl.system(ArenaScenarios.build(1, "gemma-sin-energia"));
+        String system = ReactionServiceImpl.system(ArenaScenarios.build(1, "gemma-sin-energia"));
         assertTrue(system.contains("Tu energía: 0/50") && system.contains("1 botiquín") && system.contains("rayo"), system);
         assertTrue(system.contains("jugada:"));
     }

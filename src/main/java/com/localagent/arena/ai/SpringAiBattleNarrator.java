@@ -2,7 +2,7 @@ package com.localagent.arena.ai;
 
 import com.localagent.agent.ai.OllamaErrors;
 import com.localagent.agent.ai.OllamaUsage;
-import com.localagent.agent.service.AgentExecutionException;
+import com.localagent.agent.model.AgentExecutionException;
 import com.localagent.agent.model.AgentOptions;
 import com.localagent.arena.service.BattleNarratorPort;
 import com.localagent.arena.model.NarrationDraft;

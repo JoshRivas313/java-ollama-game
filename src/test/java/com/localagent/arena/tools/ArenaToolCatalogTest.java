@@ -4,7 +4,7 @@ import com.localagent.agent.model.AgentTrace;
 import com.localagent.agent.service.AgentTracePort;
 import com.localagent.agent.tools.ToolRunner;
 import com.localagent.arena.dto.ActionResult;
-import com.localagent.arena.service.GemmaActionsUseCase;
+import com.localagent.arena.service.GemmaActionsService;
 import com.localagent.arena.dto.GemmaState;
 import com.localagent.arena.dto.ToolInfo;
 import org.junit.jupiter.api.Test;
@@ -23,7 +23,7 @@ class ArenaToolCatalogTest {
         public void toolFailed(String tool, String error, boolean write) { }
         public AgentTrace end() { return null; }
     };
-    private final GemmaActionsUseCase actions = new GemmaActionsUseCase() {
+    private final GemmaActionsService actions = new GemmaActionsService() {
         public GemmaState state() { return null; }
         public ActionResult attack(String move) { return null; }
         public ActionResult heal() { return null; }

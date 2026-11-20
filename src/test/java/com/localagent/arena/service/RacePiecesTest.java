@@ -1,10 +1,10 @@
 package com.localagent.arena.service;
 
-import com.localagent.arena.service.impl.RaceUseCaseImpl;
+import com.localagent.arena.service.impl.RaceServiceImpl;
 
 import com.localagent.agent.model.ModelReply;
 import com.localagent.common.service.ModelGate;
-import com.localagent.common.service.ModelPolicy;
+import com.localagent.common.model.ModelPolicy;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
@@ -21,6 +21,7 @@ import com.localagent.arena.dto.RaceFinish;
 import com.localagent.arena.dto.RaceReport;
 import com.localagent.arena.dto.RaceUpdate;
 import com.localagent.arena.model.RaceMode;
+import com.localagent.common.service.impl.ModelGateImpl;
 
 /** La carrera en modo piezas: los modelos de mentira «escriben» líneas y Java dibuja lo que eligieron. */
 class RacePiecesTest {
@@ -28,7 +29,7 @@ class RacePiecesTest {
     private static final String FULL = "color: rojo\ndetalle: negro\ncuerpo: kimono\ncabeza: gato\nsombrero: casco_samurai\narma: espada_fuego\nextra: cola_gato\n";
     private static final String SHORT = "color: azul\ndetalle: blanco\ncuerpo: robot\ncabeza: robot\n";
 
-    private static RaceUseCase race(Map<String, String> replies) {
+    private static RaceService race(Map<String, String> replies) {
         CharacterDesignerPort designer = (catalog, description, options, onText) -> {
             String text = replies.get(options.model());
             if (text == null) {
@@ -42,8 +43,8 @@ class RacePiecesTest {
             }
             return new ModelReply(text, null, options.model());
         };
-        return new RaceUseCaseImpl((d, o, s, t) -> { throw new IllegalStateException("no se usa"); }, designer,
-                new ModelPolicy(Set.of("a", "b")), new ModelGate(1, Duration.ofMillis(50)));
+        return new RaceServiceImpl((d, o, s, t) -> { throw new IllegalStateException("no se usa"); }, designer,
+                new ModelPolicy(Set.of("a", "b")), new ModelGateImpl(1, Duration.ofMillis(50)));
     }
 
     @Test
@@ -106,8 +107,8 @@ class RacePiecesTest {
             onText.accept("color: azul\ncuerpo: robot\ncabeza: robot\n");
             throw new IllegalStateException("Ollama se cayó");
         };
-        RaceUseCase uc = new RaceUseCaseImpl((d, o, s, t) -> { throw new IllegalStateException("no se usa"); }, designer,
-                new ModelPolicy(Set.of("a", "b")), new ModelGate(1, Duration.ofMillis(50)));
+        RaceService uc = new RaceServiceImpl((d, o, s, t) -> { throw new IllegalStateException("no se usa"); }, designer,
+                new ModelPolicy(Set.of("a", "b")), new ModelGateImpl(1, Duration.ofMillis(50)));
 
         RaceReport r = uc.run("x", List.of("a", "b"), RaceMode.PIECES, RaceListener.NONE);
 

@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.localagent.arena.dto.DuelSummary;
 import com.localagent.arena.model.DuelSituation;
+import com.localagent.arena.service.impl.DuelInterpreter;
 
 /** La respuesta correcta de cada situación y la frase que traduce los números del duelo. */
 class DuelInterpreterTest {

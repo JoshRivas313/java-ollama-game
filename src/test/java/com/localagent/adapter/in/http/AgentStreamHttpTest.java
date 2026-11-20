@@ -8,10 +8,10 @@ import com.localagent.agent.model.AgentTrace;
 import com.localagent.agent.model.Progress;
 import com.localagent.agent.service.ProgressListener;
 import com.localagent.common.model.TokenUsage;
-import com.localagent.common.service.ModelBusyException;
-import com.localagent.agent.service.AskAgentUseCase;
-import com.localagent.image.service.CreateImageUseCase;
-import com.localagent.agent.service.EvaluateAgentUseCase;
+import com.localagent.common.model.ModelBusyException;
+import com.localagent.agent.service.AskAgentService;
+import com.localagent.image.service.CreateImageService;
+import com.localagent.agent.service.EvaluateAgentService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -43,18 +43,18 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class AgentStreamHttpTest {
 
     @Autowired MockMvc mvc;
-    @MockitoBean com.localagent.arena.service.ReactionUseCase reaction;
-    @MockitoBean AskAgentUseCase askAgent;
+    @MockitoBean com.localagent.arena.service.ReactionService reaction;
+    @MockitoBean AskAgentService askAgent;
     @MockitoBean CostEstimator costEstimator;
-    @MockitoBean EvaluateAgentUseCase evaluateAgent;
-    @MockitoBean CreateImageUseCase createImage;
-    @MockitoBean com.localagent.image.service.ImageJobUseCase imageJobs;
-    @MockitoBean com.localagent.arena.service.BattleUseCase battles;
-    @MockitoBean com.localagent.arena.service.GemmaTurnUseCase gemmaTurn;
-    @MockitoBean com.localagent.arena.service.BattleSummaryUseCase summaries;
-    @MockitoBean com.localagent.arena.service.DuelUseCase duel;
-    @MockitoBean com.localagent.arena.service.BenchmarkUseCase benchmarks;
-    @MockitoBean com.localagent.arena.service.RaceUseCase race;
+    @MockitoBean EvaluateAgentService evaluateAgent;
+    @MockitoBean CreateImageService createImage;
+    @MockitoBean com.localagent.image.service.ImageJobService imageJobs;
+    @MockitoBean com.localagent.arena.service.BattleService battles;
+    @MockitoBean com.localagent.arena.service.GemmaTurnService gemmaTurn;
+    @MockitoBean com.localagent.arena.service.BattleSummaryService summaries;
+    @MockitoBean com.localagent.arena.service.DuelService duel;
+    @MockitoBean com.localagent.arena.service.BenchmarkService benchmarks;
+    @MockitoBean com.localagent.arena.service.RaceService race;
     @MockitoBean com.localagent.arena.service.ToolCatalogPort toolCatalog;
 
     private String stream(String body) throws Exception {

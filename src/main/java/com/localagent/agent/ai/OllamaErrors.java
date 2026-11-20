@@ -1,7 +1,7 @@
 package com.localagent.agent.ai;
 
-import com.localagent.agent.service.AgentExecutionException;
-import com.localagent.common.service.ModelUnavailableException;
+import com.localagent.agent.model.AgentExecutionException;
+import com.localagent.common.model.ModelUnavailableException;
 
 /**
  * Traduce un fallo al hablar con Ollama a un error de la aplicación con un mensaje que dice qué hacer. El detalle del

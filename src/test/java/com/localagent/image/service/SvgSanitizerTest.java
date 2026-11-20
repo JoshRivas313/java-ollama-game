@@ -9,7 +9,8 @@ import java.util.Locale;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import com.localagent.image.model.SvgSanitizer;
 
 /**
  * Lo que escribe el modelo no es de fiar: el sanitizador RECONSTRUYE el SVG con elementos y atributos de una lista blanca. Estas

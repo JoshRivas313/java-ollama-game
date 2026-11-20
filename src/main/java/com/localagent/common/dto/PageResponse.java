@@ -1,6 +1,6 @@
 package com.localagent.common.dto;
 
-import com.localagent.common.service.PageResult;
+import com.localagent.common.model.PageResult;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.util.List;

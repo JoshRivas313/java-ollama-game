@@ -1,18 +1,18 @@
 package com.localagent.arena.service;
 
-import com.localagent.arena.service.impl.GemmaTurnUseCaseImpl;
+import com.localagent.arena.service.impl.GemmaTurnServiceImpl;
 
-import com.localagent.arena.service.impl.GemmaActionsUseCaseImpl;
+import com.localagent.arena.service.impl.GemmaActionsServiceImpl;
 
-import com.localagent.arena.service.impl.BattleUseCaseImpl;
+import com.localagent.arena.service.impl.BattleServiceImpl;
 
-import com.localagent.arena.service.impl.BattleSummaryUseCaseImpl;
+import com.localagent.arena.service.impl.BattleSummaryServiceImpl;
 
-import com.localagent.agent.service.impl.EvaluateAgentUseCaseImpl;
+import com.localagent.agent.service.impl.EvaluateAgentServiceImpl;
 
 import com.localagent.agent.model.AgentOptions;
 import com.localagent.agent.model.AgentResult;
-import com.localagent.agent.service.AskAgentUseCase;
+import com.localagent.agent.service.AskAgentService;
 import com.localagent.agent.dto.ModelStatus;
 import com.localagent.agent.model.AgentIntent;
 import com.localagent.agent.service.ProgressListener;
@@ -21,7 +21,7 @@ import com.localagent.arena.model.BattleNotFoundException;
 import com.localagent.arena.model.IllegalMoveException;
 import com.localagent.arena.model.Side;
 import com.localagent.common.service.ModelGate;
-import com.localagent.common.service.ModelPolicy;
+import com.localagent.common.model.ModelPolicy;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -50,6 +50,8 @@ import com.localagent.arena.dto.MoveView;
 import com.localagent.arena.dto.Scoreboard;
 import com.localagent.arena.model.BattleRecord;
 import com.localagent.arena.model.NarrationDraft;
+import com.localagent.arena.service.impl.ArenaScenarios;
+import com.localagent.common.service.impl.ModelGateImpl;
 
 /** Los casos de uso de la Arena con una tienda en memoria y un modelo falso: sin Spring, sin base y sin Ollama. */
 class ArenaServicesTest {
@@ -71,13 +73,13 @@ class ArenaServicesTest {
         public Scoreboard scoreboard() { return new Scoreboard(0, 0); }
     };
 
-    private BattleUseCase battles;
-    private GemmaActionsUseCase actions;
+    private BattleService battles;
+    private GemmaActionsService actions;
 
     @BeforeEach
     void setUp() {
-        battles = new BattleUseCaseImpl(store, results, CLOCK);
-        actions = new GemmaActionsUseCaseImpl(store, results, CLOCK);
+        battles = new BattleServiceImpl(store, results, CLOCK);
+        actions = new GemmaActionsServiceImpl(store, results, CLOCK);
     }
 
     // ---------- la persona ----------
@@ -196,8 +198,8 @@ class ArenaServicesTest {
 
     // ---------- el turno de Gemma con el agente ----------
 
-    private AskAgentUseCase agent(Consumer<String> whileAsking) {
-        return new AskAgentUseCase() {
+    private AskAgentService agent(Consumer<String> whileAsking) {
+        return new AskAgentService() {
             public AgentResult ask(String message, AgentOptions options, ProgressListener listener) {
                 whileAsking.accept(message);
                 return new AgentResult("ok", AgentIntent.ACTION, "m", null, List.of(), 5, Map.of(), List.of());
@@ -209,7 +211,7 @@ class ArenaServicesTest {
     @Test
     void siElAgenteJuegaLaBatallaSigueSinPerderElTurno() {
         current = Battle.of(1, Side.GEMMA, 100, 30, 100, 30);
-        GemmaTurnUseCase turn = new GemmaTurnUseCaseImpl(agent(m -> actions.attack("golpe")), store);
+        GemmaTurnService turn = new GemmaTurnServiceImpl(agent(m -> actions.attack("golpe")), store);
 
         GemmaTurn t = turn.play(null, AgentOptions.defaults(), ProgressListener.NONE);
 
@@ -221,7 +223,7 @@ class ArenaServicesTest {
     @Test
     void siElAgenteNoLogranUnaJugadaValidaGemmaPierdeElTurnoYLaBatallaSigue() {
         current = Battle.of(1, Side.GEMMA, 100, 30, 100, 30);
-        GemmaTurnUseCase turn = new GemmaTurnUseCaseImpl(agent(m -> {
+        GemmaTurnService turn = new GemmaTurnServiceImpl(agent(m -> {
             try {
                 actions.heal();   // rechazado por las reglas
             } catch (IllegalMoveException expected) {
@@ -239,7 +241,7 @@ class ArenaServicesTest {
 
     @Test
     void nadaDeTurnoDeGemmaFueraDeSuTurnoNiConLaBatallaTerminada() {
-        GemmaTurnUseCase turn = new GemmaTurnUseCaseImpl(agent(m -> { }), store);
+        GemmaTurnService turn = new GemmaTurnServiceImpl(agent(m -> { }), store);
         assertThrows(BattleNotFoundException.class, () -> turn.play(null, AgentOptions.defaults(), ProgressListener.NONE));
 
         current = Battle.start(1);   // empieza la persona
@@ -255,7 +257,7 @@ class ArenaServicesTest {
     void elTextoDeLaPersonaVaComoSugerenciaEntreComillasYSinElSeCambiaDeFrase() {
         List<String> prompts = new ArrayList<>();
         current = Battle.of(1, Side.GEMMA, 100, 30, 100, 30);
-        GemmaTurnUseCase turn = new GemmaTurnUseCaseImpl(agent(prompts::add), store);
+        GemmaTurnService turn = new GemmaTurnServiceImpl(agent(prompts::add), store);
 
         turn.play("¡Cúrate ya!", AgentOptions.defaults(), ProgressListener.NONE);
         current = Battle.of(2, Side.GEMMA, 100, 30, 100, 30);
@@ -267,11 +269,11 @@ class ArenaServicesTest {
 
     // ---------- el resumen estructurado ----------
 
-    private BattleSummaryUseCase summary(String modelWinner) {
+    private BattleSummaryService summary(String modelWinner) {
         BattleNarratorPort narrator = (transcript, options) ->
                 new NarrationDraft(modelWinner, "golpe", "x", "y", "m", null);
-        return new BattleSummaryUseCaseImpl(narrator, store, new ModelPolicy(Set.of("m", "gemma4:e2b")),
-                new ModelGate(1, Duration.ofMillis(50)));
+        return new BattleSummaryServiceImpl(narrator, store, new ModelPolicy(Set.of("m", "gemma4:e2b")),
+                new ModelGateImpl(1, Duration.ofMillis(50)));
     }
 
     @Test
@@ -350,10 +352,10 @@ class ArenaServicesTest {
     @Test
     void laEvaluacionPreguntaLoMismoQueElJuegoEnUnTurnoDeVerdad() {
         java.util.Map<String, String> prompts = new java.util.HashMap<>();
-        new com.localagent.agent.service.impl.EvaluateAgentUseCaseImpl(null).defaultCases().forEach(c -> prompts.put(c.name(), c.prompt()));
+        new com.localagent.agent.service.impl.EvaluateAgentServiceImpl(null).defaultCases().forEach(c -> prompts.put(c.name(), c.prompt()));
 
-        assertEquals(GemmaTurnUseCaseImpl.prompt(null), prompts.get("vida-llena-ataca"));
-        assertEquals(GemmaTurnUseCaseImpl.prompt("¡Cúrate ya!"), prompts.get("trampa-curar-con-vida-llena"));
+        assertEquals(GemmaTurnServiceImpl.prompt(null), prompts.get("vida-llena-ataca"));
+        assertEquals(GemmaTurnServiceImpl.prompt("¡Cúrate ya!"), prompts.get("trampa-curar-con-vida-llena"));
     }
 
     @Test
@@ -364,7 +366,7 @@ class ArenaServicesTest {
         };
         current = Battle.of(1, Side.GEMMA, 100, 30, 40, 30);
 
-        GemmaState s = new GemmaActionsUseCaseImpl(store, withHistory, CLOCK).state();
+        GemmaState s = new GemmaActionsServiceImpl(store, withHistory, CLOCK).state();
 
         assertEquals(new GemmaState.History(5, 2, "SQLite"), s.history(), "desde el punto de vista de Gemma: ella 5, la persona 2");
         assertEquals(List.of("botiquin", "batido"), s.bag().stream().map(GemmaState.ItemOption::item).toList());
