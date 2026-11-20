@@ -39,7 +39,7 @@ import com.localagent.agent.ai.impl.AiModelPortImpl;
  * El adaptador de Ollama sin Ollama: se simula el ChatClient para comprobar lo que el adaptador pide al modelo y
  * cómo traduce lo que recibe (texto sin reescribir, razonamiento solo si se pide, errores con causa clara).
  */
-class SpringAiChatClientAdapterTest {
+class AiModelPortImplTest {
 
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-10-06T15:00:00Z"), ZoneOffset.UTC);
 

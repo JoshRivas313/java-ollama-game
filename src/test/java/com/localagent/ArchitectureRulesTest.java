@@ -20,6 +20,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <pre>
  *   model       no importa service, controller, repository, ai, tools ni frameworks
  *   service     no importa capas externas ni frameworks (Spring, JPA, Jackson): usa interfaces (puertos)
+ *   service     solo contiene interfaces; las clases van en service/impl
+ *   toda FooImpl está en una carpeta impl y implementa Foo; las entidades JPA solo en repository/entity
  *   las tools y los controladores no acceden a la persistencia
  *   el tiempo se lee del Clock inyectado, nunca del reloj del sistema
  * </pre>
@@ -109,5 +111,64 @@ class ArchitectureRulesTest {
             }
         }
         assertEquals(List.of(), violations);
+    }
+
+    private static String relative(Path file) {
+        return MAIN.relativize(file).toString().replace(File.separatorChar, '/');
+    }
+
+    @Test
+    void serviceSoloContieneInterfacesYLasClasesVanEnImpl() throws IOException {
+        Pattern declaration = Pattern.compile("^(public\\s+)?(sealed\\s+)?interface\\s", Pattern.MULTILINE);
+        List<String> violations = new ArrayList<>();
+        for (Path file : sources("service")) {
+            String rel = relative(file);
+            if (!rel.contains("/service/impl/") && !declaration.matcher(Files.readString(file)).find()) {
+                violations.add(rel + " no es una interfaz: va en service/impl");
+            }
+        }
+        assertEquals(List.of(), violations);
+    }
+
+    @Test
+    void todaImplementacionVaEnImplYCumpleLaInterfazConSuNombre() throws IOException {
+        List<String> violations = new ArrayList<>();
+        for (Path file : sources("")) {
+            String name = file.getFileName().toString().replace(".java", "");
+            if (!name.endsWith("Impl")) {
+                continue;
+            }
+            String rel = relative(file);
+            String contract = name.substring(0, name.length() - "Impl".length());
+            if (!rel.contains("/impl/")) {
+                violations.add(rel + " debe estar en una carpeta impl");
+            }
+            if (!Pattern.compile("implements\\s+[^{]*\\b" + contract + "\\b").matcher(Files.readString(file)).find()) {
+                violations.add(rel + " debe implementar la interfaz " + contract);
+            }
+        }
+        assertEquals(List.of(), violations);
+    }
+
+    @Test
+    void lasEntidadesJpaSoloVivenEnRepositoryEntityYLosControladoresSeLlamanController() throws IOException {
+        List<String> violations = new ArrayList<>();
+        for (Path file : sources("")) {
+            String rel = relative(file);
+            String text = Files.readString(file);
+            if (text.contains("@Entity") && !rel.contains("/repository/entity/")) {
+                violations.add(rel + " es una entidad JPA: va en repository/entity");
+            }
+            if (Pattern.compile("@RestController\\b").matcher(text).find() && !rel.endsWith("Controller.java")) {
+                violations.add(rel + " es un controlador: debe llamarse *Controller");
+            }
+        }
+        assertEquals(List.of(), violations);
+    }
+
+    @Test
+    void laPruebaDeEstructuraEncuentraLoQueDeberiaVigilar() throws IOException {
+        assertTrue(sources("dto").size() >= 20, "dto");
+        assertTrue(sources("impl").size() >= 25, "impl");
     }
 }
