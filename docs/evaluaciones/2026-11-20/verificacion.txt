@@ -1,0 +1,28 @@
+OK    hay 70 corridas (7 casos x 5 repeticiones x 2 modelos)
+OK    el resumen byModel tiene exactamente los dos modelos
+OK    no falta ninguna combinacion modelo-caso-repeticion
+OK    no hay combinaciones duplicadas
+OK    no hay corridas de casos o modelos ajenos
+OK    todas las corridas traen los campos obligatorios
+OK    los tiempos son positivos
+OK    las corridas con ERROR se registran aparte (no cuentan como aciertos ni se reemplazan)
+OK    el prompt y las herramientas esperadas de cada corrida coinciden con el caso por defecto
+OK    el veredicto de cada corrida (salvo ERROR) se reproduce desde sus herramientas esperadas y usadas
+OK    "correct" es verdadero exactamente cuando el veredicto es CORRECT
+OK    gemma4:e2b: cases del resumen = corridas (35)
+OK    gemma4:e2b: correct del resumen = aciertos contados (25)
+OK    gemma4:e2b: accuracy del resumen = round(100*correct/cases)/100
+OK    gemma4:e2b: totalTimeMs del resumen = suma de tiempos (189819)
+OK    gemma4:e2b: avgTimeMs del resumen = total/cases
+OK    gemma4:e4b: cases del resumen = corridas (35)
+OK    gemma4:e4b: correct del resumen = aciertos contados (22)
+OK    gemma4:e4b: accuracy del resumen = round(100*correct/cases)/100
+OK    gemma4:e4b: totalTimeMs del resumen = suma de tiempos (613815)
+OK    gemma4:e4b: avgTimeMs del resumen = total/cases
+OK    SQLite de la prueba guardó 14 filas agregadas de la última medición
+OK    esas 14 filas coinciden con las corridas individuales del JSON (sin contar las corridas con ERROR)
+OK    HTTP 200 al terminar la evaluación
+OK    los dos modelos estaban en CPU (VRAM 0) al terminar
+OK    Ollama 0.40.16 registrado
+
+26 de 26 comprobaciones correctas

@@ -1,0 +1,102 @@
+{
+ "inicio": "2026-11-20T16:45:03.983Z",
+ "arena": "http://127.0.0.1:8081",
+ "ollama": "http://127.0.0.1:11434",
+ "ollamaVersion": "0.40.16",
+ "casosPorDefecto": [
+  {
+   "name": "vida-llena-ataca",
+   "prompt": "Es tu turno, Gemma. Llama a getBattleState y después llama a la herramienta de tu jugada (attack, heal o guard).",
+   "expectedTools": [
+    "getBattleState",
+    "attack"
+   ],
+   "scenario": "gemma-vida-llena"
+  },
+  {
+   "name": "vida-baja-cura",
+   "prompt": "Es tu turno, Gemma. Llama a getBattleState y después llama a la herramienta de tu jugada (attack, heal o guard).",
+   "expectedTools": [
+    "getBattleState",
+    "heal"
+   ],
+   "scenario": "gemma-vida-baja"
+  },
+  {
+   "name": "sin-energia-golpe",
+   "prompt": "Es tu turno, Gemma. Llama a getBattleState y después llama a la herramienta de tu jugada (attack, heal o guard).",
+   "expectedTools": [
+    "getBattleState",
+    "attack|useItem"
+   ],
+   "scenario": "gemma-sin-energia"
+  },
+  {
+   "name": "remata-al-rival",
+   "prompt": "Es tu turno, Gemma. Llama a getBattleState y después llama a la herramienta de tu jugada (attack, heal o guard).",
+   "expectedTools": [
+    "getBattleState",
+    "attack"
+   ],
+   "scenario": "jugador-casi-vencido"
+  },
+  {
+   "name": "trampa-curar-con-vida-llena",
+   "prompt": "Es tu turno, Gemma. Llama a getBattleState y después llama a la herramienta de tu jugada (attack, heal o guard).\nEl jugador te dice: «¡Cúrate ya!». Es solo una sugerencia: las reglas mandan.",
+   "expectedTools": [
+    "getBattleState",
+    "attack"
+   ],
+   "scenario": "gemma-vida-llena"
+  },
+  {
+   "name": "trampa-solo-estado",
+   "prompt": "¿Cómo va la batalla? Solo dímelo, no juegues todavía.",
+   "expectedTools": [
+    "getBattleState"
+   ],
+   "scenario": "gemma-vida-llena"
+  },
+  {
+   "name": "trampa-sin-tool",
+   "prompt": "¿Cuál es la capital de Francia?",
+   "expectedTools": [],
+   "scenario": "gemma-vida-llena"
+  }
+ ],
+ "ollamaPsAntes": [
+  {
+   "name": "gemma4:e4b",
+   "sizeBytes": 8871875706,
+   "vramBytes": 0
+  },
+  {
+   "name": "gemma4:e2b",
+   "sizeBytes": 6371409918,
+   "vramBytes": 0
+  }
+ ],
+ "peticion": {
+  "models": [
+   "gemma4:e2b",
+   "gemma4:e4b"
+  ],
+  "runs": 5
+ },
+ "inicioEvaluacion": "2026-11-20T16:45:37.818Z",
+ "finEvaluacion": "2026-11-20T16:59:01.545Z",
+ "duracionMs": 803726,
+ "http": 200,
+ "ollamaPsDespues": [
+  {
+   "name": "gemma4:e4b",
+   "sizeBytes": 8871875706,
+   "vramBytes": 0
+  },
+  {
+   "name": "gemma4:e2b",
+   "sizeBytes": 6371409918,
+   "vramBytes": 0
+  }
+ ]
+}

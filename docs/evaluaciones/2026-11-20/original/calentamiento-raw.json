@@ -1,0 +1,74 @@
+[
+ {
+  "model": "gemma4:e2b",
+  "status": 200,
+  "ms": 9689,
+  "body": {
+   "results": [
+    {
+     "model": "gemma4:e2b",
+     "caseName": "calentamiento",
+     "prompt": "Es tu turno, Gemma. Llama a getBattleState y después llama a la herramienta de tu jugada (attack, heal o guard).",
+     "expectedTools": [
+      "getBattleState",
+      "attack"
+     ],
+     "actualTools": [
+      "getBattleState",
+      "attack"
+     ],
+     "correct": true,
+     "verdict": "CORRECT",
+     "executionTimeMs": 9565,
+     "message": "¡Vaya, qué inicio! ¡Me encanta esta competencia! Acabo de lanzar un golpe directo, ¡15 de daño! ¡A ver cómo sigue esta batalla!",
+     "error": null
+    }
+   ],
+   "byModel": {
+    "gemma4:e2b": {
+     "cases": 1,
+     "correct": 1,
+     "accuracy": 1,
+     "avgTimeMs": 9565,
+     "totalTimeMs": 9565
+    }
+   }
+  }
+ },
+ {
+  "model": "gemma4:e4b",
+  "status": 200,
+  "ms": 24008,
+  "body": {
+   "results": [
+    {
+     "model": "gemma4:e4b",
+     "caseName": "calentamiento",
+     "prompt": "Es tu turno, Gemma. Llama a getBattleState y después llama a la herramienta de tu jugada (attack, heal o guard).",
+     "expectedTools": [
+      "getBattleState",
+      "attack"
+     ],
+     "actualTools": [
+      "getBattleState",
+      "attack"
+     ],
+     "correct": true,
+     "verdict": "CORRECT",
+     "executionTimeMs": 24000,
+     "message": "¡Prepárate para recibir esto! ¡Mi golpe es un clásico, pero nunca falla! ¡Con este golpe, te dejo con menos vida! ¡A ver si te gusta el sabor de la victoria!",
+     "error": null
+    }
+   ],
+   "byModel": {
+    "gemma4:e4b": {
+     "cases": 1,
+     "correct": 1,
+     "accuracy": 1,
+     "avgTimeMs": 24000,
+     "totalTimeMs": 24000
+    }
+   }
+  }
+ }
+]

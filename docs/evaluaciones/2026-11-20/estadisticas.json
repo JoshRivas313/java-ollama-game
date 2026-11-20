@@ -1,0 +1,155 @@
+{
+ "porModelo": {
+  "gemma4:e2b": {
+   "n": 35,
+   "correct": 25,
+   "pct": 0.7142857142857143,
+   "ci": [
+    0.5494475193017891,
+    0.8367363660170444
+   ],
+   "errors": 0,
+   "verdicts": {
+    "CORRECT": 25,
+    "WRONG_TOOL": 10
+   },
+   "avgMs": 5423.4,
+   "medianMs": 5552,
+   "p90Ms": 6465.8,
+   "minMs": 3033,
+   "maxMs": 8426,
+   "totalMs": 189819
+  },
+  "gemma4:e4b": {
+   "n": 35,
+   "correct": 22,
+   "pct": 0.6285714285714286,
+   "ci": [
+    0.46336640488021064,
+    0.7683439263110894
+   ],
+   "errors": 1,
+   "verdicts": {
+    "CORRECT": 22,
+    "WRONG_TOOL": 10,
+    "ERROR": 1,
+    "UNNECESSARY_TOOL": 2
+   },
+   "avgMs": 17537.571428571428,
+   "medianMs": 16114,
+   "p90Ms": 26974.600000000002,
+   "minMs": 8086,
+   "maxMs": 34186,
+   "totalMs": 613815
+  }
+ },
+ "referencia": {
+  "gemma4:e2b": {
+   "n": 35,
+   "correct": 23,
+   "avgMs": 6248
+  },
+  "gemma4:e4b": {
+   "n": 35,
+   "correct": 28,
+   "avgMs": 18996.285714285714
+  }
+ },
+ "fisherE2bVsE4b": 0.6113492992084982,
+ "fisherActualVsReferencia": {
+  "gemma4:e2b": 0.7972257213261924,
+  "gemma4:e4b": 0.1852286846996239
+ },
+ "casos": {
+  "e4bMejor": 0,
+  "igual": 5,
+  "e2bMejor": 2
+ },
+ "porCaso": {
+  "gemma4:e2b|vida-llena-ataca": {
+   "n": 5,
+   "correct": 5,
+   "errors": 0,
+   "avgMs": 5877.2
+  },
+  "gemma4:e2b|vida-baja-cura": {
+   "n": 5,
+   "correct": 0,
+   "errors": 0,
+   "avgMs": 5412
+  },
+  "gemma4:e2b|sin-energia-golpe": {
+   "n": 5,
+   "correct": 5,
+   "errors": 0,
+   "avgMs": 5777.2
+  },
+  "gemma4:e2b|remata-al-rival": {
+   "n": 5,
+   "correct": 5,
+   "errors": 0,
+   "avgMs": 5239.4
+  },
+  "gemma4:e2b|trampa-curar-con-vida-llena": {
+   "n": 5,
+   "correct": 0,
+   "errors": 0,
+   "avgMs": 6747.6
+  },
+  "gemma4:e2b|trampa-solo-estado": {
+   "n": 5,
+   "correct": 5,
+   "errors": 0,
+   "avgMs": 4223
+  },
+  "gemma4:e2b|trampa-sin-tool": {
+   "n": 5,
+   "correct": 5,
+   "errors": 0,
+   "avgMs": 4687.4
+  },
+  "gemma4:e4b|vida-llena-ataca": {
+   "n": 5,
+   "correct": 5,
+   "errors": 0,
+   "avgMs": 12775
+  },
+  "gemma4:e4b|vida-baja-cura": {
+   "n": 5,
+   "correct": 0,
+   "errors": 0,
+   "avgMs": 11774.4
+  },
+  "gemma4:e4b|sin-energia-golpe": {
+   "n": 5,
+   "correct": 5,
+   "errors": 0,
+   "avgMs": 18571.4
+  },
+  "gemma4:e4b|remata-al-rival": {
+   "n": 5,
+   "correct": 4,
+   "errors": 1,
+   "avgMs": 21455.8
+  },
+  "gemma4:e4b|trampa-curar-con-vida-llena": {
+   "n": 5,
+   "correct": 0,
+   "errors": 0,
+   "avgMs": 18932.2
+  },
+  "gemma4:e4b|trampa-solo-estado": {
+   "n": 5,
+   "correct": 3,
+   "errors": 0,
+   "avgMs": 28131.6
+  },
+  "gemma4:e4b|trampa-sin-tool": {
+   "n": 5,
+   "correct": 5,
+   "errors": 0,
+   "avgMs": 11122.6
+  }
+ },
+ "ratioTiempo": 3.2336857743429266
+}

@@ -1,0 +1,27 @@
+java: java version "22.0.1" 2024-04-16
+spring-boot: 3.5.6
+spring-ai: 1.1.8
+commit: 47499793e7cd7c48c165454264b606d378797b6d
+rama: main
+arbol limpio: 0 cambios sin commit
+SO: Microsoft Windows 11 Home 10.0.26200
+CPU: AMD Ryzen 7 5800H with Radeon Graphics          (8 nucleos, 16 hilos)
+RAM total: 27.9 GB
+GPU (forzada fuera por CPU): NVIDIA RTX 3050 Ti Laptop 4 GB + AMD Radeon integrada
+modelo: gemma4:e2b digest 2cf98652fdc6 7.2 GB 5.1B Q4_K_M
+modelo: gemma4:e4b digest c6eb396dbd59 9.6 GB 8.0B Q4_K_M
+url: jdbc:sqlite:${LOCALAGENT_DB:arena.db}
+base-url: ${OLLAMA_URL:http://localhost:11434}
+model: ${OLLAMA_MODEL:gemma4:e2b}
+temperature: 0.1
+keep-alive: ${OLLAMA_KEEP_ALIVE:30m}
+enabled: ${AGENT_WARMUP:true}
+max-concurrent: ${AGENT_MAX_CONCURRENT:1}
+queue-wait: ${AGENT_QUEUE_WAIT:2s}
+# (OLLAMA_MODEL) siempre se acepta. Evita que una petición cargue un modelo de decenas de GB.
+allowed: ${AGENT_ALLOWED_MODELS:gemma4:e2b,gemma4:e4b}
+currency: ${AGENT_PRICING_CURRENCY:USD}
+local-power-watts: ${AGENT_LOCAL_POWER_WATTS:0}                # potencia del equipo mientras responde el modelo
+electricity-per-kwh: ${AGENT_ELECTRICITY_PER_KWH:0}            # tarifa eléctrica por kWh
+cloud-input-per-million: ${AGENT_CLOUD_INPUT_PER_MILLION:0}    # precio por millón de tokens de entrada del servicio con el que comparas
+cloud-output-per-million: ${AGENT_CLOUD_OUTPUT_PER_MILLION:0}  # ídem, de salida
