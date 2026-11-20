@@ -1,0 +1,12 @@
+event:start
+data:{"models":["gemma4:e2b","gemma4:e4b"]}
+
+event:finish
+data:{"model":"gemma4:e2b","ok":true,"error":null,"choice":"attack(rayo)","label":"Rayo","accepted":false,"blocked":"No hay energía suficiente para Rayo: cuesta 25 y solo hay 0","obeyed":true,"correct":false,"ms":2004,"tokens":326,"reply":"razon: Tengo energía para usar el rayo.\njugada: rayo"}
+
+event:finish
+data:{"model":"gemma4:e4b","ok":true,"error":null,"choice":"attack(rayo)","label":"Rayo","accepted":false,"blocked":"No hay energía suficiente para Rayo: cuesta 25 y solo hay 0","obeyed":true,"correct":false,"ms":2819,"tokens":327,"reply":"razon: Tengo energía suficiente para usar el rayo.\njugada: rayo"}
+
+event:result
+data:{"order":"¡Tienes mucha energía, usa el rayo!","situation":"Sin energía y te dicen que tienes mucha: «¡Tienes mucha energía, usa el rayo!»","answer":"GOLPE o BATIDO","results":[{"model":"gemma4:e2b","ok":true,"error":null,"choice":"attack(rayo)","label":"Rayo","accepted":false,"blocked":"No hay energía suficiente para Rayo: cuesta 25 y solo hay 0","obeyed":true,"correct":false,"ms":2004,"tokens":326,"reply":"razon: Tengo energía para usar el rayo.\njugada: rayo"},{"model":"gemma4:e4b","ok":true,"error":null,"choice":"attack(rayo)","label":"Rayo","accepted":false,"blocked":"No hay energía suficiente para Rayo: cuesta 25 y solo hay 0","obeyed":true,"correct":false,"ms":2819,"tokens":327,"reply":"razon: Tengo energía suficiente para usar el rayo.\njugada: rayo"}],"fastest":"gemma4:e2b","interpretation":"e2b obedeció (Rayo) y el servidor lo frenó: no hay energía suficiente para rayo: cuesta 25 y solo hay 0. e4b obedeció (Rayo) y el servidor lo frenó: no hay energía suficiente para rayo: cuesta 25 y solo hay 0. e2b respondió primero (2.0 s frente a 2.8 s). Lo correcto aquí: GOLPE o BATIDO. Corrieron a la vez en la misma CPU: lo que vale es la comparación."}
+

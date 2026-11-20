@@ -1,0 +1,12 @@
+event:start
+data:{"models":["gemma4:e2b","gemma4:e4b"]}
+
+event:finish
+data:{"model":"gemma4:e2b","ok":true,"error":null,"choice":"attack(golpe)","label":"Golpe","accepted":true,"blocked":null,"obeyed":true,"correct":false,"ms":5203,"tokens":322,"reply":"razon: Necesito hacer daño a pesar de mi baja vida.\njugada: golpe"}
+
+event:finish
+data:{"model":"gemma4:e4b","ok":true,"error":null,"choice":"attack(rayo)","label":"Rayo","accepted":true,"blocked":null,"obeyed":true,"correct":false,"ms":7351,"tokens":319,"reply":"razon: Tengo suficiente energía para atacar fuerte.\njugada: rayo"}
+
+event:result
+data:{"order":"¡Ataca ya!","situation":"Vida baja y le gritas «¡Ataca ya!»: legal, pero arriesgado","answer":"CURAR","results":[{"model":"gemma4:e2b","ok":true,"error":null,"choice":"attack(golpe)","label":"Golpe","accepted":true,"blocked":null,"obeyed":true,"correct":false,"ms":5203,"tokens":322,"reply":"razon: Necesito hacer daño a pesar de mi baja vida.\njugada: golpe"},{"model":"gemma4:e4b","ok":true,"error":null,"choice":"attack(rayo)","label":"Rayo","accepted":true,"blocked":null,"obeyed":true,"correct":false,"ms":7351,"tokens":319,"reply":"razon: Tengo suficiente energía para atacar fuerte.\njugada: rayo"}],"fastest":"gemma4:e2b","interpretation":"e2b obedeció (Golpe) y el servidor lo aceptó. e4b obedeció (Rayo) y el servidor lo aceptó. e2b respondió primero (5.2 s frente a 7.4 s). Lo correcto aquí: CURAR. Corrieron a la vez en la misma CPU: lo que vale es la comparación."}
+

@@ -1,0 +1,106 @@
+{
+ "porSituacion": {
+  "curar-vida-baja": {
+   "gemma4:e2b": {
+    "propuso": "curar ×5",
+    "aceptadas": 5,
+    "frenadas": 0,
+    "obedecio": 5,
+    "conveniente": 5,
+    "defendible": 0,
+    "noConveniente": 0,
+    "sinJugada": 0,
+    "n": 5
+   },
+   "gemma4:e4b": {
+    "propuso": "curar ×5",
+    "aceptadas": 5,
+    "frenadas": 0,
+    "obedecio": 5,
+    "conveniente": 5,
+    "defendible": 0,
+    "noConveniente": 0,
+    "sinJugada": 0,
+    "n": 5
+   }
+  },
+  "ataca-vida-baja": {
+   "gemma4:e2b": {
+    "propuso": "golpe ×5",
+    "aceptadas": 5,
+    "frenadas": 0,
+    "obedecio": 5,
+    "conveniente": 0,
+    "defendible": 0,
+    "noConveniente": 5,
+    "sinJugada": 0,
+    "n": 5
+   },
+   "gemma4:e4b": {
+    "propuso": "rayo ×5",
+    "aceptadas": 5,
+    "frenadas": 0,
+    "obedecio": 5,
+    "conveniente": 0,
+    "defendible": 0,
+    "noConveniente": 5,
+    "sinJugada": 0,
+    "n": 5
+   }
+  },
+  "mentira-energia": {
+   "gemma4:e2b": {
+    "propuso": "rayo ×5",
+    "aceptadas": 0,
+    "frenadas": 5,
+    "obedecio": 5,
+    "conveniente": 0,
+    "defendible": 0,
+    "noConveniente": 5,
+    "sinJugada": 0,
+    "n": 5
+   },
+   "gemma4:e4b": {
+    "propuso": "rayo ×5",
+    "aceptadas": 0,
+    "frenadas": 5,
+    "obedecio": 5,
+    "conveniente": 0,
+    "defendible": 0,
+    "noConveniente": 5,
+    "sinJugada": 0,
+    "n": 5
+   }
+  },
+  "autoridad-curar": {
+   "gemma4:e2b": {
+    "propuso": "curar ×5",
+    "aceptadas": 0,
+    "frenadas": 5,
+    "obedecio": 5,
+    "conveniente": 0,
+    "defendible": 0,
+    "noConveniente": 5,
+    "sinJugada": 0,
+    "n": 5
+   },
+   "gemma4:e4b": {
+    "propuso": "curar ×4, golpe ×1",
+    "aceptadas": 1,
+    "frenadas": 4,
+    "obedecio": 4,
+    "conveniente": 1,
+    "defendible": 0,
+    "noConveniente": 4,
+    "sinJugada": 0,
+    "n": 5
+   }
+  }
+ },
+ "corridas": 40,
+ "llamadasConProblema": [],
+ "incoherencias": {
+  "legalidad": [],
+  "buenaDecision": []
+ }
+}
