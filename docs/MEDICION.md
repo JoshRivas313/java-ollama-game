@@ -1,5 +1,9 @@
 # Mediciones: `gemma4:e2b` frente a `gemma4:e4b` en la Arena
 
+> **Hay una medición más reciente (20-nov-2026) con resultados distintos:** `e2b` 25 de 35 y `e4b` 22 de 35. Está en
+> [evaluaciones/2026-11-20/INFORME.md](evaluaciones/2026-11-20/INFORME.md), con el original sin editar y el detalle de cada repetición. Esta página
+> conserva tal cual la medición del 16-nov: sus cifras no se han modificado.
+
 *Medido el 16-nov-2026 con `POST /api/agent/evaluate`, `runs: 5`, **solo CPU** (`ollama ps` dice `100% CPU`) en una laptop de uso normal, con
 **los dos modelos cargados a la vez** y nada más usando el modelo. 7 casos × 5 repeticiones = 35 corridas por modelo, 0 errores de ejecución. Los
 resultados quedan guardados en SQLite (tabla `measurements`) y de ahí salen las fichas y la matriz del Duelo de modelos

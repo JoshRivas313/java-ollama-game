@@ -62,6 +62,13 @@ Pensada para una charla en vivo con el Wi-Fi apagado. Todo lo medido es en CPU d
 - Honestidad: es una muestra de una sola vez, no una estadística; puede variar de una vez a otra. Los números con más repeticiones están en [MEDICION.md](MEDICION.md).
 - Respaldo: el **duelo de criterio** antiguo (uno tras otro, varias rondas y respuesta correcta) sigue en el servidor (`/api/arena/duel/stream`) y en la página, sin botón a la vista.
 
+### 4c. Evaluación de modelos (2 min) — los números, con su evidencia; no ejecuta ningún modelo
+- En **Duelo de modelos** toca **Evaluación de modelos**. Son resultados **ya guardados** en SQLite: funciona aunque Ollama esté apagado y no se mezcla con las partidas en vivo.
+- Arriba, el selector de **medición** (hoy y la del 16-nov) y las dos fichas: aciertos y tiempo medio de `e2b` y de `e4b`. Debajo, una fila por escenario con sus 5 repeticiones: **✓ acierto, ✗ fallo, ! error de ejecución**.
+- Toca una repetición: ves qué herramientas **esperaba**, cuáles **usó**, el resultado y cuánto tardó. Si preguntan «¿cómo obtuviste ese porcentaje?», abre una celda.
+- Cambia a la medición del 16-nov: dice que solo guardó agregados y no inventa repeticiones.
+- Frase: *«Corrí 7 escenarios 5 veces en cada modelo; un acierto es que el conjunto de herramientas coincide con el esperado.»* Honestidad: los porcentajes dependen del escenario y de la configuración (el 16-nov salió 66 % frente a 80 %; hoy 71 % frente a 63 %): el detalle y el [informe](evaluaciones/2026-11-20/INFORME.md) explican por qué.
+
 ### 4b. Mochila y opciones
 - La **mochila** está en el menú **Luchar / Mochila**; modelo, «Ver cómo piensa» y sonido están tras el engranaje **⚙ Opciones**.
 

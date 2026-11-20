@@ -13,7 +13,8 @@ sin editar, con su huella en `original/SHA256SUMS.txt`).
   confianza del 95 % se solapan casi por completo (55-84 % y 46-77 %).
 - **Los números del 16-nov (23/35 = 66 % y 28/35 = 80 %) no se reprodujeron para `e4b`.** `e2b` casi coincide (25 frente a 23);
   `e4b` bajó de 28 a 22. Casi todo el cambio está en un solo escenario (ver más abajo).
-- **La velocidad sí se reproduce:** `e4b` tarda ≈ 3,2 veces más por corrida (17,5 s frente a 5,4 s; el 16-nov fue ≈ 3,0 veces).
+- **La velocidad sí se reproduce:** `e4b` tarda ≈ 3,2 veces más por corrida (17,5 s frente a 5,4 s; el 16-nov fue ≈ 3,0 veces). La pantalla
+  de evaluación no cuenta la corrida con error en el tiempo medio y muestra 17,0 s, es decir ≈ 3,1 veces.
 - **Entorno:** Ollama 0.40.16 nativo, solo CPU (`library=cpu` en su registro, 0 GB de VRAM), Docker apagado.
 
 ## 1. Cómo funciona la evaluación
@@ -251,6 +252,19 @@ node scripts/estadisticas.mjs C:\ruta\salida src/main/resources/db/migration/V3_
 ```
 
 Los scripts esperan encontrar en la carpeta de salida los archivos `resultados-raw.json`, `meta.json`, `calentamiento-raw.json` y la base `evaluacion.db`.
+
+## 10. Verlo en la pantalla del proyecto (sin ejecutar nada)
+
+La pestaña **Duelo de modelos → Evaluación de modelos** muestra esta medición con el detalle de cada repetición, sin llamar al modelo. Para cargar
+el original en la base de datos de la aplicación (se valida que esté completo y que los totales cuadren, y se guarda con su huella SHA-256 como procedencia;
+si ya estaba importado, se niega y no duplica nada):
+
+```powershell
+# la misma base que usa la aplicación (LOCALAGENT_DB; por defecto arena.db en la carpeta desde la que se arranca)
+$env:AGENT_WARMUP="false"; java -jar target/local-agent-0.1.0.jar --spring.main.web-application-type=none --evaluation.import.results=docs/evaluaciones/2026-11-20/original/resultados-raw.json
+```
+
+Importar solo añade una medición nueva: la del 16-nov y cualquier otra siguen como estaban.
 
 ## Archivos de esta carpeta
 

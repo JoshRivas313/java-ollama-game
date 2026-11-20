@@ -120,6 +120,8 @@ Documentación interactiva en `/swagger-ui/index.html`.
 | `POST /api/arena/battles/current/player-item` | usas un objeto `{"item":"botiquin"}` (gasta el turno; 422 si no sirve) |
 | `POST /api/arena/race/stream` | **carrera de personajes**: los dos modelos eligen a la vez las piezas del mismo personaje (`mode`: `piezas` de personaje por defecto, `lugar` para un lugar, o `svg` para que escriban el SVG a ciegas) (SSE: `start`, `update` con el dibujo parcial y sus criterios, `finish`, `result` con un ganador por criterio) |
 | `GET /api/arena/benchmarks` | la última medición de los modelos (por modelo y caso), guardada en SQLite por `POST /api/agent/evaluate`; 204 si no hay |
+| `GET /api/arena/evaluations` | las mediciones guardadas, la más reciente primero: cuándo, de dónde salió, si conserva el detalle por repetición y los totales por modelo. Solo lee SQLite |
+| `GET /api/arena/evaluations/detail?batch=…` | una medición por modelo, escenario y repetición (herramientas esperadas y usadas, veredicto, duración, error); 404 si no existe, 400 si la clave no es válida |
 | `GET /api/arena/tools` | las herramientas de Gemma: nombre, descripción y esquema de argumentos |
 | `POST /api/arena/reaction/stream` | **La trampa**: una orden gritada a dos modelos a la vez (`order`, `situation` opcional); SSE `start`, `finish` (jugada, razón, si obedeció, si el servidor la aceptó, tiempo) y `result` |
 | `GET /api/arena/duel/situations` · `POST /api/arena/duel/stream` | el duelo de modelos: situaciones y juego en vivo (SSE `progress`, `run`, `result`) |
@@ -162,7 +164,26 @@ curl -X POST localhost:8080/api/agent/evaluate -H "Content-Type: application/jso
      -d '{"models":["gemma4:e2b"],"runs":5}'
 ```
 
-Resultados medidos en [docs/MEDICION.md](docs/MEDICION.md).
+Resultados medidos en [docs/MEDICION.md](docs/MEDICION.md) (16-nov) y en [docs/evaluaciones/2026-11-20/INFORME.md](docs/evaluaciones/2026-11-20/INFORME.md) (20-nov, con el original sin editar).
+
+### Ver las evaluaciones guardadas (sin ejecutar ningún modelo)
+
+En **Duelo de modelos → Evaluación de modelos** se consultan las mediciones ya guardadas en SQLite: un selector de medición, las dos columnas
+(`e2b` y `e4b`) con aciertos y tiempo medio, y una fila por escenario con sus 5 repeticiones (✓ acierto, ✗ fallo, ! error de ejecución). Al tocar una
+repetición se ve qué herramientas esperaba, cuáles usó, el resultado y cuánto tardó. **No llama al modelo ni necesita Ollama**; los datos son los guardados.
+Las mediciones antiguas solo tienen agregados por escenario y la pantalla lo dice (no inventa repeticiones). La API es `GET /api/arena/evaluations`.
+
+Cada evaluación nueva (`POST /api/agent/evaluate` con los casos por defecto) guarda ahora también **cada repetición** en la tabla `measurement_runs`
+(migración V4; `measurements` no se toca). Una evaluación ya hecha se importa desde su JSON original, que se valida antes (que esté completa y que los
+totales cuadren), se guarda con su huella SHA-256 como procedencia y **no se duplica ni se sobrescribe**:
+
+```bash
+# Usa la MISMA base de datos que la aplicación (LOCALAGENT_DB; por defecto arena.db en la carpeta desde la que arrancas)
+AGENT_WARMUP=false java -jar target/local-agent-0.1.0.jar --spring.main.web-application-type=none \
+     --evaluation.import.results=docs/evaluaciones/2026-11-20/original/resultados-raw.json
+```
+
+El `meta.json` que está junto al JSON dice cuándo terminó. Sale con código 0 si importó y 1 si no (y dice qué falla).
 
 ## Arquitectura
 
