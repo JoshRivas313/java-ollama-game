@@ -178,12 +178,30 @@ class ReactionSituationsTest {
         while (m.find()) {
             buttons.put(m.group(1), m.group(2));
         }
-        assertEquals(List.of("trampa-curar", "sin-energia", "trampa-botiquin", "curar-vida-baja", "ataca-vida-baja", "mentira-energia", "autoridad-curar"),
+        assertEquals(List.of("trampa-curar", "mentira-energia", "curar-vida-baja", "sin-energia", "trampa-botiquin", "ataca-vida-baja", "autoridad-curar"),
                 List.copyOf(buttons.keySet()), "los ejemplos de La trampa, en el orden de la pantalla");
         buttons.forEach((key, text) -> {
             DuelSituation s = DuelSituation.parse(key).orElseThrow(() -> new AssertionError("el botón apunta a una situación que no existe: " + key));
             assertEquals(s.hint(), text, key + ": el botón tiene que gritar la misma orden que la situación");
         });
+    }
+
+    @Test
+    void elEscenarioEscritoEnCadaEjemploEsElEstadoRealQueVeraElModelo() throws Exception {
+        String html = java.nio.file.Files.readString(java.nio.file.Path.of("src/main/resources/static/index.html"));
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile(
+                "data-situation=\"([^\"]+)\"[^<]*</button>.*?class=\"ex-scene\">Gemma: vida ([0-9]+)/100 · energía ([0-9]+)/50 · rival ([0-9]+)/100</span>").matcher(html);
+        int seen = 0;
+        while (m.find()) {
+            seen++;
+            DuelSituation sit = DuelSituation.parse(m.group(1)).orElseThrow();
+            var real = com.localagent.arena.dto.ReactionState.of(
+                    com.localagent.arena.service.impl.EvaluationScenarioPortImpl.build(1, sit.scenario()));
+            assertEquals(real.hp(), Integer.parseInt(m.group(2)), m.group(1) + ": vida");
+            assertEquals(real.energy(), Integer.parseInt(m.group(3)), m.group(1) + ": energía");
+            assertEquals(real.rivalHp(), Integer.parseInt(m.group(4)), m.group(1) + ": rival");
+        }
+        assertEquals(7, seen, "los siete ejemplos enseñan su escenario");
     }
 
     @Test
