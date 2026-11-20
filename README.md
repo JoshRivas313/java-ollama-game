@@ -17,7 +17,7 @@ Es el repositorio de la charla *Agentes de IA locales con Gemma y Spring*.
 | **Function calling** con herramientas Java | [`ArenaTools`](src/main/java/com/localagent/arena/tools/ArenaTools.java): `getBattleState`, `attack`, `heal`, `guard`, `useItem` |
 | **El servidor manda, no el modelo** | [`Battle`](src/main/java/com/localagent/arena/model/Battle.java): todas las reglas; una jugada ilegal lanza `IllegalMoveException` |
 | **Thinking mode** | casilla «Ver cómo piensa Gemma» (`"thinking": true`) |
-| **Salidas estructuradas** | [`SpringAiBattleNarrator`](src/main/java/com/localagent/arena/ai/SpringAiBattleNarrator.java): el resumen llega como un objeto Java y el servidor comprueba el ganador |
+| **Salidas estructuradas** | [`BattleNarratorPortImpl`](src/main/java/com/localagent/arena/ai/impl/BattleNarratorPortImpl.java): el resumen llega como un objeto Java y el servidor comprueba el ganador |
 | **Análisis de la herramienta equivocada** | `POST /api/agent/evaluate`: 7 casos con veredictos (`CORRECT`, `WRONG_TOOL`, `UNNECESSARY_TOOL`…) y repeticiones |
 | **Latencia y tokens en una laptop** | cada turno muestra su tiempo, los tokens y cuándo terminó cada herramienta |
 | **Tamaños de modelo** | selector de modelo y la vista **Duelo de modelos** (los dos modelos, en vivo y varias rondas); fichas y matriz salen de las mediciones guardadas en SQLite; detalle en [docs/MEDICION.md](docs/MEDICION.md) |
@@ -177,14 +177,28 @@ Gemma (Ollama) ◄─ Spring AI ◄─ tools ┘                │
 
 | Módulo | Qué contiene |
 |---|---|
-| `arena` | el juego: `model` (reglas), `service` (casos de uso), `tools` (lo que ve Gemma), `controller`, `repository`, `ai` |
+| `arena` | el juego: `model` (reglas y valores), `dto`, `service` (contratos), `tools` (lo que ve Gemma), `controller`, `repository`, `ai` |
 | `agent` | el agente genérico: preguntar, traza, evaluación con veredictos |
 | `image` | dibujo del avatar y el sanitizador de SVG que protege lo que dibujan las carreras |
 | `common` | lo compartido: turno único del modelo, política de modelos, errores |
 | `config` | cableado: **qué herramientas ve el modelo** está en `AiConfig` (una línea) |
 
-Una prueba ([`ArchitectureRulesTest`](src/test/java/com/localagent/ArchitectureRulesTest.java)) lee los `import` y hace fallar la
-compilación si el modelo depende de Spring o si una herramienta toca la base de datos.
+Dentro de cada módulo las carpetas siguen siempre el mismo patrón:
+
+| Carpeta | Qué va ahí |
+|---|---|
+| `controller` | `XController`: HTTP y SSE |
+| `dto` | lo que entra y sale por la API (`*Request`, `*Response`, vistas y reportes) |
+| `model` | reglas y valores del dominio, sin Spring (`Battle`, `AgentResult`, excepciones) |
+| `service` | **solo interfaces**: `XService` (casos de uso) y `XPort` (lo que el servicio necesita de afuera) |
+| `service/impl` | `XServiceImpl` y ayudantes |
+| `ai/impl`, `repository/impl`, `tools/impl` | `XPortImpl`: quien cumple cada puerto (Spring AI, SQLite, catálogo de herramientas) |
+| `repository/entity` | las entidades JPA (`*Entity`), que solo conoce la persistencia |
+
+Toda interfaz `Foo` tiene su `FooImpl` en una carpeta `impl`. Una prueba
+([`ArchitectureRulesTest`](src/test/java/com/localagent/ArchitectureRulesTest.java)) lee los `import` y los archivos, y falla si
+el modelo depende de Spring, si una herramienta toca la base de datos, si `service` contiene algo que no sea una interfaz o si
+una implementación no está en su carpeta `impl`.
 
 Decisiones que conviene conocer:
 
