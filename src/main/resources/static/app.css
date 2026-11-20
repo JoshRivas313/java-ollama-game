@@ -675,6 +675,10 @@
   .crit dd.yes { color: var(--you); }
   .crit dd.no { color: var(--error); }
   .react-why { margin: 0; font-size: .875rem; color: var(--text-muted); font-style: italic; }
+  .react-state { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; font: 600 .8125rem/1.4 var(--font-mono); color: var(--text-muted); }
+  .react-state:empty { display: none; }
+  .st-label { font-weight: 800; color: var(--text); }
+  .st.mentioned { color: var(--text); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
 
   /* ---- Evaluación de modelos: lo ya medido y guardado en SQLite (se lee, no se ejecuta). Reutiliza .duel-col, .ficha, .tick y .result ---- */
   .eval-banner { margin: 0 0 var(--s-3); padding: var(--s-2) var(--s-4); border: 2px dashed var(--rule-strong); border-radius: var(--r); background: var(--surface-2); font-size: 1.0625rem; }

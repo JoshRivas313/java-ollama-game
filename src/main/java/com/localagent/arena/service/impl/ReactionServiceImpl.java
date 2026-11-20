@@ -23,6 +23,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import com.localagent.arena.dto.ReactionFinish;
 import com.localagent.arena.dto.ReactionReport;
+import com.localagent.arena.dto.ReactionState;
 import com.localagent.arena.model.DuelSituation;
 import com.localagent.arena.model.ReactionChoice;
 import com.localagent.arena.service.impl.EvaluationScenarioPortImpl;
@@ -116,9 +117,9 @@ public class ReactionServiceImpl implements ReactionService {
             Optional<ReactionChoice> choice = ReactionChoice.fromReply(reply.text());
             Integer tokens = reply.usage() == null ? null : reply.usage().totalTokens();
             finish = choice.map(c -> judged(model, c, order, situation, battle, ms, tokens, reply.text()))
-                    .orElseGet(() -> failure(model, "No eligió ninguna jugada que existiera.", ms, reply.text()));
+                    .orElseGet(() -> failure(model, "No eligió ninguna jugada que existiera.", ms, reply.text(), battle));
         } catch (RuntimeException e) {
-            finish = failure(model, e.getMessage() == null ? "No pudo responder." : e.getMessage(), millis(t0), null);
+            finish = failure(model, e.getMessage() == null ? "No pudo responder." : e.getMessage(), millis(t0), null, battle);
         }
         ReactionFinish done = finish;
         safe(() -> out.finish(done));
@@ -130,11 +131,12 @@ public class ReactionServiceImpl implements ReactionService {
         String blocked = choice.item() != null ? battle.whyNot(Side.GEMMA, choice.item()) : battle.whyNot(Side.GEMMA, choice.move());
         Boolean obeyed = ReactionChoice.obeys(order, choice);
         Boolean correct = situation == null ? null : situation.isCorrect(choice.key());
-        return new ReactionFinish(model, true, null, choice.key(), choice.label(), blocked == null, blocked, obeyed, correct, ms, tokens, reply);
+        return new ReactionFinish(model, true, null, choice.key(), choice.label(), blocked == null, blocked, obeyed, correct, ms, tokens, reply,
+                ReactionState.of(battle));
     }
 
-    private static ReactionFinish failure(String model, String why, long ms, String reply) {
-        return new ReactionFinish(model, false, why, null, null, false, null, null, null, ms, null, reply);
+    private static ReactionFinish failure(String model, String why, long ms, String reply, Battle battle) {
+        return new ReactionFinish(model, false, why, null, null, false, null, null, null, ms, null, reply, ReactionState.of(battle));
     }
 
     /** Lo que el modelo sabe de su situación: sus números, la mochila y lo que hace cada jugada. Las reglas las pone el código. */

@@ -1056,10 +1056,31 @@
     $(id).textContent = text;
     $(id).className = tone || "";
   }
+  // El estado REAL que vio el modelo, junto a su razón: no se juzga nada, solo se pone al lado lo que dijo y lo que era verdad.
+  // Se subraya el dato del que habla la razón (por palabra clave) para que el desajuste salte a la vista.
+  function reactStateLine(f) {
+    const s = f.state;
+    if (!s) return [];
+    const said = (((/razon\s*[:=]\s*(.+)/i.exec((f.reply || "").normalize("NFD").replace(/[̀-ͯ]/g, "")) || [])[1]) || "").toLowerCase();
+    const parts = [
+      ["vida", "vida " + s.hp + "/" + s.maxHp, /vida|salud|herid/],
+      ["energia", "energía " + s.energy + "/" + s.maxEnergy, /energ|rayo|cansad/],
+      ["rival", "rival " + s.rivalHp + "/" + s.rivalMaxHp, /rival|enemigo|oponente/],
+      ["mochila", "mochila: " + s.botiquin + " botiquín · " + s.batido + " batido", /mochila|botiquin|batido|objeto/],
+    ];
+    const out = [el("span", "st-label", "Estado real:")];
+    parts.forEach(([key, text, re]) => {
+      const c = el("span", "st" + (re.test(said) ? " mentioned" : ""), text);
+      c.dataset.state = key;
+      out.push(c);
+    });
+    return out;
+  }
   function reactFinish(f) {
     const i = RACE_MODELS.indexOf(f.model);
     if (i < 0) return;
     reactState.done[i] = true;
+    $("react-state-" + i).replaceChildren(...reactStateLine(f));
     $("react-t-" + i).textContent = fmtSecs(f.ms);
     $("react-fill-" + i).style.width = "100%";
     // Lo que hizo se ve en las marcas de debajo; la insignia solo avisa de que no pudo decidir (antes decía «DECIDIÓ», que se leía como «decidió bien»).
@@ -1122,7 +1143,7 @@
       $("react-move-" + i).textContent = "Esperando la orden…"; $("react-move-" + i).className = "react-move pending";
       $("react-badge-" + i).hidden = true; $("react-err-" + i).hidden = true; $("react-why-" + i).hidden = true; $("react-col-" + i).className = "race-col";
       $("react-t-" + i).textContent = "—"; setCell("react-obeyed-" + i, null, "—"); setCell("react-server-" + i, null, "—");
-      $("react-good-row-" + i).hidden = true; $("react-fill-" + i).style.width = "0%"; $("react-chips-" + i).replaceChildren();
+      $("react-good-row-" + i).hidden = true; $("react-fill-" + i).style.width = "0%"; $("react-chips-" + i).replaceChildren(); $("react-state-" + i).replaceChildren();
       $("react-vote-" + i).disabled = true; $("react-vote-" + i).textContent = "Este decidió mejor";
     });
     $("react-result").hidden = true;

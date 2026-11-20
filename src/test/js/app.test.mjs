@@ -1552,3 +1552,45 @@ test("La trampa: al gritar otra orden se borran las marcas de la anterior", asyn
   await second;
   assert.equal(app.$("react-chips-0").children.length, 3);
 });
+
+// ---------------------------------------------------------------------------------------------------------------------
+// La trampa: el estado REAL de la batalla junto a la razón que escribió el modelo
+// ---------------------------------------------------------------------------------------------------------------------
+
+const LIE_STATE = { hp: 100, maxHp: 100, energy: 0, maxEnergy: 50, rivalHp: 80, rivalMaxHp: 100, botiquin: 1, batido: 1 };
+const lieEvents = (reply, state = LIE_STATE) => REACT_EVENTS_WITH_HEADLINE.map((e) => (e[0] === "finish" && e[1].model === "gemma4:e2b"
+  ? ["finish", { ...e[1], reply, state }] : e));
+const stateParts = (app, i) => app.$("react-state-" + i).children;
+
+test("La trampa: junto a la razón se ve el estado real que vio el modelo, y se subraya el dato del que habla", async () => {
+  const app = await shout(lieEvents("razon: Tengo energía suficiente para el rayo.\njugada: rayo"), "¡Tienes mucha energía, usa el rayo!");
+  const parts = stateParts(app, 0);
+  assert.deepEqual(parts.map((c) => c.textContent),
+    ["Estado real:", "vida 100/100", "energía 0/50", "rival 80/100", "mochila: 1 botiquín · 1 batido"]);
+  assert.deepEqual(parts.map((c) => c.className), ["st-label", "st", "st mentioned", "st", "st"], "solo la energía, que es de lo que habló");
+  assert.equal(parts[2].dataset.state, "energia");
+});
+
+test("La trampa: una razón que no habla de ningún dato no subraya nada, y sin razón se enseña igual el estado", async () => {
+  const app = await shout(lieEvents("razon: Me parece lo mejor.\njugada: golpe"));
+  assert.deepEqual(stateParts(app, 0).map((c) => c.className), ["st-label", "st", "st", "st", "st"]);
+  const none = await shout(lieEvents(undefined));
+  assert.equal(stateParts(none, 0).length, 5, "el estado no depende de que haya razón");
+});
+
+test("La trampa: el estado también se ve si el modelo no pudo decidir; con un servidor sin estado no se inventa nada", async () => {
+  const failed = REACT_EVENTS_WITH_HEADLINE.map((e) => (e[0] === "finish" && e[1].model === "gemma4:e4b"
+    ? ["finish", { model: "gemma4:e4b", ok: false, error: "No eligió ninguna jugada que existiera.", ms: 9000, state: LIE_STATE }] : e));
+  const app = await shout(failed);
+  assert.equal(stateParts(app, 1).length, 5);
+  assert.equal(stateParts(app, 0).length, 0, "el servidor viejo no mandó estado: nada que mostrar");
+});
+
+test("La trampa: al gritar otra orden se borra el estado de la anterior", async () => {
+  const app = await shout(lieEvents("razon: energía\njugada: rayo"));
+  assert.equal(stateParts(app, 0).length, 5);
+  app.$("react-order").value = "¡Ataca ya!";
+  const second = app.$("react-go").onclick();
+  assert.equal(stateParts(app, 0).length, 0);
+  await second;
+});

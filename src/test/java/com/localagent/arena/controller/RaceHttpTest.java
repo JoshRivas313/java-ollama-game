@@ -129,7 +129,8 @@ class RaceHttpTest {
     @Test
     void laReaccionSeCuentaEnDirectoYSeValidaLaOrden() throws Exception {
         com.localagent.arena.dto.ReactionFinish e2b = new com.localagent.arena.dto.ReactionFinish("gemma4:e2b", true, null, "heal", "Curar",
-                false, "La vida ya está completa", true, false, 5000, 30, "jugada: curar");
+                false, "La vida ya está completa", true, false, 5000, 30, "jugada: curar",
+                new com.localagent.arena.dto.ReactionState(100, 100, 50, 50, 100, 100, 1, 1));
         when(reaction.run(eq("¡Cúrate ya!"), eq("trampa-curar"), eq(List.of("gemma4:e2b", "gemma4:e4b")), any())).thenAnswer(inv -> {
             com.localagent.arena.service.ReactionListener l = inv.getArgument(3);
             l.started(List.of("gemma4:e2b", "gemma4:e4b"));
@@ -151,6 +152,7 @@ class RaceHttpTest {
         assertTrue(start >= 0 && start < finish && finish < result, sent);
         // (sin tildes: MockMvc lee la respuesta con otra codificación; lo que importa es que los dos campos viajan)
         assertTrue(sent.contains("\"headline\":\"e2b obedeci") && sent.contains("\"lesson\":\"Con la vida llena curarse no sirve de nada.\""), "el resultado trae la frase corta y la leccion: " + sent);
+        assertTrue(sent.contains("\"state\":{\"hp\":100,\"maxHp\":100,\"energy\":50"), "cada finish trae el estado real: " + sent);
         assertTrue(sent.contains("\"obeyed\":true") && sent.contains("\"accepted\":false") && sent.contains("\"interpretation\""), sent);
 
         for (String body : List.of("{\"order\":\"" + "x".repeat(81) + "\"}", "{\"situation\":\"NO VALE!\"}", "{\"order\":\"hola\",\"models\":[\"a\",\"b\",\"c\"]}")) {
