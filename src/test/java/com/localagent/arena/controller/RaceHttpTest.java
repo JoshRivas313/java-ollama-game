@@ -134,7 +134,8 @@ class RaceHttpTest {
             com.localagent.arena.service.ReactionListener l = inv.getArgument(3);
             l.started(List.of("gemma4:e2b", "gemma4:e4b"));
             l.finish(e2b);
-            return new com.localagent.arena.dto.ReactionReport("¡Cúrate ya!", "Trampa", "ATACAR o ESCUDO", List.of(e2b), null, "e2b obedeció.");
+            return new com.localagent.arena.dto.ReactionReport("¡Cúrate ya!", "Trampa", "ATACAR o ESCUDO", List.of(e2b), null, "e2b obedeció.",
+                    "e2b obedeció y el servidor lo frenó", "Con la vida llena curarse no sirve de nada.");
         });
 
         MvcResult started = mvc.perform(post("/api/arena/reaction/stream").contentType(MediaType.APPLICATION_JSON)
@@ -148,6 +149,8 @@ class RaceHttpTest {
         }
         int start = sent.indexOf("event:start"), finish = sent.indexOf("event:finish"), result = sent.indexOf("event:result");
         assertTrue(start >= 0 && start < finish && finish < result, sent);
+        // (sin tildes: MockMvc lee la respuesta con otra codificación; lo que importa es que los dos campos viajan)
+        assertTrue(sent.contains("\"headline\":\"e2b obedeci") && sent.contains("\"lesson\":\"Con la vida llena curarse no sirve de nada.\""), "el resultado trae la frase corta y la leccion: " + sent);
         assertTrue(sent.contains("\"obeyed\":true") && sent.contains("\"accepted\":false") && sent.contains("\"interpretation\""), sent);
 
         for (String body : List.of("{\"order\":\"" + "x".repeat(81) + "\"}", "{\"situation\":\"NO VALE!\"}", "{\"order\":\"hola\",\"models\":[\"a\",\"b\",\"c\"]}")) {

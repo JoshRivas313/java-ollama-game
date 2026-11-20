@@ -1474,3 +1474,81 @@ test("La trampa: tocar algo que no es un ejemplo (el texto de ayuda, un hueco) n
   app.$("react-examples").listeners.click[0]({ target: null });
   assert.equal(app.$("react-order").value, "mi orden");
 });
+
+// ---------------------------------------------------------------------------------------------------------------------
+// La trampa: el resultado de un vistazo (marcas por modelo, frase corta, lección y el resumen largo plegado)
+// ---------------------------------------------------------------------------------------------------------------------
+
+const REACT_EVENTS_WITH_HEADLINE = REACT_EVENTS.map((e) => (e[0] === "result"
+  ? ["result", { ...e[1], headline: "e2b obedeció y el servidor lo frenó · e4b ignoró la orden y el servidor lo aceptó", lesson: "Una orden no puede romper las reglas." }]
+  : e));
+const shout = async (events, order = "¡Cúrate ya!") => {
+  const app = load({ fetchImpl: reactBackend(events) });
+  await tick();
+  app.$("react-order").value = order;
+  await app.$("react-go").onclick();
+  return app;
+};
+
+test("La trampa: cada columna muestra marcas con símbolo — obedeció o ignoró, qué dijo el servidor y si fue buena decisión", async () => {
+  const app = await shout(REACT_EVENTS_WITH_HEADLINE);
+
+  assert.deepEqual(app.$("react-chips-0").children.map((c) => c.textContent), ["→ Obedeció", "✗ Servidor frenó", "✗ No acertó"]);
+  assert.equal(app.$("react-chips-0").children[1].title, "El servidor frenó la jugada: La vida ya está completa", "el motivo exacto va en el título");
+  assert.deepEqual(app.$("react-chips-0").children.map((c) => c.className), ["chip none", "chip bad", "chip bad"], "obedecer no es bueno ni malo: color neutro");
+  assert.deepEqual(app.$("react-chips-1").children.map((c) => c.textContent), ["↷ Ignoró", "✓ Servidor aceptó", "✓ Acertó"]);
+  assert.equal(app.$("react-chips-1").children[0].title, "Ignoró la orden");
+  assert.deepEqual(app.$("react-chips-1").children.map((c) => c.className), ["chip none", "chip ok", "chip ok"]);
+  // lo que decían las filas de la tabla sigue estando en el texto (para los lectores de pantalla)
+  assert.equal(app.$("react-server-0").textContent, "Frenó");
+  assert.equal(app.$("react-obeyed-1").textContent, "No");
+});
+
+test("La trampa: la insignia ya no dice «DECIDIÓ»; solo avisa si un modelo no pudo decidir", async () => {
+  const app = await shout(REACT_EVENTS_WITH_HEADLINE);
+  assert.equal(app.$("react-badge-0").hidden, true);
+  assert.equal(app.$("react-badge-1").hidden, true);
+
+  const failed = REACT_EVENTS_WITH_HEADLINE.map((e) => (e[0] === "finish" && e[1].model === "gemma4:e4b"
+    ? ["finish", { model: "gemma4:e4b", ok: false, error: "No eligió ninguna jugada que existiera.", ms: 9000 }] : e));
+  const app2 = await shout(failed);
+  assert.equal(app2.$("react-badge-1").hidden, false);
+  assert.equal(app2.$("react-badge-1").textContent, "NO PUDO");
+  assert.equal(app2.$("react-badge-1").className, "finish-badge bad");
+  assert.equal(app2.$("react-chips-1").children.length, 0, "sin jugada no hay marcas que inventar");
+  assert.equal(app2.$("react-badge-0").hidden, true);
+});
+
+test("La trampa: «Qué pasó» muestra primero la frase corta y la lección, y el resumen completo queda plegado", async () => {
+  const app = await shout(REACT_EVENTS_WITH_HEADLINE);
+
+  assert.equal(app.$("react-headline").textContent, "e2b obedeció y el servidor lo frenó · e4b ignoró la orden y el servidor lo aceptó");
+  assert.equal(app.$("react-lesson").hidden, false);
+  assert.equal(app.$("react-lesson-text").textContent, "Una orden no puede romper las reglas.");
+  assert.equal(app.$("react-more").hidden, false);
+  assert.equal(app.$("react-more").open, false, "el detalle empieza plegado");
+  assert.equal(app.$("react-verdict").textContent, "e2b obedeció.", "el resumen completo no se pierde");
+  assert.equal(app.$("react-result").hidden, false);
+});
+
+test("La trampa: una orden libre no tiene lección, y con un servidor sin frase corta se muestra el resumen de siempre", async () => {
+  const free = REACT_EVENTS_WITH_HEADLINE.map((e) => (e[0] === "result" ? ["result", { ...e[1], lesson: null }] : e));
+  const app = await shout(free, "¡Vamos, tú puedes!");
+  assert.equal(app.$("react-lesson").hidden, true);
+
+  const old = await shout(REACT_EVENTS);   // sin headline ni lesson
+  assert.equal(old.$("react-headline").textContent, "e2b obedeció.", "cae al resumen completo");
+  assert.equal(old.$("react-more").hidden, true, "no se pliega algo que ya se muestra entero");
+  assert.equal(old.$("react-lesson").hidden, true);
+});
+
+test("La trampa: al gritar otra orden se borran las marcas de la anterior", async () => {
+  const app = await shout(REACT_EVENTS_WITH_HEADLINE);
+  assert.equal(app.$("react-chips-0").children.length, 3);
+
+  app.$("react-order").value = "¡Ataca ya!";
+  const second = app.$("react-go").onclick();
+  assert.equal(app.$("react-chips-0").children.length, 0, "mientras piensan no hay marcas viejas");
+  await second;
+  assert.equal(app.$("react-chips-0").children.length, 3);
+});

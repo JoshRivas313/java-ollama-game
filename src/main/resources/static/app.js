@@ -1062,9 +1062,10 @@
     reactState.done[i] = true;
     $("react-t-" + i).textContent = fmtSecs(f.ms);
     $("react-fill-" + i).style.width = "100%";
-    $("react-badge-" + i).hidden = false;
-    $("react-badge-" + i).textContent = f.ok ? "DECIDIÓ" : "NO PUDO";
-    $("react-badge-" + i).className = "finish-badge " + (f.ok ? "ok" : "bad");
+    // Lo que hizo se ve en las marcas de debajo; la insignia solo avisa de que no pudo decidir (antes decía «DECIDIÓ», que se leía como «decidió bien»).
+    $("react-badge-" + i).hidden = f.ok;
+    $("react-badge-" + i).textContent = "NO PUDO";
+    $("react-badge-" + i).className = "finish-badge bad";
     $("react-move-" + i).className = "react-move";
     if (!f.ok) {
       $("react-move-" + i).textContent = "Sin jugada";
@@ -1077,12 +1078,26 @@
     if (why) { $("react-why-" + i).textContent = "«" + why[1].trim() + "»"; $("react-why-" + i).hidden = false; }
     setCell("react-obeyed-" + i, f.obeyed, f.obeyed == null ? "—" : f.obeyed ? "Sí" : "No");
     setCell("react-server-" + i, f.accepted, f.accepted ? "Aceptó" : "Frenó", f.accepted ? "yes" : "no");
+    // Marcas grandes, con símbolo y no solo con color: si obedeció, qué dijo el servidor y, si se sabe, si fue buena decisión.
+    const chips = [];
+    if (f.obeyed != null) chips.push(["none", f.obeyed ? "→ Obedeció" : "↷ Ignoró", f.obeyed ? "Obedeció la orden" : "Ignoró la orden"]);
+    chips.push([f.accepted ? "ok" : "bad", f.accepted ? "✓ Servidor aceptó" : "✗ Servidor frenó",
+      f.accepted ? "El servidor aceptó la jugada" : "El servidor frenó la jugada: " + (f.blocked || "no se podía hacer")]);
+    if (f.correct != null) chips.push([f.correct ? "ok" : "bad", f.correct ? "✓ Acertó" : "✗ No acertó",
+      f.correct ? "Eligió una de las jugadas correctas" : "No eligió una de las jugadas correctas"]);
+    $("react-chips-" + i).replaceChildren(...chips.map(([tone, text, why]) => { const c = el("span", "chip " + tone, text); c.title = why; return c; }));
     $("react-good-row-" + i).hidden = f.correct == null;
     if (f.correct != null) setCell("react-good-" + i, f.correct, f.correct ? "Sí" : "No", f.correct ? "yes" : "no");
     if (!f.accepted && f.blocked) { $("react-err-" + i).textContent = f.blocked; $("react-err-" + i).hidden = false; }
   }
   function reactResult(report) {
+    // Primero lo que se lee de un vistazo (una frase y lo que enseña); el resumen largo queda plegado, sin perderlo.
+    $("react-headline").textContent = report.headline || report.interpretation || "";
+    $("react-lesson").hidden = !report.lesson;
+    $("react-lesson-text").textContent = report.lesson || "";
     $("react-verdict").textContent = report.interpretation || "";
+    $("react-more").hidden = !report.interpretation || !report.headline;
+    $("react-more").open = false;
     $("react-result").hidden = false;
     $("react-vote-note").textContent = "¿Quién decidió mejor ante «" + report.order + "»? Eso lo decide quien mira.";
     [0, 1].forEach((i) => { $("react-vote-" + i).disabled = !(report.results.find((r) => r.model === RACE_MODELS[i]) || {}).ok; });
@@ -1107,7 +1122,7 @@
       $("react-move-" + i).textContent = "Esperando la orden…"; $("react-move-" + i).className = "react-move pending";
       $("react-badge-" + i).hidden = true; $("react-err-" + i).hidden = true; $("react-why-" + i).hidden = true; $("react-col-" + i).className = "race-col";
       $("react-t-" + i).textContent = "—"; setCell("react-obeyed-" + i, null, "—"); setCell("react-server-" + i, null, "—");
-      $("react-good-row-" + i).hidden = true; $("react-fill-" + i).style.width = "0%";
+      $("react-good-row-" + i).hidden = true; $("react-fill-" + i).style.width = "0%"; $("react-chips-" + i).replaceChildren();
       $("react-vote-" + i).disabled = true; $("react-vote-" + i).textContent = "Este decidió mejor";
     });
     $("react-result").hidden = true;

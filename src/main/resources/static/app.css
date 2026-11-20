@@ -696,3 +696,16 @@
   .eval-err { color: var(--error); font-weight: 700; }
   #eval-col-1 .duel-sprite { width: 100px; height: 100px; }
   @media (max-width: 700px) { .eval-row { grid-template-columns: 1fr; } }
+
+  /* ---- La trampa: el resultado de un vistazo (marcas por modelo y una frase) con el detalle plegado. Reutiliza .race-col, .result y .say ---- */
+  .react-chips { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+  .react-chips:empty { display: none; }
+  .chip { font: 800 .9375rem/1.1 var(--font-mono); padding: 7px 11px; border-radius: 999px; border: 2px solid currentColor; white-space: nowrap; }
+  .chip.ok { color: var(--you); }
+  .chip.bad { color: var(--error); }
+  .chip.none { color: var(--text); border-color: var(--rule-strong); }
+  .react-headline { margin: 0 0 var(--s-2); font-size: 1.375rem; font-weight: 800; line-height: 1.35; }
+  .react-lesson { margin: 0 0 var(--s-3); font-size: 1.0625rem; line-height: 1.5; }
+  .react-more { margin: 0 0 var(--s-2); }
+  .react-more summary { cursor: pointer; display: flex; align-items: center; min-height: 36px; font-weight: 700; color: var(--text-muted); }
+  .react-more .say { margin-top: var(--s-2); }

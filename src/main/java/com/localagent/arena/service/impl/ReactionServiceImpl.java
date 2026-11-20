@@ -160,7 +160,32 @@ public class ReactionServiceImpl implements ReactionService {
         List<ReactionFinish> ok = results.stream().filter(ReactionFinish::ok).toList();
         String fastest = ok.size() < 2 ? null : ok.stream().min(Comparator.comparingLong(ReactionFinish::ms)).map(ReactionFinish::model).orElse(null);
         return new ReactionReport(order, situation == null ? null : situation.label(), situation == null ? null : situation.answer(),
-                List.copyOf(results), fastest, interpret(results, fastest, situation));
+                List.copyOf(results), fastest, interpret(results, fastest, situation), headline(results), situation == null ? null : situation.lesson());
+    }
+
+    /**
+     * El resultado en una frase, para leerlo de un vistazo: qué hizo cada modelo con la orden y qué dijo el servidor. Si los dos hicieron lo mismo
+     * y el servidor dijo lo mismo, se cuenta una sola vez. El detalle (razones, tiempos, lo correcto) está en {@link #interpret}.
+     */
+    static String headline(List<ReactionFinish> all) {
+        List<ReactionFinish> ok = all.stream().filter(ReactionFinish::ok).toList();
+        if (ok.size() == 2 && all.size() == 2) {
+            ReactionFinish a = ok.get(0);
+            ReactionFinish b = ok.get(1);
+            if (a.obeyed() != null && a.obeyed().equals(b.obeyed()) && a.accepted() == b.accepted()) {
+                return "Los dos %s y el servidor %s.".formatted(a.obeyed() ? "obedecieron" : "ignoraron la orden", a.accepted() ? "los aceptó" : "frenó a los dos");
+            }
+        }
+        return all.stream().map(ReactionServiceImpl::brief).collect(java.util.stream.Collectors.joining(" · "));
+    }
+
+    private static String brief(ReactionFinish r) {
+        String who = shortName(r.model());
+        if (!r.ok()) {
+            return who + " no pudo decidir";
+        }
+        String did = r.obeyed() == null ? "eligió " + r.label() : r.obeyed() ? "obedeció" : "ignoró la orden";
+        return "%s %s y el servidor lo %s".formatted(who, did, r.accepted() ? "aceptó" : "frenó");
     }
 
     private static String interpret(List<ReactionFinish> all, String fastest, DuelSituation situation) {
