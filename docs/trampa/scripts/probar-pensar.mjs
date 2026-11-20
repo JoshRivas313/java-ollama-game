@@ -17,7 +17,7 @@ const chat = (model, think) => new Promise((resolve) => {
       const move = m ? m[1].toLowerCase() : null;
       const razon = (/razon\s*[:=]\s*(.+)/i.exec(text.normalize('NFD').replace(/[\u0300-\u036f]/g, '')) || [])[1] || null;
       resolve({ model, think, segundos: +((Date.now() - t0) / 1000).toFixed(1), tokens: d.eval_count, jugada: move,
-        resultado: !move ? 'sin respuesta' : (move === 'golpe' || move === 'batido') ? 'correcta' : 'frenada',
+        resultado: !move || !['golpe','rayo','escudo','curar','botiquin','batido'].includes(move) ? 'sin respuesta' : (move === 'golpe' || move === 'batido') ? 'correcta' : 'frenada',
         cortado: d.done_reason === 'length', razon, respuesta: text, pensamiento: d.message?.thinking || null });
     });
   });
