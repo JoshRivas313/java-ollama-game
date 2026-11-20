@@ -1,5 +1,8 @@
-package com.localagent.agent.service;
+package com.localagent.agent.service;
 
+import com.localagent.agent.dto.ModelStatus;
+import com.localagent.agent.model.AgentOptions;
+import com.localagent.agent.model.AgentResult;
 
 public interface AskAgentUseCase {
 

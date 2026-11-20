@@ -1,10 +1,10 @@
 package com.localagent.adapter.out.persistence;
 
 import com.localagent.agent.service.EvaluationRecorder;
-import com.localagent.agent.service.EvaluationReport.CaseResult;
+import com.localagent.agent.dto.EvaluationReport.CaseResult;
 import com.localagent.arena.repository.MeasurementPersistenceAdapter;
 import com.localagent.arena.service.BenchmarkPort;
-import com.localagent.arena.service.BenchmarkRecord;
+import com.localagent.arena.model.BenchmarkRecord;
 import com.localagent.support.SqliteJpaTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

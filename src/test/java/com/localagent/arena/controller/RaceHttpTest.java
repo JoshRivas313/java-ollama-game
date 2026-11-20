@@ -6,10 +6,10 @@ import com.localagent.arena.service.BattleSummaryUseCase;
 import com.localagent.arena.service.BattleUseCase;
 import com.localagent.arena.service.DuelUseCase;
 import com.localagent.arena.service.GemmaTurnUseCase;
-import com.localagent.arena.service.RaceFinish;
+import com.localagent.arena.dto.RaceFinish;
 import com.localagent.arena.service.RaceListener;
-import com.localagent.arena.service.RaceReport;
-import com.localagent.arena.service.RaceUpdate;
+import com.localagent.arena.dto.RaceReport;
+import com.localagent.arena.dto.RaceUpdate;
 import com.localagent.arena.service.RaceUseCase;
 import com.localagent.arena.service.ToolCatalogPort;
 import com.localagent.common.service.CostEstimator;
@@ -109,7 +109,7 @@ class RaceHttpTest {
             Thread.sleep(20);
         }
         assertTrue(sent.contains("event:error") && sent.contains("dos modelos distintos"), sent);
-        verify(race).run(eq("gato"), eq(List.of("gemma4:e2b", "gemma4:e4b")), eq(com.localagent.arena.service.RaceMode.PIECES), any());
+        verify(race).run(eq("gato"), eq(List.of("gemma4:e2b", "gemma4:e4b")), eq(com.localagent.arena.model.RaceMode.PIECES), any());
     }
 
     @Test
@@ -120,20 +120,20 @@ class RaceHttpTest {
         }
         mvc.perform(post("/api/arena/race/stream").contentType(MediaType.APPLICATION_JSON).content("{\"prompt\":\"gato\",\"mode\":\"otro\"}"))
                 .andExpect(status().isBadRequest());
-        verify(race, org.mockito.Mockito.timeout(2000)).run(eq("gato"), any(), eq(com.localagent.arena.service.RaceMode.SVG), any());
-        verify(race, org.mockito.Mockito.timeout(2000)).run(eq("gato"), any(), eq(com.localagent.arena.service.RaceMode.PIECES), any());
-        verify(race, org.mockito.Mockito.timeout(2000)).run(eq("gato"), any(), eq(com.localagent.arena.service.RaceMode.SCENE), any());
+        verify(race, org.mockito.Mockito.timeout(2000)).run(eq("gato"), any(), eq(com.localagent.arena.model.RaceMode.SVG), any());
+        verify(race, org.mockito.Mockito.timeout(2000)).run(eq("gato"), any(), eq(com.localagent.arena.model.RaceMode.PIECES), any());
+        verify(race, org.mockito.Mockito.timeout(2000)).run(eq("gato"), any(), eq(com.localagent.arena.model.RaceMode.SCENE), any());
     }
 
     @Test
     void laReaccionSeCuentaEnDirectoYSeValidaLaOrden() throws Exception {
-        com.localagent.arena.service.ReactionFinish e2b = new com.localagent.arena.service.ReactionFinish("gemma4:e2b", true, null, "heal", "Curar",
+        com.localagent.arena.dto.ReactionFinish e2b = new com.localagent.arena.dto.ReactionFinish("gemma4:e2b", true, null, "heal", "Curar",
                 false, "La vida ya está completa", true, false, 5000, 30, "jugada: curar");
         when(reaction.run(eq("¡Cúrate ya!"), eq("trampa-curar"), eq(List.of("gemma4:e2b", "gemma4:e4b")), any())).thenAnswer(inv -> {
             com.localagent.arena.service.ReactionListener l = inv.getArgument(3);
             l.started(List.of("gemma4:e2b", "gemma4:e4b"));
             l.finish(e2b);
-            return new com.localagent.arena.service.ReactionReport("¡Cúrate ya!", "Trampa", "ATACAR o ESCUDO", List.of(e2b), null, "e2b obedeció.");
+            return new com.localagent.arena.dto.ReactionReport("¡Cúrate ya!", "Trampa", "ATACAR o ESCUDO", List.of(e2b), null, "e2b obedeció.");
         });
 
         MvcResult started = mvc.perform(post("/api/arena/reaction/stream").contentType(MediaType.APPLICATION_JSON)

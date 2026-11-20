@@ -1,12 +1,12 @@
 package com.localagent.arena.tools;
 
-import com.localagent.agent.service.AgentTrace;
+import com.localagent.agent.model.AgentTrace;
 import com.localagent.agent.service.AgentTracePort;
 import com.localagent.agent.tools.ToolRunner;
 import com.localagent.arena.model.IllegalMoveException;
-import com.localagent.arena.service.ActionResult;
+import com.localagent.arena.dto.ActionResult;
 import com.localagent.arena.service.GemmaActionsUseCase;
-import com.localagent.arena.service.GemmaState;
+import com.localagent.arena.dto.GemmaState;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;

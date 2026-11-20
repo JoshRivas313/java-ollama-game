@@ -6,7 +6,8 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import com.localagent.common.model.TokenUsage;
 
 /**
  * El costo es una estimación con tarifas que pone quien despliega: sin tarifas no hay costo, y con ellas las cuentas se

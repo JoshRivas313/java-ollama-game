@@ -1,4 +1,7 @@
-package com.localagent.arena.service;
+package com.localagent.arena.service;
+
+import com.localagent.arena.dto.BattleView;
+import com.localagent.arena.dto.Scoreboard;
 
 /** Lo que hace la persona: empezar una batalla, ver cómo va, jugar y ver el marcador. */
 public interface BattleUseCase {

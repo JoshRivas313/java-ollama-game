@@ -1,11 +1,11 @@
 package com.localagent.arena.controller;
 
-import com.localagent.arena.controller.dto.RaceRequest;
-import com.localagent.arena.service.RaceFinish;
+import com.localagent.arena.dto.RaceRequest;
+import com.localagent.arena.dto.RaceFinish;
 import com.localagent.arena.service.RaceListener;
-import com.localagent.arena.service.RaceMode;
-import com.localagent.arena.service.RaceReport;
-import com.localagent.arena.service.RaceUpdate;
+import com.localagent.arena.model.RaceMode;
+import com.localagent.arena.dto.RaceReport;
+import com.localagent.arena.dto.RaceUpdate;
 import com.localagent.arena.service.RaceUseCase;
 import com.localagent.common.controller.SseRunner;
 import io.swagger.v3.oas.annotations.Operation;

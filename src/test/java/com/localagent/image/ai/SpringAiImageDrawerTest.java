@@ -1,7 +1,7 @@
 package com.localagent.image.ai;
 
-import com.localagent.agent.service.AgentOptions;
-import com.localagent.agent.service.ModelReply;
+import com.localagent.agent.model.AgentOptions;
+import com.localagent.agent.model.ModelReply;
 import com.localagent.agent.service.AgentExecutionException;
 import com.localagent.common.service.ModelUnavailableException;
 import org.junit.jupiter.api.Test;
@@ -46,7 +46,6 @@ class SpringAiImageDrawerTest {
         when(client.prompt().system(system.capture()).user(user.capture()).options(options.capture()).call().chatResponse()).thenReturn(reply(text, 150, 700));
     }
 
-
     /** Respuesta del modelo como la entrega Spring AI: el texto y, si se indica, los tokens que informó Ollama. */
     private static ChatResponse reply(String text, Integer prompt, Integer completion) {
         ChatResponse.Builder b = ChatResponse.builder().metadata(ChatResponseMetadata.builder()
@@ -57,7 +56,7 @@ class SpringAiImageDrawerTest {
     @Test
     void informaLosTokensQueMidioElModeloYSiNoLosInformaDevuelveNullNoCeros() {
         clientReturns("<svg/>");
-        assertEquals(new com.localagent.common.service.TokenUsage(150, 700), drawer.draw("un sol", new AgentOptions(null, false)).usage());
+        assertEquals(new com.localagent.common.model.TokenUsage(150, 700), drawer.draw("un sol", new AgentOptions(null, false)).usage());
 
         when(client.prompt().system(system.capture()).user(user.capture()).options(options.capture()).call().chatResponse())
                 .thenReturn(reply("<svg/>", 0, 0));

@@ -1,16 +1,16 @@
 package com.localagent.arena.controller;
 
-import com.localagent.arena.controller.dto.DuelRequest;
-import com.localagent.arena.service.BenchmarkReport;
+import com.localagent.arena.dto.DuelRequest;
+import com.localagent.arena.dto.BenchmarkReport;
 import com.localagent.arena.service.BenchmarkUseCase;
 import com.localagent.arena.service.DuelListener;
-import com.localagent.arena.service.DuelReport;
-import com.localagent.arena.service.DuelRun;
-import com.localagent.arena.service.DuelSituation;
+import com.localagent.arena.dto.DuelReport;
+import com.localagent.arena.model.DuelRun;
+import com.localagent.arena.model.DuelSituation;
 import com.localagent.arena.service.DuelUseCase;
 import com.localagent.arena.service.ToolCatalogPort;
-import com.localagent.arena.service.ToolInfo;
-import com.localagent.agent.service.Progress;
+import com.localagent.arena.dto.ToolInfo;
+import com.localagent.agent.model.Progress;
 import com.localagent.common.controller.SseRunner;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;

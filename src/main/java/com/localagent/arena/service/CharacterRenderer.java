@@ -1,6 +1,8 @@
 package com.localagent.arena.service;
 
-import com.localagent.image.service.SvgSanitizer;
+import com.localagent.image.service.SvgSanitizer;
+import com.localagent.arena.model.CharacterSheet;
+import com.localagent.arena.model.PieceCatalog;
 
 /** Compone las piezas elegidas en un SVG. Lo que sale pasa igualmente por el sanitizador: dos barreras, aunque el catálogo sea nuestro. */
 public final class CharacterRenderer {

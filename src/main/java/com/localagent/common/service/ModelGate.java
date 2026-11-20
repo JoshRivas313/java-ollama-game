@@ -1,6 +1,5 @@
 package com.localagent.common.service;
 
-
 import java.time.Duration;
 import java.util.concurrent.Semaphore;
 import java.util.function.Supplier;

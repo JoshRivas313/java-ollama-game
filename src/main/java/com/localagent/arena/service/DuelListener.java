@@ -1,6 +1,7 @@
 package com.localagent.arena.service;
 
-import com.localagent.agent.service.Progress;
+import com.localagent.agent.model.Progress;
+import com.localagent.arena.model.DuelRun;
 
 /** Quien quiere ver el duelo mientras ocurre: cada avance del modelo y cada jugada terminada. */
 public interface DuelListener {

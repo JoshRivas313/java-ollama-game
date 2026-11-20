@@ -1,12 +1,12 @@
 package com.localagent;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.localagent.agent.service.AgentIntent;
+import com.localagent.agent.model.AgentIntent;
 import com.localagent.agent.service.AiModelPort;
-import com.localagent.agent.service.Classification;
-import com.localagent.agent.service.ModelReply;
+import com.localagent.agent.model.Classification;
+import com.localagent.agent.model.ModelReply;
 import com.localagent.arena.service.BattleNarratorPort;
-import com.localagent.arena.service.NarrationDraft;
+import com.localagent.arena.model.NarrationDraft;
 import com.localagent.arena.tools.ArenaTools;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

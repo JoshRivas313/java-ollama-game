@@ -1,9 +1,9 @@
 package com.localagent.arena.repository;
 
 import com.localagent.arena.repository.entity.BattleResultEntity;
-import com.localagent.arena.service.BattleRecord;
+import com.localagent.arena.model.BattleRecord;
 import com.localagent.arena.service.BattleResultPort;
-import com.localagent.arena.service.Scoreboard;
+import com.localagent.arena.dto.Scoreboard;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 

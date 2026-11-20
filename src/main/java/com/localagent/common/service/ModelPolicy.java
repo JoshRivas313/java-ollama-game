@@ -1,6 +1,5 @@
 package com.localagent.common.service;
 
-
 import java.util.Set;
 
 /**

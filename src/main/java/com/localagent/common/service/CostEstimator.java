@@ -1,7 +1,7 @@
 package com.localagent.common.service;
 
-
-import java.util.Optional;
+import java.util.Optional;
+import com.localagent.common.model.TokenUsage;
 
 /**
  * Convierte el consumo de una consulta en un costo estimado. No trae ninguna tarifa: todas vienen de la configuración, y

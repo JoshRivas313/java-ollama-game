@@ -6,7 +6,9 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import com.localagent.arena.dto.DuelSummary;
+import com.localagent.arena.model.DuelSituation;
 
 /** La respuesta correcta de cada situación y la frase que traduce los números del duelo. */
 class DuelInterpreterTest {

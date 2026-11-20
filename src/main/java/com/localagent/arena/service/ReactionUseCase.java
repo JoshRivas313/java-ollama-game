@@ -1,6 +1,7 @@
 package com.localagent.arena.service;
 
-import java.util.List;
+import java.util.List;
+import com.localagent.arena.dto.ReactionReport;
 
 public interface ReactionUseCase {
 

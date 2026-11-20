@@ -2,7 +2,7 @@ package com.localagent.arena.service;
 
 import com.localagent.arena.service.impl.RaceUseCaseImpl;
 
-import com.localagent.agent.service.ModelReply;
+import com.localagent.agent.model.ModelReply;
 import com.localagent.common.service.ModelGate;
 import com.localagent.common.service.ModelPolicy;
 import org.junit.jupiter.api.Test;
@@ -17,6 +17,10 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import com.localagent.arena.dto.RaceFinish;
+import com.localagent.arena.dto.RaceReport;
+import com.localagent.arena.dto.RaceUpdate;
+import com.localagent.arena.model.RaceMode;
 
 /** La carrera en modo piezas: los modelos de mentira «escriben» líneas y Java dibuja lo que eligieron. */
 class RacePiecesTest {

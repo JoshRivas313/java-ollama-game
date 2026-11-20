@@ -1,6 +1,6 @@
 package com.localagent.agent.ai;
 
-import com.localagent.agent.service.AgentTrace;
+import com.localagent.agent.model.AgentTrace;
 import org.junit.jupiter.api.Test;
 
 import java.util.concurrent.CountDownLatch;
@@ -98,14 +98,14 @@ class AgentTraceAdapterTest {
 
     @Test
     void avisaAlOyenteCadaVezQueTerminaUnaHerramientaEnOrdenYConSuTiempo() {
-        java.util.List<com.localagent.agent.service.Progress> seen = new java.util.ArrayList<>();
+        java.util.List<com.localagent.agent.model.Progress> seen = new java.util.ArrayList<>();
         trace.begin(seen::add);
         trace.toolExecuted("getLowStockProducts", "x", false);
         trace.toolFailed("createRestockOrder", "no cuadra", true);
         trace.end();
 
-        assertEquals(java.util.List.of("getLowStockProducts", "createRestockOrder"), seen.stream().map(com.localagent.agent.service.Progress::detail).toList());
-        assertEquals(java.util.List.of(false, true), seen.stream().map(com.localagent.agent.service.Progress::failed).toList());
+        assertEquals(java.util.List.of("getLowStockProducts", "createRestockOrder"), seen.stream().map(com.localagent.agent.model.Progress::detail).toList());
+        assertEquals(java.util.List.of(false, true), seen.stream().map(com.localagent.agent.model.Progress::failed).toList());
         assertTrue(seen.stream().allMatch(p -> p.phase().equals("TOOL")));
         assertTrue(seen.get(0).atMs() <= seen.get(1).atMs());
     }

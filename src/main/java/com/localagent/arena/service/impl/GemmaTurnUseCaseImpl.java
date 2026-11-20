@@ -1,15 +1,17 @@
 package com.localagent.arena.service.impl;
 
-import com.localagent.arena.service.*;
-
-import com.localagent.agent.service.AgentOptions;
-import com.localagent.agent.service.AgentResult;
+import com.localagent.agent.model.AgentOptions;
+import com.localagent.agent.model.AgentResult;
 import com.localagent.agent.service.AskAgentUseCase;
 import com.localagent.agent.service.ProgressListener;
 import com.localagent.arena.model.Battle;
 import com.localagent.arena.model.BattleNotFoundException;
 import com.localagent.arena.model.IllegalMoveException;
 import com.localagent.arena.model.Side;
+import com.localagent.arena.dto.BattleView;
+import com.localagent.arena.dto.GemmaTurn;
+import com.localagent.arena.service.BattleStorePort;
+import com.localagent.arena.service.GemmaTurnUseCase;
 
 public class GemmaTurnUseCaseImpl implements GemmaTurnUseCase {
 

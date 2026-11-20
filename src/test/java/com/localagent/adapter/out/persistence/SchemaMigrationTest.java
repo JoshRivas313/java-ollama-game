@@ -1,8 +1,8 @@
 package com.localagent.adapter.out.persistence;
 
-import com.localagent.arena.service.BattleRecord;
+import com.localagent.arena.model.BattleRecord;
 import com.localagent.arena.service.BattleResultPort;
-import com.localagent.arena.service.Scoreboard;
+import com.localagent.arena.dto.Scoreboard;
 import com.localagent.support.SqliteJpaTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

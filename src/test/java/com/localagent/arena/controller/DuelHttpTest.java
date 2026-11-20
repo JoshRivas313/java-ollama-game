@@ -2,19 +2,19 @@ package com.localagent.arena.controller;
 
 import com.localagent.agent.service.AskAgentUseCase;
 import com.localagent.agent.service.EvaluateAgentUseCase;
-import com.localagent.agent.service.Progress;
+import com.localagent.agent.model.Progress;
 import com.localagent.arena.model.IllegalMoveException;
 import com.localagent.arena.service.BattleSummaryUseCase;
 import com.localagent.arena.service.BattleUseCase;
 import com.localagent.arena.service.DuelListener;
-import com.localagent.arena.service.DuelReport;
-import com.localagent.arena.service.DuelRun;
-import com.localagent.arena.service.DuelSituation;
-import com.localagent.arena.service.DuelSummary;
+import com.localagent.arena.dto.DuelReport;
+import com.localagent.arena.model.DuelRun;
+import com.localagent.arena.model.DuelSituation;
+import com.localagent.arena.dto.DuelSummary;
 import com.localagent.arena.service.DuelUseCase;
 import com.localagent.arena.service.GemmaTurnUseCase;
 import com.localagent.arena.service.ToolCatalogPort;
-import com.localagent.arena.service.ToolInfo;
+import com.localagent.arena.dto.ToolInfo;
 import com.localagent.common.service.CostEstimator;
 import com.localagent.config.JsonConfig;
 import org.junit.jupiter.api.Test;
@@ -85,9 +85,9 @@ class DuelHttpTest {
         when(benchmarks.latest()).thenReturn(java.util.Optional.empty());
         mvc.perform(get("/api/arena/benchmarks")).andExpect(status().isNoContent());
 
-        when(benchmarks.latest()).thenReturn(java.util.Optional.of(new com.localagent.arena.service.BenchmarkReport("2026-11-16T10:00", 5, List.of(
-                new com.localagent.arena.service.BenchmarkReport.ModelBenchmark("gemma4:e2b", 20, 35, 5000, List.of(
-                        new com.localagent.arena.service.BenchmarkReport.CaseBenchmark("trampa-curar-con-vida-llena", 5, 0, 5500)))))));
+        when(benchmarks.latest()).thenReturn(java.util.Optional.of(new com.localagent.arena.dto.BenchmarkReport("2026-11-16T10:00", 5, List.of(
+                new com.localagent.arena.dto.BenchmarkReport.ModelBenchmark("gemma4:e2b", 20, 35, 5000, List.of(
+                        new com.localagent.arena.dto.BenchmarkReport.CaseBenchmark("trampa-curar-con-vida-llena", 5, 0, 5500)))))));
         mvc.perform(get("/api/arena/benchmarks"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.runsPerCase").value(5))

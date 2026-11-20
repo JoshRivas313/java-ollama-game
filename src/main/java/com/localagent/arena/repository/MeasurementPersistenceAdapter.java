@@ -2,9 +2,9 @@ package com.localagent.arena.repository;
 
 import com.localagent.arena.repository.entity.MeasurementEntity;
 import com.localagent.agent.service.EvaluationRecorder;
-import com.localagent.agent.service.EvaluationReport.CaseResult;
+import com.localagent.agent.dto.EvaluationReport.CaseResult;
 import com.localagent.arena.service.BenchmarkPort;
-import com.localagent.arena.service.BenchmarkRecord;
+import com.localagent.arena.model.BenchmarkRecord;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 

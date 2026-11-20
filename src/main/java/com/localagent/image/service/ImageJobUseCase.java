@@ -1,8 +1,10 @@
 package com.localagent.image.service;
 
-import com.localagent.agent.service.AgentOptions;
+import com.localagent.agent.model.AgentOptions;
 
-import java.util.Optional;
+import java.util.Optional;
+import com.localagent.image.model.ImageJob;
+import com.localagent.image.model.ImageStyle;
 
 /**
  * Crea dibujos en segundo plano: quien pide recibe un id enseguida y consulta el estado, en lugar de mantener una petición

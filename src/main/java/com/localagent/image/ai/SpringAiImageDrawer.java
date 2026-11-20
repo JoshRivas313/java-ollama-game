@@ -3,9 +3,9 @@ package com.localagent.image.ai;
 import com.localagent.agent.ai.OllamaErrors;
 import com.localagent.agent.ai.OllamaUsage;
 
-import com.localagent.agent.service.AgentOptions;
-import com.localagent.agent.service.ModelReply;
-import com.localagent.image.service.ImageStyle;
+import com.localagent.agent.model.AgentOptions;
+import com.localagent.agent.model.ModelReply;
+import com.localagent.image.model.ImageStyle;
 import com.localagent.image.service.ImageDrawerPort;
 import com.localagent.image.service.ImageStreamPort;
 import org.springframework.ai.chat.client.ChatClient;
@@ -52,7 +52,7 @@ public class SpringAiImageDrawer implements ImageDrawerPort, ImageStreamPort {
         String model = options.model() == null || options.model().isBlank() ? defaultModel : options.model();
         try {
             StringBuilder all = new StringBuilder();
-            com.localagent.common.service.TokenUsage[] usage = new com.localagent.common.service.TokenUsage[1];
+            com.localagent.common.model.TokenUsage[] usage = new com.localagent.common.model.TokenUsage[1];
             client.prompt()
                     .system(SYSTEM.render() + "\n" + style.instruction())
                     .user(description)
@@ -66,7 +66,7 @@ public class SpringAiImageDrawer implements ImageDrawerPort, ImageStreamPort {
                             all.append(text);
                             onText.accept(text);
                         }
-                        com.localagent.common.service.TokenUsage u = OllamaUsage.of(chunk);
+                        com.localagent.common.model.TokenUsage u = OllamaUsage.of(chunk);
                         if (u != null) {
                             usage[0] = u;
                         }

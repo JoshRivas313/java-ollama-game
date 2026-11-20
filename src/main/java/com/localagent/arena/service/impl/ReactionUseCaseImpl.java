@@ -1,9 +1,7 @@
 package com.localagent.arena.service.impl;
 
-import com.localagent.arena.service.*;
-
-import com.localagent.agent.service.AgentOptions;
-import com.localagent.agent.service.ModelReply;
+import com.localagent.agent.model.AgentOptions;
+import com.localagent.agent.model.ModelReply;
 import com.localagent.arena.model.Battle;
 import com.localagent.arena.model.Fighter;
 import com.localagent.arena.model.Item;
@@ -23,6 +21,14 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import com.localagent.arena.dto.ReactionFinish;
+import com.localagent.arena.dto.ReactionReport;
+import com.localagent.arena.model.DuelSituation;
+import com.localagent.arena.model.ReactionChoice;
+import com.localagent.arena.service.ArenaScenarios;
+import com.localagent.arena.service.ReactionListener;
+import com.localagent.arena.service.ReactionPort;
+import com.localagent.arena.service.ReactionUseCase;
 
 /**
  * La carrera de reacción: se grita una orden y los dos modelos deciden a la vez, cada uno en su propia copia de la batalla. El modelo

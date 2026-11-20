@@ -2,7 +2,7 @@ package com.localagent.arena.service;
 
 import com.localagent.arena.service.impl.ReactionUseCaseImpl;
 
-import com.localagent.agent.service.ModelReply;
+import com.localagent.agent.model.ModelReply;
 import com.localagent.common.service.ModelGate;
 import com.localagent.common.service.ModelPolicy;
 import com.localagent.image.model.InvalidImageException;
@@ -20,6 +20,9 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import com.localagent.arena.dto.ReactionFinish;
+import com.localagent.arena.dto.ReactionReport;
+import com.localagent.arena.model.ReactionChoice;
 
 /** La carrera de reacción: una orden, dos modelos a la vez, y el servidor decide si la jugada valía. */
 class ReactionRaceTest {

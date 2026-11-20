@@ -1,5 +1,10 @@
-package com.localagent.agent.service;
+package com.localagent.agent.service;
 
+import com.localagent.agent.dto.ModelStatus;
+import com.localagent.agent.model.AgentIntent;
+import com.localagent.agent.model.AgentOptions;
+import com.localagent.agent.model.Classification;
+import com.localagent.agent.model.ModelReply;
 
 public interface AiModelPort {
 

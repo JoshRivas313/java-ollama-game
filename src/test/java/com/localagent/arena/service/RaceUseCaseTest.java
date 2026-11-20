@@ -2,16 +2,16 @@ package com.localagent.arena.service;
 
 import com.localagent.arena.service.impl.RaceUseCaseImpl;
 
-import com.localagent.agent.service.AgentOptions;
-import com.localagent.agent.service.ModelReply;
+import com.localagent.agent.model.AgentOptions;
+import com.localagent.agent.model.ModelReply;
 import com.localagent.common.service.ModelBusyException;
 import com.localagent.common.service.ModelGate;
 import com.localagent.common.service.ModelNotAllowedException;
 import com.localagent.common.service.ModelPolicy;
-import com.localagent.common.service.TokenUsage;
+import com.localagent.common.model.TokenUsage;
 import com.localagent.image.model.InvalidImageException;
 import com.localagent.image.service.ImageStreamPort;
-import com.localagent.image.service.ImageStyle;
+import com.localagent.image.model.ImageStyle;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
@@ -28,6 +28,9 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import com.localagent.arena.dto.RaceFinish;
+import com.localagent.arena.dto.RaceReport;
+import com.localagent.arena.dto.RaceUpdate;
 
 /** La carrera con modelos de mentira que «escriben» un SVG trozo a trozo. */
 class RaceUseCaseTest {

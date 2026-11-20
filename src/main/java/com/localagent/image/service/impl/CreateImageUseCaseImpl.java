@@ -1,15 +1,18 @@
 package com.localagent.image.service.impl;
 
-import com.localagent.image.service.*;
-
 import com.localagent.common.service.ModelGate;
 import com.localagent.common.service.ModelPolicy;
-import com.localagent.agent.service.AgentOptions;
-import com.localagent.agent.service.ModelReply;
-import com.localagent.agent.service.Stage;
+import com.localagent.agent.model.AgentOptions;
+import com.localagent.agent.model.ModelReply;
+import com.localagent.agent.model.Stage;
 import com.localagent.image.model.InvalidImageException;
 
 import java.util.List;
+import com.localagent.image.dto.CreatedImage;
+import com.localagent.image.model.ImageStyle;
+import com.localagent.image.service.CreateImageUseCase;
+import com.localagent.image.service.ImageDrawerPort;
+import com.localagent.image.service.SvgSanitizer;
 
 /**
  * Crea un dibujo con el modelo local. Usa el mismo turno único del modelo que el agente (un modelo en una laptop atiende una

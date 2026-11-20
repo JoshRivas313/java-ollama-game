@@ -1,6 +1,6 @@
 package com.localagent.image.service;
 
-import com.localagent.agent.service.AgentOptions;
+import com.localagent.agent.model.AgentOptions;
 import com.localagent.common.service.ModelBusyException;
 
 import java.util.Comparator;
@@ -8,7 +8,10 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.Executor;
+import java.util.concurrent.Executor;
+import com.localagent.image.dto.CreatedImage;
+import com.localagent.image.model.ImageJob;
+import com.localagent.image.model.ImageStyle;
 
 /**
  * Trabajos de dibujo en memoria. El dibujo lo sigue haciendo {@link CreateImageUseCase} (con su turno del modelo y su

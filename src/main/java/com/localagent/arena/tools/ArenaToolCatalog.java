@@ -1,7 +1,7 @@
 package com.localagent.arena.tools;
 
 import com.localagent.arena.service.ToolCatalogPort;
-import com.localagent.arena.service.ToolInfo;
+import com.localagent.arena.dto.ToolInfo;
 import org.springframework.ai.support.ToolCallbacks;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.stereotype.Component;

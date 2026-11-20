@@ -1,6 +1,6 @@
 package com.localagent.image.service;
 
-import com.localagent.agent.service.AgentOptions;
+import com.localagent.agent.model.AgentOptions;
 import com.localagent.common.service.ModelBusyException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -17,7 +17,9 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import com.localagent.image.dto.CreatedImage;
+import com.localagent.image.model.ImageJob;
 
 /** Los dibujos en segundo plano: el id llega enseguida y el resultado, el error o la cancelación se consultan después. */
 class ImageJobServiceTest {

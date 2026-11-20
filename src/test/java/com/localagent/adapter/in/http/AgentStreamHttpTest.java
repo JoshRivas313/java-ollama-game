@@ -2,12 +2,12 @@ package com.localagent.adapter.in.http;
 
 import com.localagent.config.JsonConfig;
 import com.localagent.common.service.CostEstimator;
-import com.localagent.agent.service.AgentIntent;
-import com.localagent.agent.service.AgentResult;
-import com.localagent.agent.service.AgentTrace;
-import com.localagent.agent.service.Progress;
+import com.localagent.agent.model.AgentIntent;
+import com.localagent.agent.model.AgentResult;
+import com.localagent.agent.model.AgentTrace;
+import com.localagent.agent.model.Progress;
 import com.localagent.agent.service.ProgressListener;
-import com.localagent.common.service.TokenUsage;
+import com.localagent.common.model.TokenUsage;
 import com.localagent.common.service.ModelBusyException;
 import com.localagent.agent.service.AskAgentUseCase;
 import com.localagent.image.service.CreateImageUseCase;

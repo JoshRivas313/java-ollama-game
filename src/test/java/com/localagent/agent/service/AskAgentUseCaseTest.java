@@ -16,6 +16,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import com.localagent.agent.dto.ModelStatus;
+import com.localagent.agent.model.AgentIntent;
+import com.localagent.agent.model.AgentOptions;
+import com.localagent.agent.model.AgentResult;
+import com.localagent.agent.model.AgentTrace;
+import com.localagent.agent.model.Classification;
+import com.localagent.agent.model.ModelReply;
 
 /**
  * El usuario ve siempre el texto real del modelo, la intención se deduce de las herramientas usadas y solo se pregunta
@@ -76,13 +83,13 @@ class AskAgentUseCaseTest {
             public void toolFailed(String tool, String error, boolean write) { }
             public AgentTrace end() { return new AgentTrace(List.of(), Map.of(), List.of(), false); }
         };
-        java.util.function.Function<com.localagent.common.service.TokenUsage, AgentResult> ask = usage -> new AskAgentUseCaseImpl(new AiModelPort() {
+        java.util.function.Function<com.localagent.common.model.TokenUsage, AgentResult> ask = usage -> new AskAgentUseCaseImpl(new AiModelPort() {
             public ModelReply ask(String message, AgentOptions options) { return new ModelReply("ok", null, "m", usage); }
             public AgentIntent classify(String question, String answer, AgentOptions options) { return AgentIntent.QUERY; }
             public ModelStatus status() { return null; }
         }, trace, POLICY, GATE).ask("pregunta", AgentOptions.defaults());
 
-        assertEquals(new com.localagent.common.service.TokenUsage(100, 20), ask.apply(new com.localagent.common.service.TokenUsage(100, 20)).tokens());
+        assertEquals(new com.localagent.common.model.TokenUsage(100, 20), ask.apply(new com.localagent.common.model.TokenUsage(100, 20)).tokens());
         assertNull(ask.apply(null).tokens());
     }
 
@@ -94,7 +101,7 @@ class AskAgentUseCaseTest {
             public void toolFailed(String tool, String error, boolean write) { }
             public AgentTrace end() { return new AgentTrace(List.of(), Map.of(), List.of(), false); }
         };
-        java.util.function.BiFunction<com.localagent.common.service.TokenUsage, com.localagent.common.service.TokenUsage, AgentResult> ask =
+        java.util.function.BiFunction<com.localagent.common.model.TokenUsage, com.localagent.common.model.TokenUsage, AgentResult> ask =
                 (answer, classification) -> new AskAgentUseCaseImpl(new AiModelPort() {
                     public ModelReply ask(String message, AgentOptions options) { return new ModelReply("París", null, "m", answer); }
                     public AgentIntent classify(String question, String a, AgentOptions options) { return AgentIntent.OUT_OF_SCOPE; }
@@ -105,14 +112,14 @@ class AskAgentUseCaseTest {
                 }, trace, POLICY, GATE).ask("¿Cuál es la capital de Francia?", AgentOptions.defaults());
 
         // Caso medido: responder 1.000 + 8, clasificar 104 + 16 = 1.128 tokens reales (la API mostraba 1.008).
-        var total = ask.apply(new com.localagent.common.service.TokenUsage(1000, 8),
-                new com.localagent.common.service.TokenUsage(104, 16)).tokens();
+        var total = ask.apply(new com.localagent.common.model.TokenUsage(1000, 8),
+                new com.localagent.common.model.TokenUsage(104, 16)).tokens();
         assertEquals(1128, total.totalTokens());
         assertEquals(1104, total.promptTokens());
         assertEquals(24, total.completionTokens());
         // Si la clasificación no informó cifras se conserva lo medido; si la respuesta no las informó, no se inventan.
-        assertEquals(1008, ask.apply(new com.localagent.common.service.TokenUsage(1000, 8), null).tokens().totalTokens());
-        assertNull(ask.apply(null, new com.localagent.common.service.TokenUsage(104, 16)).tokens());
+        assertEquals(1008, ask.apply(new com.localagent.common.model.TokenUsage(1000, 8), null).tokens().totalTokens());
+        assertNull(ask.apply(null, new com.localagent.common.model.TokenUsage(104, 16)).tokens());
     }
 
     @Test

@@ -1,7 +1,7 @@
 package com.localagent.arena.service;
 
-import com.localagent.agent.service.AgentOptions;
-import com.localagent.agent.service.ModelReply;
+import com.localagent.agent.model.AgentOptions;
+import com.localagent.agent.model.ModelReply;
 
 import java.util.function.Consumer;
 

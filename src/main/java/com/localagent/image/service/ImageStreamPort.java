@@ -1,9 +1,10 @@
 package com.localagent.image.service;
 
-import com.localagent.agent.service.AgentOptions;
-import com.localagent.agent.service.ModelReply;
+import com.localagent.agent.model.AgentOptions;
+import com.localagent.agent.model.ModelReply;
 
-import java.util.function.Consumer;
+import java.util.function.Consumer;
+import com.localagent.image.model.ImageStyle;
 
 /** Pide al modelo que dibuje en SVG y va entregando lo que escribe a medida que lo escribe. */
 public interface ImageStreamPort {

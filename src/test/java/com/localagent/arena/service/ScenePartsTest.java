@@ -2,7 +2,7 @@ package com.localagent.arena.service;
 
 import com.localagent.arena.service.impl.RaceUseCaseImpl;
 
-import com.localagent.agent.service.ModelReply;
+import com.localagent.agent.model.ModelReply;
 import com.localagent.common.service.ModelGate;
 import com.localagent.common.service.ModelPolicy;
 import com.localagent.image.service.SvgSanitizer;
@@ -15,6 +15,13 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import com.localagent.arena.dto.RaceFinish;
+import com.localagent.arena.dto.RaceReport;
+import com.localagent.arena.model.CharacterSheet;
+import com.localagent.arena.model.PieceCatalog;
+import com.localagent.arena.model.RaceMode;
+import com.localagent.arena.model.CharacterCatalog;
+import com.localagent.arena.model.SceneCatalog;
 
 /** El catálogo de lugares: cada pieza se dibuja limpia y la carrera en modo lugar funciona igual que la de personajes. */
 class ScenePartsTest {

@@ -1,21 +1,21 @@
 package com.localagent.arena.controller;
 
-import com.localagent.agent.service.AgentIntent;
-import com.localagent.agent.service.AgentResult;
+import com.localagent.agent.model.AgentIntent;
+import com.localagent.agent.model.AgentResult;
 import com.localagent.agent.service.AskAgentUseCase;
 import com.localagent.agent.service.EvaluateAgentUseCase;
-import com.localagent.agent.service.Progress;
+import com.localagent.agent.model.Progress;
 import com.localagent.agent.service.ProgressListener;
 import com.localagent.arena.model.BattleNotFoundException;
 import com.localagent.arena.model.IllegalMoveException;
-import com.localagent.arena.service.BattleSummary;
+import com.localagent.arena.dto.BattleSummary;
 import com.localagent.arena.service.BattleSummaryUseCase;
 import com.localagent.arena.service.BattleUseCase;
-import com.localagent.arena.service.BattleView;
-import com.localagent.arena.service.FighterView;
-import com.localagent.arena.service.GemmaTurn;
+import com.localagent.arena.dto.BattleView;
+import com.localagent.arena.dto.FighterView;
+import com.localagent.arena.dto.GemmaTurn;
 import com.localagent.arena.service.GemmaTurnUseCase;
-import com.localagent.arena.service.Scoreboard;
+import com.localagent.arena.dto.Scoreboard;
 import com.localagent.common.service.CostEstimator;
 import com.localagent.config.JsonConfig;
 import org.junit.jupiter.api.Test;
@@ -64,7 +64,7 @@ class ArenaHttpTest {
     private static BattleView view(String turn, int playerHp, int gemmaHp) {
         return new BattleView(1, "IN_PROGRESS", turn, 1, new FighterView("Tú", playerHp, 100, 30, 50, false, java.util.Map.of()),
                 new FighterView("Gemma", gemmaHp, 100, 30, 50, false, java.util.Map.of()), List.of(), List.of(), List.of(), null,
-                new com.localagent.arena.service.WeatherView("despejado", "Despejado", "sin cambios en las reglas"));
+                new com.localagent.arena.dto.WeatherView("despejado", "Despejado", "sin cambios en las reglas"));
     }
 
     private static AgentResult agentResult() {

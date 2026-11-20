@@ -1,15 +1,17 @@
 package com.localagent.arena.service.impl;
 
-import com.localagent.arena.service.*;
-
-import com.localagent.arena.service.BenchmarkReport.CaseBenchmark;
-import com.localagent.arena.service.BenchmarkReport.ModelBenchmark;
+import com.localagent.arena.dto.BenchmarkReport.CaseBenchmark;
+import com.localagent.arena.dto.BenchmarkReport.ModelBenchmark;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import com.localagent.arena.dto.BenchmarkReport;
+import com.localagent.arena.model.BenchmarkRecord;
+import com.localagent.arena.service.BenchmarkPort;
+import com.localagent.arena.service.BenchmarkUseCase;
 
 public class BenchmarkUseCaseImpl implements BenchmarkUseCase {
 

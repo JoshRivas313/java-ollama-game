@@ -1,7 +1,7 @@
 package com.localagent.common.controller;
 
-import com.localagent.common.controller.dto.ErrorCode;
-import com.localagent.common.controller.dto.ErrorResponse;
+import com.localagent.common.dto.ErrorCode;
+import com.localagent.common.dto.ErrorResponse;
 import com.localagent.agent.service.AgentExecutionException;
 import com.localagent.common.service.ModelBusyException;
 import com.localagent.common.service.ModelNotAllowedException;

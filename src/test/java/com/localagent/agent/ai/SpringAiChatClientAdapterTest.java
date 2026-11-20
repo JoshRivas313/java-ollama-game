@@ -1,9 +1,9 @@
 package com.localagent.agent.ai;
 
-import com.localagent.agent.service.AgentIntent;
-import com.localagent.agent.service.AgentOptions;
-import com.localagent.agent.service.ModelReply;
-import com.localagent.agent.service.ModelStatus;
+import com.localagent.agent.model.AgentIntent;
+import com.localagent.agent.model.AgentOptions;
+import com.localagent.agent.model.ModelReply;
+import com.localagent.agent.dto.ModelStatus;
 import com.localagent.agent.service.AgentExecutionException;
 import com.localagent.common.service.ModelUnavailableException;
 import org.junit.jupiter.api.Test;
@@ -73,7 +73,7 @@ class SpringAiChatClientAdapterTest {
     void devuelveLosTokensQueInformaElModeloSinInventarNiSumarNada() {
         toolClientReturns(responseWithUsage("Hay 3.", 812, 47));
 
-        com.localagent.common.service.TokenUsage usage = adapter.ask("pregunta", new AgentOptions(null, false)).usage();
+        com.localagent.common.model.TokenUsage usage = adapter.ask("pregunta", new AgentOptions(null, false)).usage();
 
         assertEquals(812, usage.promptTokens());
         assertEquals(47, usage.completionTokens());
@@ -224,7 +224,7 @@ class SpringAiChatClientAdapterTest {
         when(structuringClient.prompt().system(anyString()).user(anyString()).options(options.capture())
                 .call().chatResponse()).thenReturn(responseWithUsage("{\"intent\":\"OUT_OF_SCOPE\"}", 104, 16));
 
-        com.localagent.agent.service.Classification result =
+        com.localagent.agent.model.Classification result =
                 adapter.classifyWithUsage("¿capital de Francia?", "París", AgentOptions.defaults());
 
         assertEquals(AgentIntent.OUT_OF_SCOPE, result.intent());

@@ -3,8 +3,8 @@ package com.localagent.adapter.in.http;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
-import com.localagent.agent.controller.dto.EvaluationReportResponse;
-import com.localagent.agent.service.EvaluationReport;
+import com.localagent.agent.dto.EvaluationReportResponse;
+import com.localagent.agent.dto.EvaluationReport;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;

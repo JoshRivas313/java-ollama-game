@@ -1,16 +1,16 @@
 package com.localagent.agent.ai;
 
-import com.localagent.agent.service.AgentIntent;
-import com.localagent.agent.service.AgentOptions;
-import com.localagent.agent.service.ModelReply;
-import com.localagent.agent.service.ModelStatus;
+import com.localagent.agent.model.AgentIntent;
+import com.localagent.agent.model.AgentOptions;
+import com.localagent.agent.model.ModelReply;
+import com.localagent.agent.dto.ModelStatus;
 import com.localagent.agent.service.AiModelPort;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.model.ChatResponse;
-import com.localagent.agent.service.Classification;
-import com.localagent.common.service.TokenUsage;
+import com.localagent.agent.model.Classification;
+import com.localagent.common.model.TokenUsage;
 import org.springframework.ai.chat.prompt.PromptTemplate;
 import org.springframework.ai.converter.BeanOutputConverter;
 import org.springframework.ai.ollama.api.OllamaChatOptions;

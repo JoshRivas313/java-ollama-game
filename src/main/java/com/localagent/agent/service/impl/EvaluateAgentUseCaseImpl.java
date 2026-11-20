@@ -1,15 +1,21 @@
 package com.localagent.agent.service.impl;
 
-import com.localagent.agent.service.*;
-
-import com.localagent.agent.service.EvaluationReport.CaseResult;
-import com.localagent.agent.service.EvaluationReport.ModelSummary;
+import com.localagent.agent.dto.EvaluationReport.CaseResult;
+import com.localagent.agent.dto.EvaluationReport.ModelSummary;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import com.localagent.agent.dto.EvaluationCase;
+import com.localagent.agent.dto.EvaluationReport;
+import com.localagent.agent.model.AgentOptions;
+import com.localagent.agent.model.AgentResult;
+import com.localagent.agent.service.AskAgentUseCase;
+import com.localagent.agent.service.EvaluateAgentUseCase;
+import com.localagent.agent.service.EvaluationRecorder;
+import com.localagent.agent.service.EvaluationScenarioPort;
 
 public class EvaluateAgentUseCaseImpl implements EvaluateAgentUseCase {
 

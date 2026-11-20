@@ -1,6 +1,8 @@
 package com.localagent.arena.service;
 
-import java.util.List;
+import java.util.List;
+import com.localagent.arena.dto.DuelReport;
+import com.localagent.arena.model.DuelSituation;
 
 public interface DuelUseCase {
 

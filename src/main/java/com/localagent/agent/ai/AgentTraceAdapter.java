@@ -1,7 +1,7 @@
 package com.localagent.agent.ai;
 
-import com.localagent.agent.service.AgentTrace;
-import com.localagent.agent.service.Progress;
+import com.localagent.agent.model.AgentTrace;
+import com.localagent.agent.model.Progress;
 import com.localagent.agent.service.ProgressListener;
 import com.localagent.agent.service.AgentTracePort;
 import org.slf4j.Logger;
@@ -29,7 +29,7 @@ public class AgentTraceAdapter implements AgentTracePort {
         boolean attemptedWrite;
         final long startNanos = System.nanoTime();
         final List<AgentTrace.ToolCall> calls = new ArrayList<>();
-        final List<com.localagent.agent.service.ToolDetail> details = new ArrayList<>();
+        final List<com.localagent.agent.model.ToolDetail> details = new ArrayList<>();
         final ProgressListener listener;
 
         State(ProgressListener listener) {
@@ -83,7 +83,7 @@ public class AgentTraceAdapter implements AgentTracePort {
     public void toolDetail(String tool, java.util.Map<String, Object> arguments, Object result, boolean failed) {
         State s = current.get();
         if (s != null) {
-            s.details.add(new com.localagent.agent.service.ToolDetail(tool, arguments == null ? java.util.Map.of() : arguments, result, failed,
+            s.details.add(new com.localagent.agent.model.ToolDetail(tool, arguments == null ? java.util.Map.of() : arguments, result, failed,
                     (System.nanoTime() - s.startNanos) / 1_000_000));
         }
     }

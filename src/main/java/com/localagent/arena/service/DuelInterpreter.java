@@ -2,6 +2,8 @@ package com.localagent.arena.service;
 
 import java.util.Comparator;
 import java.util.List;
+import com.localagent.arena.dto.DuelSummary;
+import com.localagent.arena.model.DuelSituation;
 
 /** Traduce los números del duelo a una frase que se entienda sin leer tablas. Es texto fijo con los datos: no usa el modelo. */
 public final class DuelInterpreter {

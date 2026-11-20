@@ -5,6 +5,7 @@ import com.localagent.arena.model.Side;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
+import com.localagent.arena.model.BattleRecord;
 
 /** Guarda el resultado una sola vez, justo cuando la batalla termina. */
 public final class BattleRecorder {

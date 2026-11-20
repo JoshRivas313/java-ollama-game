@@ -1,9 +1,9 @@
 package com.localagent.arena.controller;
 
-import com.localagent.arena.controller.dto.ReactionRequest;
-import com.localagent.arena.service.ReactionFinish;
+import com.localagent.arena.dto.ReactionRequest;
+import com.localagent.arena.dto.ReactionFinish;
 import com.localagent.arena.service.ReactionListener;
-import com.localagent.arena.service.ReactionReport;
+import com.localagent.arena.dto.ReactionReport;
 import com.localagent.arena.service.ReactionUseCase;
 import com.localagent.common.controller.SseRunner;
 import io.swagger.v3.oas.annotations.Operation;

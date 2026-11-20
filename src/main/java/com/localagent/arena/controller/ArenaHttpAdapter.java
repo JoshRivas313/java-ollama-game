@@ -1,17 +1,17 @@
 package com.localagent.arena.controller;
 
-import com.localagent.agent.controller.dto.AgentResponse;
-import com.localagent.agent.service.AgentOptions;
-import com.localagent.arena.controller.dto.GemmaTurnRequest;
-import com.localagent.arena.controller.dto.GemmaTurnResponse;
-import com.localagent.arena.controller.dto.PlayerMoveRequest;
-import com.localagent.arena.service.BattleSummary;
+import com.localagent.agent.dto.AgentResponse;
+import com.localagent.agent.model.AgentOptions;
+import com.localagent.arena.dto.GemmaTurnRequest;
+import com.localagent.arena.dto.GemmaTurnResponse;
+import com.localagent.arena.dto.PlayerMoveRequest;
+import com.localagent.arena.dto.BattleSummary;
 import com.localagent.arena.service.BattleSummaryUseCase;
 import com.localagent.arena.service.BattleUseCase;
-import com.localagent.arena.service.BattleView;
-import com.localagent.arena.service.GemmaTurn;
+import com.localagent.arena.dto.BattleView;
+import com.localagent.arena.dto.GemmaTurn;
 import com.localagent.arena.service.GemmaTurnUseCase;
-import com.localagent.arena.service.Scoreboard;
+import com.localagent.arena.dto.Scoreboard;
 import com.localagent.common.controller.SseRunner;
 import com.localagent.common.service.CostEstimator;
 import io.swagger.v3.oas.annotations.Operation;
@@ -28,7 +28,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
-
 
 @RestController
 @RequestMapping("/api/arena")
@@ -76,7 +75,7 @@ public class ArenaHttpAdapter {
     @Operation(summary = "Usar un objeto de tu mochila",
             description = "botiquin (+40 de vida) o batido (+25 de energía). Gasta tu turno. Si no se puede (sin objetos, vida completa, fuera de turno) responde 422 y no cambia nada.")
     @PostMapping("/battles/current/player-item")
-    public BattleView playerItem(@Valid @RequestBody com.localagent.arena.controller.dto.PlayerItemRequest request) {
+    public BattleView playerItem(@Valid @RequestBody com.localagent.arena.dto.PlayerItemRequest request) {
         return battles.playerItem(request.item());
     }
 

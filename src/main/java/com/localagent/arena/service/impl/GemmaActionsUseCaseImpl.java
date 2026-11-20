@@ -1,7 +1,5 @@
 package com.localagent.arena.service.impl;
 
-import com.localagent.arena.service.*;
-
 import com.localagent.arena.model.Battle;
 import com.localagent.arena.model.BattleNotFoundException;
 import com.localagent.arena.model.IllegalMoveException;
@@ -10,6 +8,12 @@ import com.localagent.arena.model.Side;
 import com.localagent.arena.model.TurnEvent;
 
 import java.time.Clock;
+import com.localagent.arena.dto.ActionResult;
+import com.localagent.arena.dto.GemmaState;
+import com.localagent.arena.service.BattleRecorder;
+import com.localagent.arena.service.BattleResultPort;
+import com.localagent.arena.service.BattleStorePort;
+import com.localagent.arena.service.GemmaActionsUseCase;
 
 public class GemmaActionsUseCaseImpl implements GemmaActionsUseCase {
 

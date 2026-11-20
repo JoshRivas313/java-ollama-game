@@ -2,10 +2,10 @@ package com.localagent.arena.ai;
 
 import com.localagent.agent.ai.OllamaErrors;
 import com.localagent.agent.ai.OllamaUsage;
-import com.localagent.agent.service.AgentOptions;
-import com.localagent.agent.service.ModelReply;
+import com.localagent.agent.model.AgentOptions;
+import com.localagent.agent.model.ModelReply;
 import com.localagent.arena.service.ReactionPort;
-import com.localagent.common.service.TokenUsage;
+import com.localagent.common.model.TokenUsage;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.ollama.api.OllamaChatOptions;
 import org.springframework.beans.factory.annotation.Qualifier;

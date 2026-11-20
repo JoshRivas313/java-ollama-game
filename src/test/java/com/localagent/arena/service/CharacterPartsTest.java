@@ -6,7 +6,10 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import com.localagent.arena.model.CharacterSheet;
+import com.localagent.arena.model.PieceCatalog;
+import com.localagent.arena.model.CharacterCatalog;
 
 /** El catálogo, la lectura de lo que elige el modelo y el dibujo que Java compone con eso. */
 class CharacterPartsTest {

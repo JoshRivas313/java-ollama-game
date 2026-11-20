@@ -8,6 +8,12 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import com.localagent.agent.dto.EvaluationCase;
+import com.localagent.agent.dto.EvaluationReport;
+import com.localagent.agent.dto.ModelStatus;
+import com.localagent.agent.model.AgentIntent;
+import com.localagent.agent.model.AgentOptions;
+import com.localagent.agent.model.AgentResult;
 
 class EvaluateAgentUseCaseTest {
 

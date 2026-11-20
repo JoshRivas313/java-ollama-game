@@ -1,13 +1,11 @@
 package com.localagent.arena.service.impl;
 
-import com.localagent.arena.service.*;
-
-import com.localagent.agent.service.AgentOptions;
-import com.localagent.agent.service.AgentResult;
-import com.localagent.agent.service.AgentTrace;
+import com.localagent.agent.model.AgentOptions;
+import com.localagent.agent.model.AgentResult;
+import com.localagent.agent.model.AgentTrace;
 import com.localagent.agent.service.AskAgentUseCase;
 import com.localagent.agent.service.EvaluationScenarioPort;
-import com.localagent.agent.service.ToolDetail;
+import com.localagent.agent.model.ToolDetail;
 import com.localagent.arena.model.Battle;
 import com.localagent.arena.model.BattleNotFoundException;
 import com.localagent.arena.model.IllegalMoveException;
@@ -15,6 +13,14 @@ import com.localagent.arena.model.TurnEvent;
 
 import java.util.ArrayList;
 import java.util.List;
+import com.localagent.arena.dto.DuelReport;
+import com.localagent.arena.dto.DuelSummary;
+import com.localagent.arena.model.DuelRun;
+import com.localagent.arena.model.DuelSituation;
+import com.localagent.arena.service.BattleStorePort;
+import com.localagent.arena.service.DuelInterpreter;
+import com.localagent.arena.service.DuelListener;
+import com.localagent.arena.service.DuelUseCase;
 
 public class DuelUseCaseImpl implements DuelUseCase {
 

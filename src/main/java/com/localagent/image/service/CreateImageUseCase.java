@@ -1,6 +1,8 @@
 package com.localagent.image.service;
 
-import com.localagent.agent.service.AgentOptions;
+import com.localagent.agent.model.AgentOptions;
+import com.localagent.image.dto.CreatedImage;
+import com.localagent.image.model.ImageStyle;
 
 public interface CreateImageUseCase {
 

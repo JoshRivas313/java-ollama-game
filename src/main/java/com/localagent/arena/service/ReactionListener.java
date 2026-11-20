@@ -1,6 +1,7 @@
 package com.localagent.arena.service;
 
-import java.util.List;
+import java.util.List;
+import com.localagent.arena.dto.ReactionFinish;
 
 /** Quien quiere ver la carrera de reacción mientras ocurre. Se llama desde dos hilos a la vez. */
 public interface ReactionListener {

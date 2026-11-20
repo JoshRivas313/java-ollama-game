@@ -1,4 +1,7 @@
-package com.localagent.arena.service;
+package com.localagent.arena.service;
+
+import com.localagent.arena.dto.ActionResult;
+import com.localagent.arena.dto.GemmaState;
 
 /**
  * Lo que Gemma puede hacer en su turno. Cada método es una herramienta que ve el modelo: él elige cuál llamar y con qué;

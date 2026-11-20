@@ -1,7 +1,7 @@
 package com.localagent.common.controller;
 
-import com.localagent.common.controller.dto.ApiFailure;
-import com.localagent.common.controller.dto.ErrorResponse;
+import com.localagent.common.dto.ApiFailure;
+import com.localagent.common.dto.ErrorResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.DisposableBean;

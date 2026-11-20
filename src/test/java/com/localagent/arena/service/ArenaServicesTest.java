@@ -10,11 +10,11 @@ import com.localagent.arena.service.impl.BattleSummaryUseCaseImpl;
 
 import com.localagent.agent.service.impl.EvaluateAgentUseCaseImpl;
 
-import com.localagent.agent.service.AgentOptions;
-import com.localagent.agent.service.AgentResult;
+import com.localagent.agent.model.AgentOptions;
+import com.localagent.agent.model.AgentResult;
 import com.localagent.agent.service.AskAgentUseCase;
-import com.localagent.agent.service.ModelStatus;
-import com.localagent.agent.service.AgentIntent;
+import com.localagent.agent.dto.ModelStatus;
+import com.localagent.agent.model.AgentIntent;
 import com.localagent.agent.service.ProgressListener;
 import com.localagent.arena.model.Battle;
 import com.localagent.arena.model.BattleNotFoundException;
@@ -40,6 +40,16 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import com.localagent.arena.dto.ActionResult;
+import com.localagent.arena.dto.BattleSummary;
+import com.localagent.arena.dto.BattleView;
+import com.localagent.arena.dto.GemmaState;
+import com.localagent.arena.dto.GemmaTurn;
+import com.localagent.arena.dto.ItemView;
+import com.localagent.arena.dto.MoveView;
+import com.localagent.arena.dto.Scoreboard;
+import com.localagent.arena.model.BattleRecord;
+import com.localagent.arena.model.NarrationDraft;
 
 /** Los casos de uso de la Arena con una tienda en memoria y un modelo falso: sin Spring, sin base y sin Ollama. */
 class ArenaServicesTest {

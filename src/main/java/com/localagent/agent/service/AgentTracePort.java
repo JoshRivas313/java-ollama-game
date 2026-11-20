@@ -1,5 +1,6 @@
-package com.localagent.agent.service;
+package com.localagent.agent.service;
 
+import com.localagent.agent.model.AgentTrace;
 
 public interface AgentTracePort {
 

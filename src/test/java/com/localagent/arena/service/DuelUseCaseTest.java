@@ -6,20 +6,20 @@ import com.localagent.arena.service.impl.GemmaActionsUseCaseImpl;
 
 import com.localagent.arena.service.impl.DuelUseCaseImpl;
 
-import com.localagent.agent.service.AgentDebug;
-import com.localagent.agent.service.AgentIntent;
-import com.localagent.agent.service.AgentOptions;
-import com.localagent.agent.service.AgentResult;
-import com.localagent.agent.service.AgentTrace;
+import com.localagent.agent.model.AgentDebug;
+import com.localagent.agent.model.AgentIntent;
+import com.localagent.agent.model.AgentOptions;
+import com.localagent.agent.model.AgentResult;
+import com.localagent.agent.model.AgentTrace;
 import com.localagent.agent.service.AskAgentUseCase;
-import com.localagent.agent.service.ModelStatus;
-import com.localagent.agent.service.Progress;
+import com.localagent.agent.dto.ModelStatus;
+import com.localagent.agent.model.Progress;
 import com.localagent.agent.service.ProgressListener;
-import com.localagent.agent.service.ToolDetail;
+import com.localagent.agent.model.ToolDetail;
 import com.localagent.arena.model.Battle;
 import com.localagent.arena.model.IllegalMoveException;
 import com.localagent.arena.model.Side;
-import com.localagent.common.service.TokenUsage;
+import com.localagent.common.model.TokenUsage;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -36,6 +36,12 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import com.localagent.arena.dto.DuelReport;
+import com.localagent.arena.dto.DuelSummary;
+import com.localagent.arena.dto.Scoreboard;
+import com.localagent.arena.model.BattleRecord;
+import com.localagent.arena.model.DuelRun;
+import com.localagent.arena.model.DuelSituation;
 
 /** El duelo con modelos de mentira: cada uno hace lo que se le diga con las acciones reales de la batalla. */
 class DuelUseCaseTest {

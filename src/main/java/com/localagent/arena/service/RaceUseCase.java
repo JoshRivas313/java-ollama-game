@@ -1,6 +1,8 @@
 package com.localagent.arena.service;
 
-import java.util.List;
+import java.util.List;
+import com.localagent.arena.dto.RaceReport;
+import com.localagent.arena.model.RaceMode;
 
 public interface RaceUseCase {
 

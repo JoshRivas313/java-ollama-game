@@ -2,15 +2,15 @@ package com.localagent.image.controller;
 
 import com.localagent.common.controller.GlobalExceptionHandler;
 
-import com.localagent.image.controller.dto.CreateImageRequest;
-import com.localagent.common.controller.dto.ApiFailure;
-import com.localagent.common.controller.dto.ErrorCode;
-import com.localagent.common.controller.dto.ErrorResponse;
-import com.localagent.image.controller.dto.ImageJobResponse;
-import com.localagent.image.controller.dto.ImageResponse;
+import com.localagent.image.dto.CreateImageRequest;
+import com.localagent.common.dto.ApiFailure;
+import com.localagent.common.dto.ErrorCode;
+import com.localagent.common.dto.ErrorResponse;
+import com.localagent.image.dto.ImageJobResponse;
+import com.localagent.image.dto.ImageResponse;
 import com.localagent.common.service.CostEstimator;
-import com.localagent.agent.service.AgentOptions;
-import com.localagent.image.service.ImageJob;
+import com.localagent.agent.model.AgentOptions;
+import com.localagent.image.model.ImageJob;
 import com.localagent.image.service.CreateImageUseCase;
 import com.localagent.image.service.ImageJobUseCase;
 import io.swagger.v3.oas.annotations.Operation;

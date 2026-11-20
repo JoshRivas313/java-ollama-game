@@ -9,6 +9,8 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import com.localagent.arena.dto.BenchmarkReport;
+import com.localagent.arena.model.BenchmarkRecord;
 
 class BenchmarkUseCaseTest {
 

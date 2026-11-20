@@ -1,9 +1,9 @@
 package com.localagent.agent.ai;
 
-import com.localagent.agent.service.AgentIntent;
-import com.localagent.agent.service.AgentOptions;
-import com.localagent.agent.service.ModelReply;
-import com.localagent.agent.service.ModelStatus;
+import com.localagent.agent.model.AgentIntent;
+import com.localagent.agent.model.AgentOptions;
+import com.localagent.agent.model.ModelReply;
+import com.localagent.agent.dto.ModelStatus;
 import com.localagent.agent.service.AiModelPort;
 import org.junit.jupiter.api.Test;
 

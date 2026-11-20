@@ -1,6 +1,6 @@
 package com.localagent.agent.ai;
 
-import com.localagent.common.service.TokenUsage;
+import com.localagent.common.model.TokenUsage;
 import org.springframework.ai.chat.model.ChatResponse;
 
 /** Tokens que informa el modelo en una respuesta, compartido por todos los adaptadores que lo llaman. */

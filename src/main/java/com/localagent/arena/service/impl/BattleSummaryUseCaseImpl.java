@@ -1,8 +1,6 @@
 package com.localagent.arena.service.impl;
 
-import com.localagent.arena.service.*;
-
-import com.localagent.agent.service.AgentOptions;
+import com.localagent.agent.model.AgentOptions;
 import com.localagent.arena.model.Battle;
 import com.localagent.arena.model.BattleNotFoundException;
 import com.localagent.arena.model.IllegalMoveException;
@@ -14,6 +12,11 @@ import com.localagent.common.service.ModelPolicy;
 import java.text.Normalizer;
 import java.util.Locale;
 import java.util.stream.Collectors;
+import com.localagent.arena.dto.BattleSummary;
+import com.localagent.arena.model.NarrationDraft;
+import com.localagent.arena.service.BattleNarratorPort;
+import com.localagent.arena.service.BattleStorePort;
+import com.localagent.arena.service.BattleSummaryUseCase;
 
 public class BattleSummaryUseCaseImpl implements BattleSummaryUseCase {
 

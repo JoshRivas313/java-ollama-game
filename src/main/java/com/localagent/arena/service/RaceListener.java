@@ -1,6 +1,8 @@
 package com.localagent.arena.service;
 
-import java.util.List;
+import java.util.List;
+import com.localagent.arena.dto.RaceFinish;
+import com.localagent.arena.dto.RaceUpdate;
 
 /** Quien quiere ver la carrera mientras ocurre. */
 public interface RaceListener {

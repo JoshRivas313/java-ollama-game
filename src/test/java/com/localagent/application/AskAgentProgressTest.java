@@ -4,12 +4,12 @@ import com.localagent.agent.service.impl.AskAgentUseCaseImpl;
 
 import com.localagent.common.service.ModelGate;
 import com.localagent.common.service.ModelPolicy;
-import com.localagent.agent.service.AgentIntent;
-import com.localagent.agent.service.AgentOptions;
-import com.localagent.agent.service.AgentTrace;
-import com.localagent.agent.service.ModelReply;
-import com.localagent.agent.service.ModelStatus;
-import com.localagent.agent.service.Progress;
+import com.localagent.agent.model.AgentIntent;
+import com.localagent.agent.model.AgentOptions;
+import com.localagent.agent.model.AgentTrace;
+import com.localagent.agent.model.ModelReply;
+import com.localagent.agent.dto.ModelStatus;
+import com.localagent.agent.model.Progress;
 import com.localagent.common.service.ModelBusyException;
 import com.localagent.agent.service.AgentTracePort;
 import com.localagent.agent.service.AiModelPort;

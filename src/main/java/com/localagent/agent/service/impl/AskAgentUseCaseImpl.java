@@ -1,10 +1,21 @@
 package com.localagent.agent.service.impl;
 
-import com.localagent.agent.service.*;
-
 import com.localagent.common.service.ModelGate;
 import com.localagent.common.service.ModelPolicy;
-import com.localagent.common.service.TokenUsage;
+import com.localagent.common.model.TokenUsage;
+import com.localagent.agent.dto.ModelStatus;
+import com.localagent.agent.model.AgentDebug;
+import com.localagent.agent.model.AgentIntent;
+import com.localagent.agent.model.AgentOptions;
+import com.localagent.agent.model.AgentResult;
+import com.localagent.agent.model.AgentTrace;
+import com.localagent.agent.model.Classification;
+import com.localagent.agent.model.ModelReply;
+import com.localagent.agent.model.Progress;
+import com.localagent.agent.service.AgentTracePort;
+import com.localagent.agent.service.AiModelPort;
+import com.localagent.agent.service.AskAgentUseCase;
+import com.localagent.agent.service.ProgressListener;
 
 public class AskAgentUseCaseImpl implements AskAgentUseCase {
 
