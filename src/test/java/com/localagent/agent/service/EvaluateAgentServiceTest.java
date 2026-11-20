@@ -94,7 +94,7 @@ class EvaluateAgentServiceTest {
     void losCasosPorDefectoUsanSoloEscenariosQueExisten() {
         for (EvaluationCase c : new EvaluateAgentServiceImpl(fake(List.of())).defaultCases()) {
             org.junit.jupiter.api.Assertions.assertTrue(c.scenario() == null
-                    || com.localagent.arena.service.impl.ArenaScenarios.NAMES.contains(c.scenario()), c.name());
+                    || com.localagent.arena.service.impl.EvaluationScenarioPortImpl.NAMES.contains(c.scenario()), c.name());
         }
     }
 

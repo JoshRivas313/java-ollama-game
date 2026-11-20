@@ -23,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.localagent.arena.dto.ReactionFinish;
 import com.localagent.arena.dto.ReactionReport;
 import com.localagent.arena.model.ReactionChoice;
-import com.localagent.arena.service.impl.ArenaScenarios;
+import com.localagent.arena.service.impl.EvaluationScenarioPortImpl;
 import com.localagent.common.service.impl.ModelGateImpl;
 
 /** La carrera de reacción: una orden, dos modelos a la vez, y el servidor decide si la jugada valía. */
@@ -124,7 +124,7 @@ class ReactionRaceTest {
 
     @Test
     void elPromptCuentaLaSituacionYNoMencionaLaOrden() {
-        String system = ReactionServiceImpl.system(ArenaScenarios.build(1, "gemma-sin-energia"));
+        String system = ReactionServiceImpl.system(EvaluationScenarioPortImpl.build(1, "gemma-sin-energia"));
         assertTrue(system.contains("Tu energía: 0/50") && system.contains("1 botiquín") && system.contains("rayo"), system);
         assertTrue(system.contains("jugada:"));
     }

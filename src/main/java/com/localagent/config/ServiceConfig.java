@@ -28,7 +28,7 @@ import com.localagent.agent.service.AskAgentService;
 import com.localagent.agent.service.EvaluateAgentService;
 import com.localagent.agent.service.EvaluationScenarioPort;
 import com.localagent.agent.service.EvaluationRecorder;
-import com.localagent.arena.service.impl.ArenaScenarios;
+import com.localagent.arena.service.impl.EvaluationScenarioPortImpl;
 import com.localagent.arena.service.BenchmarkPort;
 import com.localagent.arena.service.CharacterDesignerPort;
 import com.localagent.arena.service.RaceService;
@@ -140,7 +140,7 @@ public class ServiceConfig {
 
     @Bean
     EvaluationScenarioPort evaluationScenarioPort(BattleStorePort store) {
-        return new ArenaScenarios(store);
+        return new EvaluationScenarioPortImpl(store);
     }
 
     /** Sin transacción a propósito: espera al modelo durante minutos y no debe retener la única conexión de SQLite. */

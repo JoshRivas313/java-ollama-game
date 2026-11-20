@@ -9,10 +9,11 @@ import java.util.concurrent.atomic.AtomicReference;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import com.localagent.agent.ai.impl.AgentTracePortImpl;
 
 class AgentTraceAdapterTest {
 
-    private final AgentTraceAdapter trace = new AgentTraceAdapter();
+    private final AgentTracePortImpl trace = new AgentTracePortImpl();
 
     @Test
     void registraHerramientasResultadosYErrores() {

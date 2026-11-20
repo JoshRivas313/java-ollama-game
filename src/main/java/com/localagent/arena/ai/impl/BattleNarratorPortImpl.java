@@ -1,4 +1,4 @@
-package com.localagent.arena.ai;
+package com.localagent.arena.ai.impl;
 
 import com.localagent.agent.ai.OllamaErrors;
 import com.localagent.agent.ai.OllamaUsage;
@@ -22,7 +22,7 @@ import org.springframework.stereotype.Component;
  * siempre es la esperada; que los DATOS sean ciertos lo comprueba el servidor después.
  */
 @Component
-public class SpringAiBattleNarrator implements BattleNarratorPort {
+public class BattleNarratorPortImpl implements BattleNarratorPort {
 
     private static final PromptTemplate SYSTEM = new PromptTemplate(new ClassPathResource("prompts/battle-summary-system.st"));
 
@@ -35,7 +35,7 @@ public class SpringAiBattleNarrator implements BattleNarratorPort {
     private final String baseUrl;
     private final String defaultModel;
 
-    public SpringAiBattleNarrator(@Qualifier("structuringChatClient") ChatClient client,
+    public BattleNarratorPortImpl(@Qualifier("structuringChatClient") ChatClient client,
                                   @Value("${spring.ai.ollama.base-url}") String baseUrl,
                                   @Value("${spring.ai.ollama.chat.options.model}") String defaultModel) {
         this.client = client;

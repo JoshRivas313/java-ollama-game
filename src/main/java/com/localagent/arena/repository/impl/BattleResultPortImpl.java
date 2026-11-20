@@ -1,4 +1,4 @@
-package com.localagent.arena.repository;
+package com.localagent.arena.repository.impl;
 
 import com.localagent.arena.repository.entity.BattleResultEntity;
 import com.localagent.arena.model.BattleRecord;
@@ -6,13 +6,14 @@ import com.localagent.arena.service.BattleResultPort;
 import com.localagent.arena.dto.Scoreboard;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
+import com.localagent.arena.repository.BattleResultJpaRepository;
 
 @Component
-public class BattleResultPersistenceAdapter implements BattleResultPort {
+public class BattleResultPortImpl implements BattleResultPort {
 
     private final BattleResultJpaRepository repository;
 
-    public BattleResultPersistenceAdapter(BattleResultJpaRepository repository) {
+    public BattleResultPortImpl(BattleResultJpaRepository repository) {
         this.repository = repository;
     }
 

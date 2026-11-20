@@ -1,4 +1,4 @@
-package com.localagent.arena.repository;
+package com.localagent.arena.repository.impl;
 
 import com.localagent.arena.model.Battle;
 import com.localagent.arena.service.BattleStorePort;
@@ -10,10 +10,10 @@ import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * La batalla en curso vive en memoria: solo hay una y dura minutos. Lo que sí se guarda en SQLite es el resultado de cada
- * batalla terminada ({@link BattleResultPersistenceAdapter}).
+ * batalla terminada ({@link BattleResultPortImpl}).
  */
 @Component
-public class InMemoryBattleStore implements BattleStorePort {
+public class BattleStorePortImpl implements BattleStorePort {
 
     private final AtomicReference<Battle> current = new AtomicReference<>();
     private final AtomicLong ids = new AtomicLong();

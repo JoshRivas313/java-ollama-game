@@ -1,4 +1,4 @@
-package com.localagent.image.ai;
+package com.localagent.image.ai.impl;
 
 import com.localagent.agent.ai.OllamaErrors;
 import com.localagent.agent.ai.OllamaUsage;
@@ -7,7 +7,6 @@ import com.localagent.agent.model.AgentOptions;
 import com.localagent.agent.model.ModelReply;
 import com.localagent.image.model.ImageStyle;
 import com.localagent.image.service.ImageDrawerPort;
-import com.localagent.image.service.ImageStreamPort;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.prompt.PromptTemplate;
@@ -18,14 +17,14 @@ import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
 
 /**
- * Adaptador de salida que dibuja en SVG con Gemma (vía Ollama). Usa el cliente SIN herramientas: dibujar no necesita (ni debe
+ * Dibuja en SVG con Gemma (vía Ollama). Usa el cliente SIN herramientas: dibujar no necesita (ni debe
  * poder) tocar la base de datos. Lo que devuelve NO es de fiar; el caso de uso lo reconstruye con SvgSanitizer.
  *
  * <p>El límite de tokens acota el peor caso: a unos 12 tokens por segundo en CPU, 1.800 tokens son unos dos minutos y medio.
  * Un dibujo sencillo ocupa 500-900.
  */
 @Component
-public class SpringAiImageDrawer implements ImageDrawerPort, ImageStreamPort {
+public class ImageDrawerPortImpl implements ImageDrawerPort {
 
     static final int MAX_TOKENS = 1800;
     private static final PromptTemplate SYSTEM = new PromptTemplate(new ClassPathResource("prompts/draw.st"));
@@ -34,7 +33,7 @@ public class SpringAiImageDrawer implements ImageDrawerPort, ImageStreamPort {
     private final String baseUrl;
     private final String defaultModel;
 
-    public SpringAiImageDrawer(@Qualifier("structuringChatClient") ChatClient client,
+    public ImageDrawerPortImpl(@Qualifier("structuringChatClient") ChatClient client,
                                @Value("${spring.ai.ollama.base-url}") String baseUrl,
                                @Value("${spring.ai.ollama.chat.options.model}") String defaultModel) {
         this.client = client;
@@ -45,36 +44,6 @@ public class SpringAiImageDrawer implements ImageDrawerPort, ImageStreamPort {
     @Override
     public ModelReply draw(String description, AgentOptions options) {
         return draw(description, options, ImageStyle.ILLUSTRATION);
-    }
-
-    @Override
-    public ModelReply drawStreaming(String description, AgentOptions options, ImageStyle style, java.util.function.Consumer<String> onText) {
-        String model = options.model() == null || options.model().isBlank() ? defaultModel : options.model();
-        try {
-            StringBuilder all = new StringBuilder();
-            com.localagent.common.model.TokenUsage[] usage = new com.localagent.common.model.TokenUsage[1];
-            client.prompt()
-                    .system(SYSTEM.render() + "\n" + style.instruction())
-                    .user(description)
-                    .options(OllamaChatOptions.builder().model(model).temperature(0.4).numPredict(MAX_TOKENS).disableThinking().build())
-                    .stream()
-                    .chatResponse()
-                    .toIterable()
-                    .forEach(chunk -> {
-                        String text = OllamaUsage.textOf(chunk);
-                        if (text != null && !text.isEmpty()) {
-                            all.append(text);
-                            onText.accept(text);
-                        }
-                        com.localagent.common.model.TokenUsage u = OllamaUsage.of(chunk);
-                        if (u != null) {
-                            usage[0] = u;
-                        }
-                    });
-            return new ModelReply(all.toString(), null, model, usage[0]);
-        } catch (RuntimeException e) {
-            throw OllamaErrors.translate(e, model, baseUrl);
-        }
     }
 
     @Override

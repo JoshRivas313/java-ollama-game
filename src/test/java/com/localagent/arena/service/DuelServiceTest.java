@@ -42,7 +42,7 @@ import com.localagent.arena.dto.Scoreboard;
 import com.localagent.arena.model.BattleRecord;
 import com.localagent.arena.model.DuelRun;
 import com.localagent.arena.model.DuelSituation;
-import com.localagent.arena.service.impl.ArenaScenarios;
+import com.localagent.arena.service.impl.EvaluationScenarioPortImpl;
 
 /** El duelo con modelos de mentira: cada uno hace lo que se le diga con las acciones reales de la batalla. */
 class DuelServiceTest {
@@ -105,7 +105,7 @@ class DuelServiceTest {
     }
 
     private DuelService duel() {
-        return new DuelServiceImpl(agent(), new ArenaScenarios(store), store);
+        return new DuelServiceImpl(agent(), new EvaluationScenarioPortImpl(store), store);
     }
 
     @Test
@@ -213,7 +213,7 @@ class DuelServiceTest {
             public ModelStatus status() { return null; }
         };
 
-        assertThrows(IllegalStateException.class, () -> new DuelServiceImpl(broken, new ArenaScenarios(store), store)
+        assertThrows(IllegalStateException.class, () -> new DuelServiceImpl(broken, new EvaluationScenarioPortImpl(store), store)
                 .run("normal", List.of("a"), 1, DuelListener.NONE));
 
         assertEquals(mine, current);
@@ -231,7 +231,7 @@ class DuelServiceTest {
     @Test
     void cadaSituacionTieneUnEscenarioQueExiste() {
         for (DuelSituation s : DuelSituation.values()) {
-            assertTrue(ArenaScenarios.NAMES.contains(s.scenario()), s.key());
+            assertTrue(EvaluationScenarioPortImpl.NAMES.contains(s.scenario()), s.key());
         }
         assertEquals(5, duel().situations().size());
     }

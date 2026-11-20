@@ -2,7 +2,8 @@ package com.localagent.adapter.out.persistence;
 
 import com.localagent.agent.service.EvaluationRecorder;
 import com.localagent.agent.dto.EvaluationReport.CaseResult;
-import com.localagent.arena.repository.MeasurementPersistenceAdapter;
+import com.localagent.arena.repository.impl.BenchmarkPortImpl;
+import com.localagent.arena.repository.impl.EvaluationRecorderImpl;
 import com.localagent.arena.service.BenchmarkPort;
 import com.localagent.arena.model.BenchmarkRecord;
 import com.localagent.support.SqliteJpaTest;
@@ -22,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Las mediciones se guardan por modelo y caso (las repeticiones se agrupan) y se lee siempre la más reciente; la base ya trae una de referencia. */
 @SqliteJpaTest
-@Import({MeasurementPersistenceAdapter.class, MeasurementPersistenceTest.Reloj.class})
+@Import({EvaluationRecorderImpl.class, BenchmarkPortImpl.class, MeasurementPersistenceTest.Reloj.class})
 class MeasurementPersistenceTest {
 
     @TestConfiguration

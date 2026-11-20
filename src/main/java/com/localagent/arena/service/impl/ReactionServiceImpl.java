@@ -25,7 +25,7 @@ import com.localagent.arena.dto.ReactionFinish;
 import com.localagent.arena.dto.ReactionReport;
 import com.localagent.arena.model.DuelSituation;
 import com.localagent.arena.model.ReactionChoice;
-import com.localagent.arena.service.impl.ArenaScenarios;
+import com.localagent.arena.service.impl.EvaluationScenarioPortImpl;
 import com.localagent.arena.service.ReactionListener;
 import com.localagent.arena.service.ReactionPort;
 import com.localagent.arena.service.ReactionService;
@@ -108,7 +108,7 @@ public class ReactionServiceImpl implements ReactionService {
 
     private ReactionFinish reactOne(String order, DuelSituation situation, String scenario, String model, ReactionListener out) {
         long t0 = System.nanoTime();
-        Battle battle = ArenaScenarios.build(1, scenario);   // una copia para cada modelo
+        Battle battle = EvaluationScenarioPortImpl.build(1, scenario);   // una copia para cada modelo
         ReactionFinish finish;
         try {
             ModelReply reply = port.decide(system(battle), order, new AgentOptions(model, false), chunk -> { });

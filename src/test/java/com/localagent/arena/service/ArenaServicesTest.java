@@ -50,7 +50,7 @@ import com.localagent.arena.dto.MoveView;
 import com.localagent.arena.dto.Scoreboard;
 import com.localagent.arena.model.BattleRecord;
 import com.localagent.arena.model.NarrationDraft;
-import com.localagent.arena.service.impl.ArenaScenarios;
+import com.localagent.arena.service.impl.EvaluationScenarioPortImpl;
 import com.localagent.common.service.impl.ModelGateImpl;
 
 /** Los casos de uso de la Arena con una tienda en memoria y un modelo falso: sin Spring, sin base y sin Ollama. */
@@ -302,7 +302,7 @@ class ArenaServicesTest {
 
     @Test
     void cadaEscenarioDejaLaBatallaEnUnaSituacionConocidaEnElTurnoDeGemma() {
-        ArenaScenarios scenarios = new ArenaScenarios(store);
+        EvaluationScenarioPortImpl scenarios = new EvaluationScenarioPortImpl(store);
 
         scenarios.prepare("gemma-vida-baja");
         assertEquals(Side.GEMMA, current.turn());
@@ -317,14 +317,14 @@ class ArenaServicesTest {
         scenarios.prepare("gemma-vida-llena");
         assertEquals(100, current.fighter(Side.GEMMA).hp());
         assertThrows(IllegalArgumentException.class, () -> scenarios.prepare("inventado"));
-        for (String name : ArenaScenarios.NAMES) {
+        for (String name : EvaluationScenarioPortImpl.NAMES) {
             scenarios.prepare(name);   // todos los nombres publicados existen
         }
     }
 
     @Test
     void alTerminarUnaEvaluacionVuelveLaBatallaQueHabiaAntes() {
-        ArenaScenarios scenarios = new ArenaScenarios(store);
+        EvaluationScenarioPortImpl scenarios = new EvaluationScenarioPortImpl(store);
         Battle mine = Battle.of(7, Side.PLAYER, 55, 30, 40, 30);
         current = mine;
 
@@ -340,7 +340,7 @@ class ArenaServicesTest {
 
     @Test
     void siNoHabiaBatallaAlTerminarLaEvaluacionNoQuedaNingunaDePrueba() {
-        ArenaScenarios scenarios = new ArenaScenarios(store);
+        EvaluationScenarioPortImpl scenarios = new EvaluationScenarioPortImpl(store);
         current = null;
 
         scenarios.prepare("gemma-sin-energia");

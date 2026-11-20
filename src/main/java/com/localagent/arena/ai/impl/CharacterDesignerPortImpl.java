@@ -1,4 +1,4 @@
-package com.localagent.arena.ai;
+package com.localagent.arena.ai.impl;
 
 import com.localagent.agent.ai.OllamaErrors;
 import com.localagent.agent.ai.OllamaUsage;
@@ -20,7 +20,7 @@ import java.util.function.Consumer;
  * cortas, así que un tope de pocos tokens basta y protege de un modelo que se enrolla.
  */
 @Component
-public class SpringAiCharacterDesigner implements CharacterDesignerPort {
+public class CharacterDesignerPortImpl implements CharacterDesignerPort {
 
     static final int MAX_TOKENS = 200;
 
@@ -28,7 +28,7 @@ public class SpringAiCharacterDesigner implements CharacterDesignerPort {
     private final String baseUrl;
     private final String defaultModel;
 
-    public SpringAiCharacterDesigner(@Qualifier("structuringChatClient") ChatClient client,
+    public CharacterDesignerPortImpl(@Qualifier("structuringChatClient") ChatClient client,
                                      @Value("${spring.ai.ollama.base-url}") String baseUrl,
                                      @Value("${spring.ai.ollama.chat.options.model}") String defaultModel) {
         this.client = client;

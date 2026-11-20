@@ -1,4 +1,4 @@
-package com.localagent.agent.ai;
+package com.localagent.agent.ai.impl;
 
 import com.localagent.agent.model.AgentIntent;
 import com.localagent.agent.model.AgentOptions;
@@ -28,12 +28,14 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.util.Map;
+import com.localagent.agent.ai.OllamaErrors;
+import com.localagent.agent.ai.OllamaUsage;
 
 /** Adaptador de salida: habla con Gemma (vía Ollama) usando el ChatClient de Spring AI. */
 @Component
-public class SpringAiChatClientAdapter implements AiModelPort {
+public class AiModelPortImpl implements AiModelPort {
 
-    private static final Logger log = LoggerFactory.getLogger(SpringAiChatClientAdapter.class);
+    private static final Logger log = LoggerFactory.getLogger(AiModelPortImpl.class);
 
     // Los prompts viven en src/main/resources/prompts y se rellenan con parámetros ({today}, {question}): editarlos no
     // exige tocar código y el texto del usuario nunca se concatena dentro de la plantilla.
@@ -53,7 +55,7 @@ public class SpringAiChatClientAdapter implements AiModelPort {
     private final String defaultModel;
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build();
 
-    public SpringAiChatClientAdapter(@Qualifier("toolChatClient") ChatClient chatClient,
+    public AiModelPortImpl(@Qualifier("toolChatClient") ChatClient chatClient,
                                      @Qualifier("structuringChatClient") ChatClient structuringClient, Clock clock,
                                      @Value("${spring.ai.ollama.base-url}") String baseUrl,
                                      @Value("${spring.ai.ollama.chat.options.model}") String defaultModel) {

@@ -14,6 +14,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import com.localagent.arena.tools.impl.ToolCatalogPortImpl;
 
 class ArenaToolCatalogTest {
 
@@ -30,7 +31,7 @@ class ArenaToolCatalogTest {
         public ActionResult guard() { return null; }
         public ActionResult useItem(String item) { return null; }
     };
-    private final List<ToolInfo> tools = new ArenaToolCatalog(new ArenaTools(actions, new ToolRunner(trace))).tools();
+    private final List<ToolInfo> tools = new ToolCatalogPortImpl(new ArenaTools(actions, new ToolRunner(trace))).tools();
 
     private ToolInfo tool(String name) {
         return tools.stream().filter(t -> t.name().equals(name)).findFirst().orElseThrow();

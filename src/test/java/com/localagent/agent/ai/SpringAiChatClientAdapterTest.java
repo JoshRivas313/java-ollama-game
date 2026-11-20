@@ -33,6 +33,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import com.localagent.agent.ai.impl.AiModelPortImpl;
 
 /**
  * El adaptador de Ollama sin Ollama: se simula el ChatClient para comprobar lo que el adaptador pide al modelo y
@@ -44,8 +45,8 @@ class SpringAiChatClientAdapterTest {
 
     private final ChatClient toolClient = mock(ChatClient.class, RETURNS_DEEP_STUBS);
     private final ChatClient structuringClient = mock(ChatClient.class, RETURNS_DEEP_STUBS);
-    private final SpringAiChatClientAdapter adapter =
-            new SpringAiChatClientAdapter(toolClient, structuringClient, CLOCK, "http://localhost:1", "gemma4:e4b");
+    private final AiModelPortImpl adapter =
+            new AiModelPortImpl(toolClient, structuringClient, CLOCK, "http://localhost:1", "gemma4:e4b");
 
     private final ArgumentCaptor<String> system = ArgumentCaptor.forClass(String.class);
     private final ArgumentCaptor<String> user = ArgumentCaptor.forClass(String.class);

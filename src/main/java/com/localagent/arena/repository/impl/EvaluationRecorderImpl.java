@@ -1,10 +1,9 @@
-package com.localagent.arena.repository;
+package com.localagent.arena.repository.impl;
 
-import com.localagent.arena.repository.entity.MeasurementEntity;
-import com.localagent.agent.service.EvaluationRecorder;
 import com.localagent.agent.dto.EvaluationReport.CaseResult;
-import com.localagent.arena.service.BenchmarkPort;
-import com.localagent.arena.model.BenchmarkRecord;
+import com.localagent.agent.service.EvaluationRecorder;
+import com.localagent.arena.repository.MeasurementJpaRepository;
+import com.localagent.arena.repository.entity.MeasurementEntity;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -14,14 +13,14 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Guarda lo que mide una evaluación (por modelo y caso) y devuelve la medición más reciente. */
+/** Guarda lo que mide una evaluación: una fila por modelo y caso. */
 @Component
-public class MeasurementPersistenceAdapter implements EvaluationRecorder, BenchmarkPort {
+public class EvaluationRecorderImpl implements EvaluationRecorder {
 
     private final MeasurementJpaRepository repository;
     private final Clock clock;
 
-    public MeasurementPersistenceAdapter(MeasurementJpaRepository repository, Clock clock) {
+    public EvaluationRecorderImpl(MeasurementJpaRepository repository, Clock clock) {
         this.repository = repository;
         this.clock = clock;
     }
@@ -46,15 +45,5 @@ public class MeasurementPersistenceAdapter implements EvaluationRecorder, Benchm
             long avg = list.stream().mapToLong(CaseResult::executionTimeMs).sum() / list.size();
             repository.save(new MeasurementEntity(batch, at, first.model(), first.caseName().split("#")[0], list.size(), correct, (int) avg));
         });
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public List<BenchmarkRecord> latestBatch() {
-        return repository.findFirstByOrderByMeasuredAtDescIdDesc()
-                .map(last -> repository.findByBatchOrderByIdAsc(last.getBatch()).stream()
-                        .map(m -> new BenchmarkRecord(m.getBatch(), m.getMeasuredAt(), m.getModel(), m.getCaseName(), m.getRuns(), m.getCorrect(), m.getAvgMs()))
-                        .toList())
-                .orElse(List.of());
     }
 }

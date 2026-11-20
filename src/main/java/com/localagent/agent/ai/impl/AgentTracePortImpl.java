@@ -1,4 +1,4 @@
-package com.localagent.agent.ai;
+package com.localagent.agent.ai.impl;
 
 import com.localagent.agent.model.AgentTrace;
 import com.localagent.agent.model.Progress;
@@ -18,9 +18,9 @@ import java.util.Map;
  * síncrona en el hilo que llama al modelo, por eso basta un ThreadLocal.
  */
 @Component
-public class AgentTraceAdapter implements AgentTracePort {
+public class AgentTracePortImpl implements AgentTracePort {
 
-    private static final Logger log = LoggerFactory.getLogger(AgentTraceAdapter.class);
+    private static final Logger log = LoggerFactory.getLogger(AgentTracePortImpl.class);
 
     private static final class State {
         final List<String> tools = new ArrayList<>();

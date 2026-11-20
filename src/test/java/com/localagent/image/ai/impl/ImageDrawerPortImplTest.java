@@ -1,4 +1,4 @@
-package com.localagent.image.ai;
+package com.localagent.image.ai.impl;
 
 import com.localagent.agent.model.AgentOptions;
 import com.localagent.agent.model.ModelReply;
@@ -34,10 +34,10 @@ import static org.mockito.Mockito.when;
  * El dibujante sin Ollama: se simula el ChatClient para comprobar lo que le pide al modelo (descripción como mensaje del usuario,
  * límite de tokens, sin razonar) y cómo traduce los errores. Lo que devuelve el modelo no se interpreta aquí.
  */
-class SpringAiImageDrawerTest {
+class ImageDrawerPortImplTest {
 
     private final ChatClient client = mock(ChatClient.class, RETURNS_DEEP_STUBS);
-    private final SpringAiImageDrawer drawer = new SpringAiImageDrawer(client, "http://localhost:1", "gemma4:e4b");
+    private final ImageDrawerPortImpl drawer = new ImageDrawerPortImpl(client, "http://localhost:1", "gemma4:e4b");
     private final ArgumentCaptor<String> system = ArgumentCaptor.forClass(String.class);
     private final ArgumentCaptor<String> user = ArgumentCaptor.forClass(String.class);
     private final ArgumentCaptor<OllamaChatOptions> options = ArgumentCaptor.forClass(OllamaChatOptions.class);
@@ -106,7 +106,7 @@ class SpringAiImageDrawerTest {
 
         ModelReply r = drawer.draw("un sol", new AgentOptions(null, false));
 
-        assertEquals(SpringAiImageDrawer.MAX_TOKENS, options.getValue().getNumPredict());
+        assertEquals(ImageDrawerPortImpl.MAX_TOKENS, options.getValue().getNumPredict());
         assertEquals(0.4, options.getValue().getTemperature());
         assertEquals(ThinkOption.ThinkBoolean.DISABLED, options.getValue().getThinkOption());
         assertEquals("gemma4:e4b", r.model(), "sin modelo indicado usa el configurado");
