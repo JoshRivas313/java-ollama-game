@@ -1,5 +1,7 @@
 package com.localagent.arena.service;
 
+import com.localagent.arena.service.impl.BenchmarkUseCaseImpl;
+
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDateTime;

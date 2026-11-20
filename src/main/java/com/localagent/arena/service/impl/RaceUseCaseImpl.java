@@ -1,4 +1,6 @@
-package com.localagent.arena.service;
+package com.localagent.arena.service.impl;
+
+import com.localagent.arena.service.*;
 
 import com.localagent.agent.service.AgentOptions;
 import com.localagent.agent.service.ModelReply;

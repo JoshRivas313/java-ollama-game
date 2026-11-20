@@ -1,5 +1,7 @@
 package com.localagent.image.service;
 
+import com.localagent.image.service.impl.CreateImageUseCaseImpl;
+
 import com.localagent.common.service.ModelGate;
 import com.localagent.common.service.ModelPolicy;
 import com.localagent.agent.service.AgentOptions;

@@ -1,5 +1,11 @@
 package com.localagent.arena.service;
 
+import com.localagent.arena.service.impl.GemmaTurnUseCaseImpl;
+
+import com.localagent.arena.service.impl.GemmaActionsUseCaseImpl;
+
+import com.localagent.arena.service.impl.DuelUseCaseImpl;
+
 import com.localagent.agent.service.AgentDebug;
 import com.localagent.agent.service.AgentIntent;
 import com.localagent.agent.service.AgentOptions;

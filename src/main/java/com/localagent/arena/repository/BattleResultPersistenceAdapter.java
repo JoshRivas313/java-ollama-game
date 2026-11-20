@@ -1,5 +1,6 @@
 package com.localagent.arena.repository;
 
+import com.localagent.arena.repository.entity.BattleResultEntity;
 import com.localagent.arena.service.BattleRecord;
 import com.localagent.arena.service.BattleResultPort;
 import com.localagent.arena.service.Scoreboard;

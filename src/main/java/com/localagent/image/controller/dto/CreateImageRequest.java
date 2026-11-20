@@ -1,8 +1,9 @@
 package com.localagent.image.controller.dto;
 
+import com.localagent.image.service.impl.CreateImageUseCaseImpl;
+
 import com.localagent.agent.controller.dto.AgentQueryRequest;
 
-import com.localagent.image.service.CreateImageUseCaseImpl;
 import com.localagent.image.service.ImageStyle;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;

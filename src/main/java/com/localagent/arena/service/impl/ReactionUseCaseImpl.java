@@ -1,4 +1,6 @@
-package com.localagent.arena.service;
+package com.localagent.arena.service.impl;
+
+import com.localagent.arena.service.*;
 
 import com.localagent.agent.service.AgentOptions;
 import com.localagent.agent.service.ModelReply;
@@ -130,7 +132,7 @@ public class ReactionUseCaseImpl implements ReactionUseCase {
     }
 
     /** Lo que el modelo sabe de su situación: sus números, la mochila y lo que hace cada jugada. Las reglas las pone el código. */
-    static String system(Battle battle) {
+    public static String system(Battle battle) {
         Fighter me = battle.fighter(Side.GEMMA);
         Fighter rival = battle.fighter(Side.PLAYER);
         StringBuilder text = new StringBuilder("Eres Gemma, una luchadora en una batalla por turnos. Es tu turno.\n");

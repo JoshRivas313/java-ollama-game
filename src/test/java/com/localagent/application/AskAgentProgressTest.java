@@ -1,5 +1,7 @@
 package com.localagent.application;
 
+import com.localagent.agent.service.impl.AskAgentUseCaseImpl;
+
 import com.localagent.common.service.ModelGate;
 import com.localagent.common.service.ModelPolicy;
 import com.localagent.agent.service.AgentIntent;
@@ -11,7 +13,6 @@ import com.localagent.agent.service.Progress;
 import com.localagent.common.service.ModelBusyException;
 import com.localagent.agent.service.AgentTracePort;
 import com.localagent.agent.service.AiModelPort;
-import com.localagent.agent.service.AskAgentUseCaseImpl;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;

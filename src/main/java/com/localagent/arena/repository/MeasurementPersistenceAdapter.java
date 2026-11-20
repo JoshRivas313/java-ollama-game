@@ -1,5 +1,6 @@
 package com.localagent.arena.repository;
 
+import com.localagent.arena.repository.entity.MeasurementEntity;
 import com.localagent.agent.service.EvaluationRecorder;
 import com.localagent.agent.service.EvaluationReport.CaseResult;
 import com.localagent.arena.service.BenchmarkPort;

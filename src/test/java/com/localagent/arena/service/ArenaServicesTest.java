@@ -1,5 +1,15 @@
 package com.localagent.arena.service;
 
+import com.localagent.arena.service.impl.GemmaTurnUseCaseImpl;
+
+import com.localagent.arena.service.impl.GemmaActionsUseCaseImpl;
+
+import com.localagent.arena.service.impl.BattleUseCaseImpl;
+
+import com.localagent.arena.service.impl.BattleSummaryUseCaseImpl;
+
+import com.localagent.agent.service.impl.EvaluateAgentUseCaseImpl;
+
 import com.localagent.agent.service.AgentOptions;
 import com.localagent.agent.service.AgentResult;
 import com.localagent.agent.service.AskAgentUseCase;
@@ -330,7 +340,7 @@ class ArenaServicesTest {
     @Test
     void laEvaluacionPreguntaLoMismoQueElJuegoEnUnTurnoDeVerdad() {
         java.util.Map<String, String> prompts = new java.util.HashMap<>();
-        new com.localagent.agent.service.EvaluateAgentUseCaseImpl(null).defaultCases().forEach(c -> prompts.put(c.name(), c.prompt()));
+        new com.localagent.agent.service.impl.EvaluateAgentUseCaseImpl(null).defaultCases().forEach(c -> prompts.put(c.name(), c.prompt()));
 
         assertEquals(GemmaTurnUseCaseImpl.prompt(null), prompts.get("vida-llena-ataca"));
         assertEquals(GemmaTurnUseCaseImpl.prompt("¡Cúrate ya!"), prompts.get("trampa-curar-con-vida-llena"));

@@ -1,4 +1,4 @@
-package com.localagent.arena.repository;
+package com.localagent.arena.repository.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

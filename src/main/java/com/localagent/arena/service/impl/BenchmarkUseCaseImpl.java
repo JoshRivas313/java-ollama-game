@@ -1,4 +1,6 @@
-package com.localagent.arena.service;
+package com.localagent.arena.service.impl;
+
+import com.localagent.arena.service.*;
 
 import com.localagent.arena.service.BenchmarkReport.CaseBenchmark;
 import com.localagent.arena.service.BenchmarkReport.ModelBenchmark;

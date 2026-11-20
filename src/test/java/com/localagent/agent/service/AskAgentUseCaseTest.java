@@ -1,5 +1,7 @@
 package com.localagent.agent.service;
 
+import com.localagent.agent.service.impl.AskAgentUseCaseImpl;
+
 import com.localagent.common.service.ModelGate;
 import com.localagent.common.service.ModelPolicy;
 import com.localagent.common.service.ModelNotAllowedException;

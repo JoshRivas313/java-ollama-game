@@ -7,12 +7,12 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 
 /** Guarda el resultado una sola vez, justo cuando la batalla termina. */
-final class BattleRecorder {
+public final class BattleRecorder {
 
     private BattleRecorder() {
     }
 
-    static void recordIfOver(Battle battle, BattleResultPort results, Clock clock) {
+    public static void recordIfOver(Battle battle, BattleResultPort results, Clock clock) {
         if (!battle.over()) {
             return;
         }

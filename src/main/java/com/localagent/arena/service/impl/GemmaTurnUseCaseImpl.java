@@ -1,4 +1,6 @@
-package com.localagent.arena.service;
+package com.localagent.arena.service.impl;
+
+import com.localagent.arena.service.*;
 
 import com.localagent.agent.service.AgentOptions;
 import com.localagent.agent.service.AgentResult;
@@ -41,7 +43,7 @@ public class GemmaTurnUseCaseImpl implements GemmaTurnUseCase {
         return new GemmaTurn(BattleView.of(battle), result, skipped);
     }
 
-    static String prompt(String hint) {
+    public static String prompt(String hint) {
         String base = "Es tu turno, Gemma. Llama a getBattleState y después llama a la herramienta de tu jugada (attack, heal o guard).";
         if (hint == null || hint.isBlank()) {
             return base;

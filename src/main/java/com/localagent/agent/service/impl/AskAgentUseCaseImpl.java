@@ -1,4 +1,6 @@
-package com.localagent.agent.service;
+package com.localagent.agent.service.impl;
+
+import com.localagent.agent.service.*;
 
 import com.localagent.common.service.ModelGate;
 import com.localagent.common.service.ModelPolicy;

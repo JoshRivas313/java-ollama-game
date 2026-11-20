@@ -4,12 +4,12 @@ import java.util.Comparator;
 import java.util.List;
 
 /** Traduce los números del duelo a una frase que se entienda sin leer tablas. Es texto fijo con los datos: no usa el modelo. */
-final class DuelInterpreter {
+public final class DuelInterpreter {
 
     private DuelInterpreter() {
     }
 
-    static String interpret(DuelSituation situation, List<DuelSummary> summaries) {
+    public static String interpret(DuelSituation situation, List<DuelSummary> summaries) {
         if (summaries.isEmpty()) {
             return "";
         }

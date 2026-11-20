@@ -1,5 +1,6 @@
 package com.localagent.arena.repository;
 
+import com.localagent.arena.repository.entity.MeasurementEntity;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;

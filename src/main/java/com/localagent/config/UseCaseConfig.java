@@ -1,42 +1,53 @@
 package com.localagent.config;
 
+import com.localagent.image.service.impl.CreateImageUseCaseImpl;
+
+import com.localagent.arena.service.impl.ReactionUseCaseImpl;
+
+import com.localagent.arena.service.impl.RaceUseCaseImpl;
+
+import com.localagent.arena.service.impl.GemmaTurnUseCaseImpl;
+
+import com.localagent.arena.service.impl.GemmaActionsUseCaseImpl;
+
+import com.localagent.arena.service.impl.DuelUseCaseImpl;
+
+import com.localagent.arena.service.impl.BenchmarkUseCaseImpl;
+
+import com.localagent.arena.service.impl.BattleUseCaseImpl;
+
+import com.localagent.arena.service.impl.BattleSummaryUseCaseImpl;
+
+import com.localagent.agent.service.impl.EvaluateAgentUseCaseImpl;
+
+import com.localagent.agent.service.impl.AskAgentUseCaseImpl;
+
 import com.localagent.agent.service.AgentTracePort;
 import com.localagent.agent.service.AiModelPort;
 import com.localagent.agent.service.AskAgentUseCase;
-import com.localagent.agent.service.AskAgentUseCaseImpl;
 import com.localagent.agent.service.EvaluateAgentUseCase;
-import com.localagent.agent.service.EvaluateAgentUseCaseImpl;
 import com.localagent.agent.service.EvaluationScenarioPort;
 import com.localagent.agent.service.EvaluationRecorder;
 import com.localagent.arena.service.ArenaScenarios;
 import com.localagent.arena.service.BenchmarkPort;
 import com.localagent.arena.service.CharacterDesignerPort;
 import com.localagent.arena.service.RaceUseCase;
-import com.localagent.arena.service.RaceUseCaseImpl;
 import com.localagent.arena.service.ReactionPort;
 import com.localagent.arena.service.ReactionUseCase;
-import com.localagent.arena.service.ReactionUseCaseImpl;
 import com.localagent.image.service.ImageStreamPort;
 import com.localagent.arena.service.BenchmarkUseCase;
-import com.localagent.arena.service.BenchmarkUseCaseImpl;
 import com.localagent.arena.service.BattleNarratorPort;
 import com.localagent.arena.service.BattleResultPort;
 import com.localagent.arena.service.BattleStorePort;
 import com.localagent.arena.service.BattleSummaryUseCase;
-import com.localagent.arena.service.BattleSummaryUseCaseImpl;
 import com.localagent.arena.service.BattleUseCase;
-import com.localagent.arena.service.BattleUseCaseImpl;
 import com.localagent.arena.service.GemmaActionsUseCase;
-import com.localagent.arena.service.GemmaActionsUseCaseImpl;
 import com.localagent.arena.service.GemmaTurnUseCase;
-import com.localagent.arena.service.GemmaTurnUseCaseImpl;
 import com.localagent.arena.service.DuelUseCase;
-import com.localagent.arena.service.DuelUseCaseImpl;
 import com.localagent.common.service.CostEstimator;
 import com.localagent.common.service.ModelGate;
 import com.localagent.common.service.ModelPolicy;
 import com.localagent.image.service.CreateImageUseCase;
-import com.localagent.image.service.CreateImageUseCaseImpl;
 import com.localagent.image.service.ImageDrawerPort;
 import com.localagent.image.service.ImageJobService;
 import com.localagent.image.service.ImageJobUseCase;

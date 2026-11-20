@@ -1,4 +1,6 @@
-package com.localagent.image.service;
+package com.localagent.image.service.impl;
+
+import com.localagent.image.service.*;
 
 import com.localagent.common.service.ModelGate;
 import com.localagent.common.service.ModelPolicy;

@@ -1,5 +1,7 @@
 package com.localagent.arena.service;
 
+import com.localagent.arena.service.impl.RaceUseCaseImpl;
+
 import com.localagent.agent.service.ModelReply;
 import com.localagent.common.service.ModelGate;
 import com.localagent.common.service.ModelPolicy;
