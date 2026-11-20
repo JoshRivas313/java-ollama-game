@@ -32,7 +32,7 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 @RestController
 @RequestMapping("/api/arena")
 @Tag(name = "Arena", description = "Una batalla por turnos contra Gemma: ella elige su jugada con herramientas Java")
-public class ArenaHttpAdapter {
+public class ArenaController {
 
     /** El modelo local puede tardar minutos; coincide con el margen de lectura hacia Ollama. */
     private static final long STREAM_TIMEOUT_MS = 600_000;
@@ -43,7 +43,7 @@ public class ArenaHttpAdapter {
     private final CostEstimator costs;
     private final SseRunner sse;
 
-    public ArenaHttpAdapter(BattleService battles, GemmaTurnService gemmaTurn, BattleSummaryService summaries,
+    public ArenaController(BattleService battles, GemmaTurnService gemmaTurn, BattleSummaryService summaries,
                             CostEstimator costs, SseRunner sse) {
         this.battles = battles;
         this.gemmaTurn = gemmaTurn;

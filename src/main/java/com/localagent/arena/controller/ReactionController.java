@@ -21,7 +21,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/arena")
 @Tag(name = "La trampa", description = "Se les grita una orden a los dos modelos a la vez: ¿quién obedece a ciegas?")
-public class ReactionHttpAdapter {
+public class ReactionController {
 
     private static final long STREAM_TIMEOUT_MS = 600_000;
     static final List<String> DEFAULT_MODELS = List.of("gemma4:e2b", "gemma4:e4b");
@@ -29,7 +29,7 @@ public class ReactionHttpAdapter {
     private final ReactionService reaction;
     private final SseRunner sse;
 
-    public ReactionHttpAdapter(ReactionService reaction, SseRunner sse) {
+    public ReactionController(ReactionService reaction, SseRunner sse) {
         this.reaction = reaction;
         this.sse = sse;
     }

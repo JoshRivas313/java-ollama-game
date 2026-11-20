@@ -23,7 +23,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/arena")
 @Tag(name = "Carrera de modelos", description = "Los dos modelos dibujan a la vez al mismo personaje")
-public class RaceHttpAdapter {
+public class RaceController {
 
     private static final long STREAM_TIMEOUT_MS = 1_800_000;
     static final List<String> DEFAULT_MODELS = List.of("gemma4:e2b", "gemma4:e4b");
@@ -31,7 +31,7 @@ public class RaceHttpAdapter {
     private final RaceService race;
     private final SseRunner sse;
 
-    public RaceHttpAdapter(RaceService race, SseRunner sse) {
+    public RaceController(RaceService race, SseRunner sse) {
         this.race = race;
         this.sse = sse;
     }

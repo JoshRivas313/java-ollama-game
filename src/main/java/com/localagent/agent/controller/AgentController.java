@@ -36,7 +36,7 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api/agent")
 @Tag(name = "Agente", description = "Consultas en lenguaje natural resueltas por Gemma local con tools Java")
-public class AgentHttpAdapter {
+public class AgentController {
 
     /** El modelo local puede tardar minutos; coincide con el margen de lectura hacia Ollama. */
     private static final long STREAM_TIMEOUT_MS = 600_000;
@@ -46,7 +46,7 @@ public class AgentHttpAdapter {
     private final CostEstimator costs;
     private final SseRunner sse;
 
-    public AgentHttpAdapter(AskAgentService askAgent, EvaluateAgentService evaluateAgent, CostEstimator costs,
+    public AgentController(AskAgentService askAgent, EvaluateAgentService evaluateAgent, CostEstimator costs,
                             SseRunner sse) {
         this.askAgent = askAgent;
         this.evaluateAgent = evaluateAgent;

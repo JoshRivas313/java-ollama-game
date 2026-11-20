@@ -27,14 +27,14 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/images")
-public class ImageHttpAdapter {
+public class ImageController {
 
     private final CreateImageService createImage;
     private final ImageJobService jobs;
     private final CostEstimator costs;
     private final GlobalExceptionHandler errors;
 
-    public ImageHttpAdapter(CreateImageService createImage, ImageJobService jobs, CostEstimator costs, GlobalExceptionHandler errors) {
+    public ImageController(CreateImageService createImage, ImageJobService jobs, CostEstimator costs, GlobalExceptionHandler errors) {
         this.createImage = createImage;
         this.jobs = jobs;
         this.costs = costs;

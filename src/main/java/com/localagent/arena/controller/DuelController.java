@@ -29,7 +29,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/arena")
 @Tag(name = "Duelo e inspector", description = "Enfrenta a dos modelos en la misma situación y enseña las herramientas tal como las recibe el modelo")
-public class DuelHttpAdapter {
+public class DuelController {
 
     private static final long STREAM_TIMEOUT_MS = 1_800_000;
     static final List<String> DEFAULT_MODELS = List.of("gemma4:e2b", "gemma4:e4b");
@@ -39,7 +39,7 @@ public class DuelHttpAdapter {
     private final ToolCatalogPort catalog;
     private final SseRunner sse;
 
-    public DuelHttpAdapter(DuelService duel, BenchmarkService benchmarks, ToolCatalogPort catalog, SseRunner sse) {
+    public DuelController(DuelService duel, BenchmarkService benchmarks, ToolCatalogPort catalog, SseRunner sse) {
         this.duel = duel;
         this.benchmarks = benchmarks;
         this.catalog = catalog;
