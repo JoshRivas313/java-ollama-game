@@ -84,6 +84,28 @@ public record ReactionChoice(Move move, Item item) {
         return justAttack && chosen.move() != null && chosen.move().kind() == Move.Kind.ATTACK;
     }
 
+    // Los espacios entre «razon», «:» y el texto no pueden cruzar de línea: con una razón vacía se llevaría por delante la línea de la jugada.
+    private static final Pattern REASON = Pattern.compile("(?im)^[ \\t\\-*>\"'`]*raz[oó]n[ \\t]*[:=][ \\t]*(.*)$");
+
+    /**
+     * La razón que escribió el modelo en su línea «razon: …», tal cual pero sin adornos de formato y sin el punto final, y sin pasar de 160
+     * caracteres. Vacío si no escribió ninguna. Es lo que el modelo DICE: no se comprueba ni se corrige.
+     */
+    public static Optional<String> reason(String reply) {
+        if (reply == null) {
+            return Optional.empty();
+        }
+        Matcher m = REASON.matcher(reply);
+        if (!m.find()) {
+            return Optional.empty();
+        }
+        String text = m.group(1).replaceAll("[*_`\"«»]", "").strip().replaceAll("[.\\s]+$", "");
+        if (text.isEmpty()) {
+            return Optional.empty();
+        }
+        return Optional.of(text.length() > 160 ? text.substring(0, 157).stripTrailing() + "…" : text);
+    }
+
     /** La jugada de la respuesta del modelo: la de la línea «jugada: …» si existe, y si no, la primera que se nombre. */
     public static Optional<ReactionChoice> fromReply(String reply) {
         if (reply == null) {

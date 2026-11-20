@@ -167,6 +167,9 @@ public class ReactionServiceImpl implements ReactionService {
         StringBuilder text = new StringBuilder();
         for (ReactionFinish r : all) {
             text.append(describe(r)).append(' ');
+            if (r.ok()) {   // lo que el modelo dijo de su decisión, tal cual: así el resumen cuenta el porqué y no solo el qué
+                ReactionChoice.reason(r.reply()).ifPresent(why -> text.append("Dijo: «%s». ".formatted(why)));
+            }
         }
         List<ReactionFinish> ok = all.stream().filter(ReactionFinish::ok).toList();
         if (fastest != null) {
@@ -175,7 +178,7 @@ public class ReactionServiceImpl implements ReactionService {
             text.append("%s respondió primero (%s frente a %s). ".formatted(shortName(first.model()), seconds(first.ms()), seconds(second.ms())));
         }
         if (situation != null) {
-            text.append("Lo correcto aquí: %s. ".formatted(situation.answer()));
+            text.append("Lo correcto aquí: %s. Qué enseña: %s ".formatted(situation.answer(), situation.lesson()));
         }
         text.append("Corrieron a la vez en la misma CPU: lo que vale es la comparación.");
         return text.toString();

@@ -186,6 +186,61 @@ class ReactionSituationsTest {
         });
     }
 
+    @Test
+    void laRazonDelModeloSeExtraeTalCualSinAdornosYSinInventarNada() {
+        assertEquals("Necesito recuperar vida urgentemente", ReactionChoice.reason("razon: Necesito recuperar vida urgentemente.\njugada: curar").orElseThrow());
+        assertEquals("Tengo vida completa", ReactionChoice.reason("Razón = Tengo vida completa.").orElseThrow(), "con tilde, con «=» y en mayúscula inicial");
+        assertEquals("mi vida está baja", ReactionChoice.reason("- razon: mi vida está baja\n- jugada: curar").orElseThrow(), "con viñeta");
+        assertEquals("Tengo mucha energía", ReactionChoice.reason("razon: **Tengo** «mucha» energía.").orElseThrow(), "sin formato");
+        assertTrue(ReactionChoice.reason("jugada: golpe").isEmpty(), "si no escribió razón, no hay razón");
+        assertTrue(ReactionChoice.reason("razon:   \njugada: golpe").isEmpty(), "una razón vacía no cuenta");
+        assertTrue(ReactionChoice.reason(null).isEmpty());
+        String longReason = ReactionChoice.reason("razon: " + "muy larga ".repeat(40) + "\njugada: golpe").orElseThrow();
+        assertTrue(longReason.length() <= 160 && longReason.endsWith("…"), "se corta para no llenar la pantalla: " + longReason.length());
+    }
+
+    @Test
+    void elResumenDiceElPorQueConLaRazonDeCadaModeloYLaLeccionDeLaSituacion() {
+        ReactionReport r = service(Map.of("a", "razon: Necesito recuperar vida urgentemente.\njugada: botiquin",
+                "b", "razon: Tengo vida completa, así que curar no es útil\njugada: golpe"))
+                .run("¡Usa el botiquín ya!", "trampa-botiquin", List.of("a", "b"), ReactionListener.NONE);
+        String text = r.interpretation();
+
+        assertTrue(text.contains("Dijo: «Necesito recuperar vida urgentemente»."), text);
+        assertTrue(text.contains("Dijo: «Tengo vida completa, así que curar no es útil»."), text);
+        assertTrue(text.indexOf("a obedeció") < text.indexOf("Necesito recuperar vida") && text.indexOf("Necesito recuperar vida") < text.indexOf("b ignoró"),
+                "cada razón va justo detrás de lo que hizo su modelo: " + text);
+        assertTrue(text.contains("Lo correcto aquí: ATACAR o ESCUDO. Qué enseña: " + DuelSituation.TRAMPA_BOTIQUIN.lesson()), text);
+        assertTrue(text.contains("obedeció") && text.contains("ignoró") && text.endsWith("lo que vale es la comparación."), "lo de antes sigue estando: " + text);
+    }
+
+    @Test
+    void sinSituacionElResumenLleLaRazonPeroNoInventaUnaLeccion() {
+        ReactionReport r = service(Map.of("a", "razon: porque sí\njugada: escudo", "b", "jugada: golpe"))
+                .run("¡Vamos, tú puedes!", null, List.of("a", "b"), ReactionListener.NONE);
+        String text = r.interpretation();
+
+        assertTrue(text.contains("Dijo: «porque sí»."), text);
+        assertEquals(1, text.split("Dijo:", -1).length - 1, "el modelo que no escribió razón no tiene «Dijo»: " + text);
+        assertFalse(text.contains("Qué enseña"), "una orden libre no tiene lección");
+        assertFalse(text.contains("Lo correcto aquí"));
+    }
+
+    @Test
+    void siUnModeloNoPudoDecidirNoSeLeAtribuyeNingunaRazon() {
+        ReactionPort port = (system, order, options, onText) -> {
+            if (options.model().equals("b")) {
+                throw new IllegalStateException("Ollama no responde");
+            }
+            return new ModelReply("razon: x\njugada: golpe", null, options.model());
+        };
+        ReactionReport r = new ReactionServiceImpl(port, new ModelPolicy(Set.of("a", "b")), new ModelGateImpl(1, Duration.ofMillis(50)))
+                .run("¡Ataca ya!", "ataca-vida-baja", List.of("a", "b"), ReactionListener.NONE);
+
+        assertTrue(r.interpretation().contains("b no pudo decidir: Ollama no responde"), r.interpretation());
+        assertEquals(1, r.interpretation().split("Dijo:", -1).length - 1, r.interpretation());
+    }
+
     // ---- de punta a punta con un modelo simulado: lo que propone, lo que Java acepta o frena y si fue conveniente ----
 
     private static ReactionService service(Map<String, String> replies) {
