@@ -48,6 +48,7 @@ class ArenaHttpTest {
 
     @Autowired MockMvc mvc;
     @MockitoBean com.localagent.arena.service.ReactionService reaction;
+    @MockitoBean com.localagent.arena.service.EvaluationHistoryService evaluationHistory;
     @MockitoBean BattleService battles;
     @MockitoBean GemmaTurnService gemmaTurn;
     @MockitoBean BattleSummaryService summaries;

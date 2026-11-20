@@ -42,6 +42,7 @@ class ApiContractHttpTest {
 
     @Autowired MockMvc mvc;
     @MockitoBean com.localagent.arena.service.ReactionService reaction;
+    @MockitoBean com.localagent.arena.service.EvaluationHistoryService evaluationHistory;
     @MockitoBean AskAgentService askAgent;
     @MockitoBean com.localagent.common.service.CostEstimator costEstimator;
     @MockitoBean EvaluateAgentService evaluateAgent;

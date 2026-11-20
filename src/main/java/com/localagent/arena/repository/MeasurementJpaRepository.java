@@ -11,4 +11,9 @@ public interface MeasurementJpaRepository extends JpaRepository<MeasurementEntit
     Optional<MeasurementEntity> findFirstByOrderByMeasuredAtDescIdDesc();
 
     List<MeasurementEntity> findByBatchOrderByIdAsc(String batch);
+
+    /** Todas las mediciones guardadas, de la más antigua a la más reciente. */
+    List<MeasurementEntity> findAllByOrderByIdAsc();
+
+    boolean existsByBatch(String batch);
 }

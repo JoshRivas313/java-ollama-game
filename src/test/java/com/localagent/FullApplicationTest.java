@@ -405,4 +405,31 @@ class FullApplicationTest {
         assertEquals(2, report.get("summaries").get(0).get("blocked").asInt());
         assertEquals(before, get("/api/arena/battles/current").getBody().toString(), "la batalla de la persona queda como estaba");
     }
+
+    @Test
+    void lasEvaluacionesGuardadasSeConsultanSinTocarAlModeloYLaMedicionAntiguaSoloTieneAgregados() {
+        JsonNode list = get("/api/arena/evaluations").getBody();
+
+        assertEquals(1, list.size(), "la base nueva trae la medición de referencia del 16-nov y ninguna más");
+        JsonNode reference = list.get(0);
+        assertFalse(reference.get("hasDetail").asBoolean(), "la medición antigua solo guardó agregados");
+        assertTrue(reference.get("source").isNull());
+        assertEquals(23, reference.get("models").get(0).get("correct").asInt());
+        assertEquals(35, reference.get("models").get(0).get("runs").asInt());
+        assertEquals(28, reference.get("models").get(1).get("correct").asInt());
+
+        String batch = reference.get("batch").asText();
+        JsonNode detail = get("/api/arena/evaluations/detail?batch=" + batch).getBody();
+        assertFalse(detail.get("hasDetail").asBoolean());
+        JsonNode firstCase = detail.get("models").get(0).get("cases").get(0);
+        assertEquals("vida-llena-ataca", firstCase.get("name").asText());
+        assertEquals(0, firstCase.get("repetitions").size(), "sin detalle no se inventan repeticiones");
+        assertEquals(7, detail.get("models").get(0).get("cases").size());
+
+        assertEquals(HttpStatus.NOT_FOUND, get("/api/arena/evaluations/detail?batch=2030-01-01T00:00:00.000").getStatusCode());
+        assertEquals(HttpStatus.BAD_REQUEST, get("/api/arena/evaluations/detail?batch=x").getStatusCode());
+        // /api/arena/benchmarks (las fichas del duelo) sigue sirviendo la misma medición
+        assertEquals(HttpStatus.OK, get("/api/arena/benchmarks").getStatusCode());
+        org.mockito.Mockito.verifyNoInteractions(model, narrator);
+    }
 }
