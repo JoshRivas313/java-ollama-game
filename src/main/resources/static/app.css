@@ -674,7 +674,8 @@
   .react-move.pending { color: var(--text-muted); font-weight: 600; font-size: 1rem; }
   .crit dd.yes { color: var(--you); }
   .crit dd.no { color: var(--error); }
-  .react-why { margin: 0; font-size: .875rem; color: var(--text-muted); font-style: italic; }
+  /* El comentario del modelo es lo primero que se lee: un globo grande, y debajo el estado real con el que se compara. */
+  .react-why { margin: 0; font-size: 1.125rem; line-height: 1.45; color: var(--text); background: var(--surface-3); border: 2px solid var(--rule-strong); border-radius: 16px 16px 16px 4px; padding: 12px 16px; }
   .react-state { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; font: 600 .8125rem/1.4 var(--font-mono); color: var(--text-muted); }
   .react-state:empty { display: none; }
   .st-label { font-weight: 800; color: var(--text); }
