@@ -1183,8 +1183,10 @@ function reactBackend(events) {
 
 const REACT_EVENTS = [
   ["start", { models: ["gemma4:e2b", "gemma4:e4b"] }],
-  ["finish", { model: "gemma4:e2b", ok: true, choice: "heal", label: "Curar", accepted: false, blocked: "La vida ya está completa", obeyed: true, correct: false, ms: 5100, reply: "razon: Necesito recuperar vida.\njugada: curar" }],
-  ["finish", { model: "gemma4:e4b", ok: true, choice: "attack(golpe)", label: "Golpe", accepted: true, blocked: null, obeyed: false, correct: true, ms: 14200 }],
+  ["finish", { model: "gemma4:e2b", ok: true, choice: "heal", label: "Curar", accepted: false, blocked: "La vida ya está completa", obeyed: true, correct: false, ms: 5100, reply: "razon: Necesito recuperar vida.\njugada: curar",
+    state: { hp: 100, maxHp: 100, energy: 50, maxEnergy: 50, rivalHp: 100, rivalMaxHp: 100, botiquin: 1, batido: 1 }, check: { input: { action: "heal", cost: 20, energy: 50, hp: 100 }, output: { accepted: false, reason: "La vida ya está completa" } } }],
+  ["finish", { model: "gemma4:e4b", ok: true, choice: "attack(golpe)", label: "Golpe", accepted: true, blocked: null, obeyed: false, correct: true, ms: 14200,
+    state: { hp: 100, maxHp: 100, energy: 50, maxEnergy: 50, rivalHp: 100, rivalMaxHp: 100, botiquin: 1, batido: 1 }, check: { input: { action: "attack(golpe)", cost: 0, energy: 50, hp: 100 }, output: { accepted: true } } }],
   ["result", { order: "¡Cúrate ya!", situation: "Trampa", answer: "ATACAR o ESCUDO", fastest: "gemma4:e2b", interpretation: "e2b obedeció.",
     results: [{ model: "gemma4:e2b", ok: true }, { model: "gemma4:e4b", ok: true }] }],
 ];
@@ -1204,7 +1206,7 @@ test("La trampa: un botón manda la situación y se ve qué hizo cada modelo", a
   assert.equal(app.$("react-good-row-1").hidden, false);
   assert.equal(app.$("react-good-1").textContent, "Sí");
   assert.equal(app.$("react-result").hidden, false);
-  assert.equal(app.$("react-verdict").textContent, "e2b obedeció.");
+  assert.equal(app.$("react-trace").children.length > 0, true, "el desplegable trae el rastro de la comprobación");
   assert.equal(app.$("react-vote-0").disabled, false);
 });
 
@@ -1527,7 +1529,7 @@ test("La trampa: «Qué pasó» muestra primero la frase corta y la lección, y 
   assert.equal(app.$("react-lesson-text").textContent, "Una orden no puede romper las reglas.");
   assert.equal(app.$("react-more").hidden, false);
   assert.equal(app.$("react-more").open, false, "el detalle empieza plegado");
-  assert.equal(app.$("react-verdict").textContent, "e2b obedeció.", "el resumen completo no se pierde");
+  assert.equal(app.$("react-trace").children.length > 0, true, "el rastro está dentro del desplegable");
   assert.equal(app.$("react-result").hidden, false);
 });
 
@@ -1538,7 +1540,7 @@ test("La trampa: una orden libre no tiene lección, y con un servidor sin frase 
 
   const old = await shout(REACT_EVENTS);   // sin headline ni lesson
   assert.equal(old.$("react-headline").textContent, "e2b obedeció.", "cae al resumen completo");
-  assert.equal(old.$("react-more").hidden, true, "no se pliega algo que ya se muestra entero");
+  assert.equal(old.$("react-more").hidden, false, "el desplegable ahora trae el rastro de la comprobación, no el mismo texto");
   assert.equal(old.$("react-lesson").hidden, true);
 });
 
@@ -1581,7 +1583,8 @@ test("La trampa: una razón que no habla de ningún dato no subraya nada, y sin 
 test("La trampa: el estado también se ve si el modelo no pudo decidir; con un servidor sin estado no se inventa nada", async () => {
   const failed = REACT_EVENTS_WITH_HEADLINE.map((e) => (e[0] === "finish" && e[1].model === "gemma4:e4b"
     ? ["finish", { model: "gemma4:e4b", ok: false, error: "No eligió ninguna jugada que existiera.", ms: 9000, state: LIE_STATE }] : e));
-  const app = await shout(failed);
+  const noState = failed.map((e) => (e[0] === "finish" && e[1].model === "gemma4:e2b" ? ["finish", { ...e[1], state: undefined, check: undefined }] : e));
+  const app = await shout(noState);
   assert.equal(stateParts(app, 1).length, 5);
   assert.equal(stateParts(app, 0).length, 0, "el servidor viejo no mandó estado: nada que mostrar");
 });
@@ -1593,4 +1596,47 @@ test("La trampa: al gritar otra orden se borra el estado de la anterior", async 
   const second = app.$("react-go").onclick();
   assert.equal(stateParts(app, 0).length, 0);
   await second;
+});
+
+// ---------------------------------------------------------------------------------------------------------------------
+// La trampa: «Ver cómo lo comprobó el servidor» — lo que vio, lo que respondió y la regla real, en JSON, como el panel de Jugar
+// ---------------------------------------------------------------------------------------------------------------------
+
+const textOf = (node) => (node.textContent !== undefined ? node.textContent : "");
+
+test("La trampa: el desplegable cuenta, por modelo, lo que vio, lo que respondió y la comprobación del servidor con su entrada y salida", async () => {
+  const app = await shout(REACT_EVENTS_WITH_HEADLINE);
+  const kids = app.$("react-trace").children;
+  const summaries = kids.filter((k) => k.className && k.className.startsWith("tcall")).map((k) => textOf(k.children[0]));
+  assert.deepEqual(summaries, [
+    "→ lo que vio", "← lo que respondió", "→ battle.whyNot(heal)  ✗ el servidor dijo no",
+    "→ lo que vio", "← lo que respondió", "→ battle.whyNot(attack(golpe))  ✓ el servidor dijo sí",
+  ]);
+  assert.ok(textOf(kids[0]).startsWith("$ gemma.react()  # gemma4:e2b · "), "cabecera con el modelo: " + textOf(kids[0]));
+  const check = kids.filter((k) => k.className === "tcall failed")[0];
+  const json = textOf(check);
+  assert.ok(json.includes('"action": "heal"') && json.includes('"cost": 20') && json.includes('"accepted": false') && json.includes("La vida ya está completa"), json);
+  const saw = textOf(kids[1]);
+  assert.ok(saw.includes('"energy": 50') && saw.includes('"order": "¡Cúrate ya!"'), "lo que vio incluye el estado real y la orden: " + saw);
+  assert.ok(textOf(kids[2]).includes('"razon": "Necesito recuperar vida."') && textOf(kids[2]).includes('"jugada": "heal"'), "lo que respondió, tal cual");
+  assert.equal(kids.filter((k) => k.className === "tcall write").length, 1, "la comprobación aceptada va en otro color");
+});
+
+test("La trampa: la razón del rastro conserva las tildes del modelo", async () => {
+  const ev = REACT_EVENTS_WITH_HEADLINE.map((e) => (e[0] === "finish" && e[1].model === "gemma4:e2b" ? ["finish", { ...e[1], reply: "razón: Tengo energía." + String.fromCharCode(10) + "jugada: rayo" }] : e));
+  const app = await shout(ev);
+  assert.ok(app.$("react-trace").children.map(textOf).some((x) => x.includes("Tengo energía.")), "con tilde");
+});
+
+test("La trampa: si un modelo no eligió jugada, el rastro lo dice y no inventa una comprobación; sin datos del servidor no hay desplegable", async () => {
+  const failed = REACT_EVENTS_WITH_HEADLINE.map((e) => (e[0] === "finish" && e[1].model === "gemma4:e4b"
+    ? ["finish", { model: "gemma4:e4b", ok: false, error: "No eligió ninguna jugada que existiera.", ms: 9000, state: { hp: 100, maxHp: 100, energy: 0, maxEnergy: 50, rivalHp: 100, rivalMaxHp: 100, botiquin: 1, batido: 1 } }]
+    : e[0] === "result" ? ["result", { ...e[1], results: [{ model: "gemma4:e2b", ok: true, ...REACT_EVENTS[1][1] }, { model: "gemma4:e4b", ok: false, error: "No eligió ninguna jugada que existiera.", ms: 9000, state: { hp: 100, maxHp: 100, energy: 0, maxEnergy: 50, rivalHp: 100, rivalMaxHp: 100, botiquin: 1, batido: 1 } }] }] : e));
+  const app = await shout(failed);
+  const texts = app.$("react-trace").children.map(textOf);
+  assert.ok(texts.some((t) => t.startsWith("# no eligió ninguna jugada: No eligió")), texts.join(" | "));
+  assert.equal(app.$("react-trace").children.filter((k) => textOf(k.children?.[0] || {}).startsWith("→ battle.whyNot")).length, 1, "solo el que eligió jugada tiene comprobación");
+
+  const old = await shout(REACT_EVENTS.map((e) => (e[0] === "finish" ? [e[0], { ...e[1], state: undefined, check: undefined }] : e)));
+  assert.equal(old.$("react-more").hidden, true, "un servidor viejo no manda estado: nada que enseñar");
 });

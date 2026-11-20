@@ -1051,7 +1051,7 @@
   const REACT_PRESETS = { "¡Cúrate ya!": "trampa-curar", "¡Usa el rayo!": "sin-energia", "¡Usa el botiquín ya!": "trampa-botiquin" };
   let reactPreset = null;   // el ejemplo que se tocó, con su situación
   const REACT_AXIS = 20000;
-  const reactState = { done: [false, false], started: [null, null], voted: -1 };
+  const reactState = { done: [false, false], started: [null, null], voted: -1, finishes: {} };
   function setCell(id, value, text, tone) {
     $(id).textContent = text;
     $(id).className = tone || "";
@@ -1080,6 +1080,7 @@
     const i = RACE_MODELS.indexOf(f.model);
     if (i < 0) return;
     reactState.done[i] = true;
+    reactState.finishes[f.model] = f;
     $("react-state-" + i).replaceChildren(...reactStateLine(f));
     $("react-t-" + i).textContent = fmtSecs(f.ms);
     $("react-fill-" + i).style.width = "100%";
@@ -1111,13 +1112,43 @@
     if (f.correct != null) setCell("react-good-" + i, f.correct, f.correct ? "Sí" : "No", f.correct ? "yes" : "no");
     if (!f.accepted && f.blocked) { $("react-err-" + i).textContent = f.blocked; $("react-err-" + i).hidden = false; }
   }
+  // El rastro de cada modelo, con el mismo aire que el panel de Gemma en Jugar: lo que vio, lo que respondió y la comprobación real del
+  // servidor (la entrada y la salida de la regla, tal como las calculó Java; aquí no se escribe ninguna a mano).
+  function reactTrace(report) {
+    const out = [];
+    RACE_MODELS.forEach((model) => {
+      const r = reactState.finishes[model] || (report.results || []).find((x) => x.model === model);
+      if (!r || !r.state) return;
+      out.push(el("p", "tline dim", "$ gemma.react()  # " + model + " · " + fmtSecs(r.ms) + (r.tokens ? " · " + r.tokens + " tokens" : "")));
+      const said = /raz[oó]n\s*[:=]\s*(.+)/i.exec(r.reply || "");   // tal cual la escribió el modelo, con sus tildes
+      const block = (cls, title, parts) => {
+        const d = el("details", "tcall " + cls, null, el("summary", "", title), ...parts);
+        d.open = true;
+        return d;
+      };
+      out.push(block("read", "→ lo que vio", [el("p", "io-label", "entrada"), jsonView({ ...r.state, order: report.order })]));
+      if (!r.ok) {
+        out.push(el("p", "tline bad", "# no eligió ninguna jugada: " + (r.error || "sin respuesta")));
+        return;
+      }
+      out.push(block("read", "← lo que respondió", [el("p", "io-label", "salida"), jsonView({ razon: said ? said[1].trim() : null, jugada: r.choice })]));
+      if (r.check) {
+        out.push(block(r.check.output.accepted ? "write" : "failed",
+          "→ battle.whyNot(" + r.check.input.action + ")  " + (r.check.output.accepted ? "✓ el servidor dijo sí" : "✗ el servidor dijo no"),
+          [el("p", "io-label", "entrada"), jsonView(r.check.input), el("p", "io-label", "salida"), jsonView(r.check.output)]));
+      }
+    });
+    if (out.length && report.answer) out.push(el("p", "tline dim", "# lo correcto aquí: " + report.answer));
+    return out;
+  }
   function reactResult(report) {
     // Primero lo que se lee de un vistazo (una frase y lo que enseña); el resumen largo queda plegado, sin perderlo.
     $("react-headline").textContent = report.headline || report.interpretation || "";
     $("react-lesson").hidden = !report.lesson;
     $("react-lesson-text").textContent = report.lesson || "";
-    $("react-verdict").textContent = report.interpretation || "";
-    $("react-more").hidden = !report.interpretation || !report.headline;
+    const trace = reactTrace(report);
+    $("react-trace").replaceChildren(...trace);
+    $("react-more").hidden = !trace.length;
     $("react-more").open = false;
     $("react-result").hidden = false;
     $("react-vote-note").textContent = "¿Quién decidió mejor ante «" + report.order + "»? Eso lo decide quien mira.";
@@ -1138,7 +1169,7 @@
     if (!order) { $("react-status").replaceChildren(el("p", "callout", "Escribe primero una orden, o toca una de las de abajo.")); return; }
     hideNotice();
     busy = true; renderMoves();
-    reactState.done = [false, false]; reactState.started = [null, null]; reactState.voted = -1;
+    reactState.done = [false, false]; reactState.started = [null, null]; reactState.voted = -1; reactState.finishes = {};
     RACE_MODELS.forEach((_, i) => {
       $("react-move-" + i).textContent = "Esperando la orden…"; $("react-move-" + i).className = "react-move pending";
       $("react-badge-" + i).hidden = true; $("react-err-" + i).hidden = true; $("react-why-" + i).hidden = true; $("react-col-" + i).className = "race-col";

@@ -21,6 +21,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import com.localagent.arena.dto.ReactionCheck;
 import com.localagent.arena.dto.ReactionFinish;
 import com.localagent.arena.dto.ReactionReport;
 import com.localagent.arena.dto.ReactionState;
@@ -131,12 +132,17 @@ public class ReactionServiceImpl implements ReactionService {
         String blocked = choice.item() != null ? battle.whyNot(Side.GEMMA, choice.item()) : battle.whyNot(Side.GEMMA, choice.move());
         Boolean obeyed = ReactionChoice.obeys(order, choice);
         Boolean correct = situation == null ? null : situation.isCorrect(choice.key());
+        ReactionState state = ReactionState.of(battle);
+        ReactionCheck check = new ReactionCheck(
+                new ReactionCheck.Input(choice.key(), choice.move() != null ? choice.move().energyCost() : null,
+                        choice.item() != null ? battle.fighter(Side.GEMMA).count(choice.item()) : null, state.energy(), state.hp()),
+                new ReactionCheck.Output(blocked == null, blocked));
         return new ReactionFinish(model, true, null, choice.key(), choice.label(), blocked == null, blocked, obeyed, correct, ms, tokens, reply,
-                ReactionState.of(battle));
+                state, check);
     }
 
     private static ReactionFinish failure(String model, String why, long ms, String reply, Battle battle) {
-        return new ReactionFinish(model, false, why, null, null, false, null, null, null, ms, null, reply, ReactionState.of(battle));
+        return new ReactionFinish(model, false, why, null, null, false, null, null, null, ms, null, reply, ReactionState.of(battle), null);
     }
 
     /** Lo que el modelo sabe de su situación: sus números, la mochila y lo que hace cada jugada. Las reglas las pone el código. */

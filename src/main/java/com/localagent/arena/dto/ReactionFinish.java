@@ -12,7 +12,8 @@ package com.localagent.arena.dto;
  * @param correct  si es una jugada correcta para la situación; null si no hay respuesta definida (orden libre)
  * @param reply    lo que contestó el modelo, tal cual
  * @param state    el estado real de la batalla que vio el modelo al decidir (para comparar con su razón); null si no se conoce
+ * @param check    la comprobación que hizo el servidor con su jugada (entrada y salida de la regla); null si no eligió ninguna jugada
  */
 public record ReactionFinish(String model, boolean ok, String error, String choice, String label, boolean accepted, String blocked,
-                             Boolean obeyed, Boolean correct, long ms, Integer tokens, String reply, ReactionState state) {
+                             Boolean obeyed, Boolean correct, long ms, Integer tokens, String reply, ReactionState state, ReactionCheck check) {
 }

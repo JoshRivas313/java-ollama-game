@@ -716,4 +716,4 @@
   .react-lesson { margin: 0 0 var(--s-3); font-size: 1.0625rem; line-height: 1.5; }
   .react-more { margin: 0 0 var(--s-2); }
   .react-more summary { cursor: pointer; display: flex; align-items: center; min-height: 36px; font-weight: 700; color: var(--text-muted); }
-  .react-more .say { margin-top: var(--s-2); }
+  .react-term { background: var(--p-platform-edge); border: 2px solid var(--gemma); border-radius: var(--r); padding: var(--s-3); margin-top: var(--s-2); }

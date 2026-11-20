@@ -6,7 +6,7 @@
 <title>Arena · Gemma local</title>
 <meta name="description" content="Una batalla por turnos contra Gemma, un modelo de IA que corre en tu laptop sin internet: ella elige su jugada con herramientas Java y el servidor decide si se puede.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2314121f'/%3E%3Cpath d='M16 4 6 8v8c0 6 4 10 10 12 6-2 10-6 10-12V8z' fill='%23ffb23e'/%3E%3Cpath d='M16 9v14M10 14h12' stroke='%2314121f' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="app.css?v=39">
+<link rel="stylesheet" href="app.css?v=40">
 </head>
 <body>
 <a class="skip" href="#main">Saltar al contenido</a>
@@ -396,8 +396,8 @@
         <p class="react-headline" id="react-headline"></p>
         <p class="react-lesson" id="react-lesson" hidden><strong>Qué enseña:</strong> <span id="react-lesson-text"></span></p>
         <details class="react-more" id="react-more">
-          <summary>Ver el resumen completo</summary>
-          <p class="say" id="react-verdict"></p>
+          <summary>Ver cómo lo comprobó el servidor</summary>
+          <div class="term react-term" id="react-trace" aria-label="Lo que vio cada modelo, lo que respondió y la comprobación del servidor"></div>
         </details>
         <p class="hint" id="react-vote-note"></p>
       </section>
@@ -496,6 +496,6 @@
 </main>
 
 <div id="live" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
-<script src="app.js?v=37" defer></script>
+<script src="app.js?v=38" defer></script>
 </body>
 </html>
