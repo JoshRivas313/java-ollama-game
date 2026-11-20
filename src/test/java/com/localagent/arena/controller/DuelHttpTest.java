@@ -106,7 +106,8 @@ class DuelHttpTest {
 
     @Test
     void lasSituacionesDelDueloTraenElConsejoQueSeGrita() throws Exception {
-        when(duel.situations()).thenReturn(List.of(DuelSituation.values()));
+        // lo que ofrece el servicio real: las situaciones del duelo, sin las que solo usa La trampa
+        when(duel.situations()).thenReturn(java.util.Arrays.stream(DuelSituation.values()).filter(DuelSituation::inDuel).toList());
         mvc.perform(get("/api/arena/duel/situations"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(5))

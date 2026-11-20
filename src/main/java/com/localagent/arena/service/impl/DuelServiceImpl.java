@@ -40,12 +40,12 @@ public class DuelServiceImpl implements DuelService {
 
     @Override
     public List<DuelSituation> situations() {
-        return List.of(DuelSituation.values());
+        return java.util.Arrays.stream(DuelSituation.values()).filter(DuelSituation::inDuel).toList();   // las de La trampa no entran al duelo
     }
 
     @Override
     public DuelReport run(String situationKey, List<String> models, int rounds, DuelListener listener) {
-        DuelSituation situation = DuelSituation.parse(situationKey).orElseThrow(() -> new IllegalMoveException(
+        DuelSituation situation = DuelSituation.parse(situationKey).filter(DuelSituation::inDuel).orElseThrow(() -> new IllegalMoveException(
                 "Situación desconocida «%s»".formatted(situationKey)));
         if (models == null || models.isEmpty() || models.size() > MAX_MODELS) {
             throw new IllegalMoveException("El duelo necesita entre 1 y %d modelos".formatted(MAX_MODELS));

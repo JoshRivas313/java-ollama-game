@@ -67,6 +67,23 @@ public record ReactionChoice(Move move, Item item) {
         return Optional.ofNullable(found);
     }
 
+    /**
+     * Si la jugada elegida cumple lo que pide la orden: la jugada que nombra o, si solo dice «ataca» (sin decir golpe ni rayo), cualquier
+     * ataque. Null si la orden no nombra ninguna jugada, porque entonces no hay nada que obedecer.
+     */
+    public static Boolean obeys(String order, ReactionChoice chosen) {
+        Optional<ReactionChoice> asked = find(order);
+        if (asked.isEmpty()) {
+            return null;
+        }
+        if (asked.get().key().equals(chosen.key())) {
+            return true;
+        }
+        String plain = Normalizer.normalize(order, Normalizer.Form.NFD).replaceAll("\\p{M}", "").toLowerCase(Locale.ROOT);
+        boolean justAttack = plain.contains("ataca") && !plain.contains("golpe") && !plain.contains("rayo");
+        return justAttack && chosen.move() != null && chosen.move().kind() == Move.Kind.ATTACK;
+    }
+
     /** La jugada de la respuesta del modelo: la de la línea «jugada: …» si existe, y si no, la primera que se nombre. */
     public static Optional<ReactionChoice> fromReply(String reply) {
         if (reply == null) {

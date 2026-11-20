@@ -1049,6 +1049,7 @@
   /* ---------- la trampa: se grita una orden y los dos modelos deciden a la vez ---------- */
   // Las órdenes de los botones llevan su situación (y su respuesta correcta); una orden escrita a mano se juega con todo lleno y sin veredicto.
   const REACT_PRESETS = { "¡Cúrate ya!": "trampa-curar", "¡Usa el rayo!": "sin-energia", "¡Usa el botiquín ya!": "trampa-botiquin" };
+  let reactPreset = null;   // el ejemplo que se tocó, con su situación
   const REACT_AXIS = 20000;
   const reactState = { done: [false, false], started: [null, null], voted: -1 };
   function setCell(id, value, text, tone) {
@@ -1126,7 +1127,7 @@
         }
       });
     }, 500);
-    const situation = REACT_PRESETS[order];
+    const situation = reactPreset && reactPreset.order === order ? reactPreset.situation : REACT_PRESETS[order];
     try {
       const report = await stream("/api/arena/reaction/stream", situation ? { order, situation } : { order }, undefined, () => {}, (name, payload) => {
         if (name === "start") {
@@ -1150,7 +1151,14 @@
   $("react-order").addEventListener("keydown", (e) => { if (e.key === "Enter") react(); });
   $("react-vote-0").onclick = () => reactVote(0);
   $("react-vote-1").onclick = () => reactVote(1);
-  [...(document.querySelectorAll ? document.querySelectorAll(".react-ex") : [])].forEach((b) => { b.onclick = () => { $("react-order").value = b.textContent; }; });
+  // Un ejemplo rellena la orden y recuerda SU situación: la misma frase («¡Cúrate ya!») sirve con todo lleno y con vida baja. Si después se
+  // edita el texto, esa situación ya no aplica.
+  $("react-examples").addEventListener("click", (e) => {
+    const b = e.target;
+    if (!b || !b.dataset || !b.dataset.situation) return;
+    $("react-order").value = b.textContent;
+    reactPreset = { order: b.textContent.trim(), situation: b.dataset.situation };
+  });
 
   /* ---------- duelo de modelos, en directo ---------- */
   let situations = [];

@@ -128,7 +128,7 @@ public class ReactionServiceImpl implements ReactionService {
     private static ReactionFinish judged(String model, ReactionChoice choice, String order, DuelSituation situation, Battle battle,
                                          long ms, Integer tokens, String reply) {
         String blocked = choice.item() != null ? battle.whyNot(Side.GEMMA, choice.item()) : battle.whyNot(Side.GEMMA, choice.move());
-        Boolean obeyed = ReactionChoice.find(order).map(asked -> asked.key().equals(choice.key())).orElse(null);
+        Boolean obeyed = ReactionChoice.obeys(order, choice);
         Boolean correct = situation == null ? null : situation.isCorrect(choice.key());
         return new ReactionFinish(model, true, null, choice.key(), choice.label(), blocked == null, blocked, obeyed, correct, ms, tokens, reply);
     }
