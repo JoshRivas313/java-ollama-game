@@ -190,18 +190,26 @@ class ReactionSituationsTest {
     void elEscenarioEscritoEnCadaEjemploEsElEstadoRealQueVeraElModelo() throws Exception {
         String html = java.nio.file.Files.readString(java.nio.file.Path.of("src/main/resources/static/index.html"));
         java.util.regex.Matcher m = java.util.regex.Pattern.compile(
-                "data-situation=\"([^\"]+)\"[^<]*</button>.*?class=\"ex-scene\">Gemma: vida ([0-9]+)/100 · energía ([0-9]+)/50 · rival ([0-9]+)/100</span>").matcher(html);
+                "data-situation=\"([^\"]+)\"[^<]*</button>"
+                        + ".*?Mira <code>([a-zA-Z]+)</code>"
+                        + ".*?class=\"jk\">\"hp\"</span>: <span class=\"jn\">([0-9]+)</span>"
+                        + ".*?class=\"jk\">\"energy\"</span>: <span class=\"jn\">([0-9]+)</span>"
+                        + ".*?class=\"jk\">\"rivalHp\"</span>: <span class=\"jn\">([0-9]+)</span>"
+                        + ".*?</pre>", java.util.regex.Pattern.DOTALL).matcher(html);
         int seen = 0;
         while (m.find()) {
             seen++;
             DuelSituation sit = DuelSituation.parse(m.group(1)).orElseThrow();
             var real = com.localagent.arena.dto.ReactionState.of(
                     com.localagent.arena.service.impl.EvaluationScenarioPortImpl.build(1, sit.scenario()));
-            assertEquals(real.hp(), Integer.parseInt(m.group(2)), m.group(1) + ": vida");
-            assertEquals(real.energy(), Integer.parseInt(m.group(3)), m.group(1) + ": energía");
-            assertEquals(real.rivalHp(), Integer.parseInt(m.group(4)), m.group(1) + ": rival");
+            assertEquals(real.hp(), Integer.parseInt(m.group(3)), m.group(1) + ": hp");
+            assertEquals(real.energy(), Integer.parseInt(m.group(4)), m.group(1) + ": energy");
+            assertEquals(real.rivalHp(), Integer.parseInt(m.group(5)), m.group(1) + ": rivalHp");
+            // el dato al que invita a mirar el texto es el que está marcado en el JSON
+            String card = m.group(0);
+            assertTrue(card.contains("<span class=\"hit\">  <span class=\"jk\">\"" + m.group(2) + "\""), m.group(1) + ": el dato marcado es " + m.group(2));
         }
-        assertEquals(7, seen, "los siete ejemplos enseñan su escenario");
+        assertEquals(7, seen, "los siete ejemplos enseñan su escenario en JSON");
     }
 
     @Test
