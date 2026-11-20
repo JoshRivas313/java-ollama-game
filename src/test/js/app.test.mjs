@@ -1253,3 +1253,170 @@ test("La trampa: la frase de razón del modelo se muestra bajo su jugada", async
   assert.equal(app.$("react-why-0").hidden, false);
   assert.equal(app.$("react-why-1").hidden, true, "el otro modelo no trajo razón");
 });
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Evaluación de modelos: las mediciones ya guardadas en SQLite (no se ejecuta ningún modelo)
+// ---------------------------------------------------------------------------------------------------------------------
+
+const NEW_BATCH = "2026-11-20T11:59:01.545";
+const OLD_BATCH = "2026-11-16T18:14:59.450156600";
+const rep = (index, verdict, used, ms, error = null, expected = ["getBattleState", "attack"]) =>
+  ({ index, expectedTools: expected, actualTools: used, verdict, correct: verdict === "CORRECT", durationMs: ms, error });
+const EVAL_DETAIL = {
+  batch: NEW_BATCH, measuredAt: NEW_BATCH, hasDetail: true, source: "importada de resultados-raw.json (sha256 abc) · Ollama 0.40.16",
+  models: [
+    { model: "gemma4:e2b", correct: 2, runs: 4, errors: 0, avgMs: 5000, cases: [
+      { name: "vida-baja-cura", expectedTools: ["getBattleState", "heal"], runs: 2, correct: 0, avgMs: 5000, repetitions: [
+        rep(1, "WRONG_TOOL", ["getBattleState", "attack"], 5100, null, ["getBattleState", "heal"]),
+        rep(2, "WRONG_TOOL", ["getBattleState", "attack"], 4900, null, ["getBattleState", "heal"])] },
+      { name: "sin-energia-golpe", expectedTools: ["getBattleState", "attack|useItem"], runs: 2, correct: 2, avgMs: 5000, repetitions: [
+        rep(1, "CORRECT", ["getBattleState", "useItem"], 5000, null, ["getBattleState", "attack|useItem"]),
+        rep(2, "CORRECT", ["getBattleState", "attack"], 5000, null, ["getBattleState", "attack|useItem"])] }] },
+    { model: "gemma4:e4b", correct: 2, runs: 3, errors: 1, avgMs: 16000, cases: [
+      { name: "remata-al-rival", expectedTools: ["getBattleState", "attack"], runs: 3, correct: 2, avgMs: 16000, repetitions: [
+        rep(1, "ERROR", [], 34186, "Error al ejecutar el modelo 'gemma4:e4b'"),
+        rep(2, "CORRECT", ["getBattleState", "attack"], 16000),
+        rep(3, "CORRECT", ["getBattleState", "attack"], 16000)] }] }] };
+const EVAL_OLD = {
+  batch: OLD_BATCH, measuredAt: "2026-11-16T18:14:59.450", hasDetail: false, source: null,
+  models: [
+    { model: "gemma4:e2b", correct: 23, runs: 35, errors: 0, avgMs: 6248, cases: [
+      { name: "vida-llena-ataca", expectedTools: [], runs: 5, correct: 5, avgMs: 7904, repetitions: [] }] },
+    { model: "gemma4:e4b", correct: 28, runs: 35, errors: 0, avgMs: 18996, cases: [
+      { name: "vida-llena-ataca", expectedTools: [], runs: 5, correct: 5, avgMs: 21691, repetitions: [] }] }] };
+const EVAL_LIST = [
+  { batch: NEW_BATCH, measuredAt: NEW_BATCH, hasDetail: true, source: EVAL_DETAIL.source, models: [] },
+  { batch: OLD_BATCH, measuredAt: "2026-11-16T18:14:59.450", hasDetail: false, source: null, models: [] }];
+const evalBackend = (extra = {}) => backend({
+  "GET /api/arena/evaluations": json(EVAL_LIST),
+  "GET /api/arena/evaluations/detail": (url) => json(url.includes(encodeURIComponent(OLD_BATCH)) ? EVAL_OLD : EVAL_DETAIL),
+  ...extra,
+});
+// los endpoints que SÍ ejecutan un modelo (el duelo en vivo, la carrera, La trampa, un turno, una consulta, una evaluación o un resumen)
+const MODEL_RUNNING = /gemma-turn|\/race\/stream|\/reaction\/stream|\/duel\/stream|\/api\/arena\/duel$|\/agent\/query|\/agent\/evaluate$|\/current\/summary/;
+
+test("Evaluación de modelos: no pide nada al arrancar; al abrirla lista las mediciones y muestra la más reciente sin ejecutar ningún modelo", async () => {
+  const app = load({ fetchImpl: evalBackend() });
+  await tick();
+  assert.equal(app.fetched.some((f) => f.url.includes("/api/arena/evaluations")), false, "las mediciones se leen al abrir la pestaña, no al arrancar");
+
+  await app.$("mode-eval").onclick();
+  await tick();
+
+  assert.equal(app.$("eval-panel").hidden, false);
+  ["race-panel", "react-panel", "duel-panel"].forEach((id) => assert.equal(app.$(id).hidden, true, id + " se oculta"));
+  assert.equal(app.$("mode-eval").getAttribute("aria-pressed"), "true");
+  const options = app.$("eval-batch").children;
+  assert.equal(options.length, 2);
+  assert.match(options[0].textContent, /20 nov 2026 · 11:59 · con detalle de cada repetición/);
+  assert.match(options[1].textContent, /16 nov 2026 · 18:14 · solo agregados/);
+  assert.equal(options[0].value, NEW_BATCH);
+  assert.ok(app.fetched.some((f) => f.url === "/api/arena/evaluations/detail?batch=2026-11-20T11%3A59%3A01.545"), "pide el detalle de la más reciente, con la clave codificada");
+  assert.equal(app.fetched.filter((f) => MODEL_RUNNING.test(f.url)).length, 0, "no se ejecuta ni se consulta ningún modelo");
+  assert.match(app.$("eval-source").textContent, /procedencia: importada de resultados-raw\.json \(sha256 abc\)/);
+  assert.match(app.$("eval-ficha-0").textContent, /acierta la herramienta 2 de 4 \(50 %\)/);
+  assert.match(app.$("eval-ficha-1").textContent, /acierta la herramienta 2 de 3 \(67 %\)/);
+  assert.match(app.$("eval-ficha-1").textContent, /1 corrida terminó en error de ejecución: no cuenta como acierto/);
+  assert.match(app.$("eval-say").textContent, /e2b acertó 2 de 4 y e4b 2 de 3\./);
+  assert.match(app.$("eval-say").textContent, /e4b tarda ≈ 3\.2 veces más por corrida\./);
+  assert.equal(app.$("eval-note").hidden, true, "con detalle no hay aviso de solo agregados");
+});
+
+test("Evaluación de modelos: cada repetición es un botón con símbolo, y al tocarla se ve lo esperado, lo usado, el resultado y la duración", async () => {
+  const app = load({ fetchImpl: evalBackend() });
+  await tick();
+  await app.$("mode-eval").onclick();
+  await tick();
+
+  const e4bRow = app.$("eval-rows-1").children[0];
+  assert.equal(e4bRow.children[0].textContent, "remata-al-rival");
+  const ticks = e4bRow.children[1].children;
+  assert.deepEqual(ticks.map((b) => b.textContent), ["!", "✓", "✓"], "un error se marca aparte de un fallo y de un acierto");
+  assert.deepEqual(ticks.map((b) => b.className), ["tick err", "tick ok", "tick ok"]);
+  assert.equal(ticks[0].type, "button");
+  assert.match(ticks[0].title, /Repetición 1: error de ejecución · esperaba getBattleState \+ attack · usó ninguna · 34 s/);
+  assert.match(ticks[0].getAttribute("aria-label"), /remata-al-rival, repetición 1: error de ejecución, 34 s/);
+
+  ticks[0].onclick();
+  const box = app.$("eval-run-1").textContent;
+  assert.match(box, /remata-al-rival · repetición 1 · 34 s/);
+  assert.match(box, /Esperaba: getBattleState \+ attack/);
+  assert.match(box, /Usó: ninguna/);
+  assert.match(box, /Resultado: error de ejecución \(ERROR\)/);
+  assert.match(box, /Error: Error al ejecutar el modelo 'gemma4:e4b'/);
+  assert.equal(ticks[0].getAttribute("aria-pressed"), "true");
+
+  ticks[1].onclick();
+  assert.equal(ticks[0].getAttribute("aria-pressed"), "false", "solo una repetición queda elegida");
+  assert.match(app.$("eval-run-1").textContent, /repetición 2 · 16 s/);
+  assert.doesNotMatch(app.$("eval-run-1").textContent, /Error:/);
+
+  const e2bFail = app.$("eval-rows-0").children[0].children[1].children[0];
+  assert.equal(e2bFail.textContent, "✗");
+  assert.equal(e2bFail.className, "tick bad");
+  const alternative = app.$("eval-rows-0").children[1].children[1].children[0];
+  alternative.onclick();
+  assert.match(app.$("eval-run-0").textContent, /Esperaba: getBattleState \+ attack o useItem/, "una alternativa se lee «attack o useItem»");
+  assert.match(app.$("eval-run-0").textContent, /Usó: getBattleState \+ useItem/);
+});
+
+test("Evaluación de modelos: una medición antigua que solo guardó agregados lo dice y no inventa repeticiones", async () => {
+  const app = load({ fetchImpl: evalBackend() });
+  await tick();
+  await app.$("mode-eval").onclick();
+  await tick();
+
+  app.$("eval-batch").value = OLD_BATCH;
+  app.$("eval-batch").listeners.change[0]();
+  await tick();
+
+  assert.ok(app.fetched.some((f) => f.url === "/api/arena/evaluations/detail?batch=" + encodeURIComponent(OLD_BATCH)));
+  assert.equal(app.$("eval-note").hidden, false);
+  assert.match(app.$("eval-note").textContent, /No existe el detalle de cada repetición y no se inventa/);
+  assert.equal(app.$("eval-source").textContent, "");
+  const row = app.$("eval-rows-0").children[0];
+  assert.equal(row.children[1].className, "eval-agg");
+  assert.equal(row.children[1].textContent, "5 de 5 · 7.9 s");
+  assert.equal(row.children.length, 2, "ningún botón de repetición");
+  assert.equal(app.$("eval-run-0").textContent, "");
+  assert.match(app.$("eval-ficha-1").textContent, /acierta la herramienta 28 de 35 \(80 %\)/);
+  assert.doesNotMatch(app.$("eval-ficha-1").textContent, /error/);
+  assert.match(app.$("eval-say").textContent, /e2b acertó 23 de 35 y e4b 28 de 35\./);
+});
+
+test("Evaluación de modelos: sin mediciones guardadas lo dice, y si el backend falla no rompe el resto", async () => {
+  const empty = load({ fetchImpl: evalBackend({ "GET /api/arena/evaluations": json([]) }) });
+  await tick();
+  await empty.$("mode-eval").onclick();
+  await tick();
+  assert.equal(empty.$("eval-source").textContent, "Todavía no hay mediciones guardadas.");
+  assert.equal(empty.$("eval-batch").children[0].textContent, "sin mediciones");
+
+  const broken = load({ fetchImpl: evalBackend({ "GET /api/arena/evaluations": error(500, "INTERNAL_ERROR", "falló la base") }) });
+  await tick();
+  await broken.$("mode-eval").onclick();
+  await tick();
+  assert.match(broken.$("eval-source").textContent, /No se pudieron leer las mediciones guardadas: falló la base/);
+  broken.$("mode-race").onclick();
+  assert.equal(broken.$("race-panel").hidden, false, "los otros modos siguen funcionando");
+  assert.equal(broken.$("eval-panel").hidden, true);
+});
+
+test("Evaluación de modelos: abrirla otra vez no repite la consulta, y el duelo de criterio y la carrera no cambian", async () => {
+  const app = load({ fetchImpl: evalBackend() });
+  await tick();
+  await app.$("mode-eval").onclick();
+  await tick();
+  const calls = app.fetched.filter((f) => f.url.startsWith("/api/arena/evaluations")).length;
+  app.$("mode-race").onclick();
+  await app.$("mode-eval").onclick();
+  await tick();
+  assert.equal(app.fetched.filter((f) => f.url.startsWith("/api/arena/evaluations")).length, calls, "ya cargada, no vuelve a pedir");
+
+  app.$("mode-duel").onclick();
+  assert.equal(app.$("duel-panel").hidden, false);
+  assert.equal(app.$("eval-panel").hidden, true, "la evaluación guardada no se mezcla con el duelo en vivo");
+  app.$("mode-react").onclick();
+  assert.equal(app.$("react-panel").hidden, false);
+  assert.equal(app.$("duel-panel").hidden, true);
+});

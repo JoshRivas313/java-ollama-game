@@ -863,7 +863,7 @@
   /* ---------- la pestaña tiene dos modos: carrera de personajes (a la vez) y duelo de criterio (uno tras otro) ---------- */
   function setMode(name) {
     // creación y la trampa se ven; el duelo de criterio (uno tras otro) queda de respaldo, sin botón a la vista
-    ["race", "react", "duel"].forEach((m) => {
+    ["race", "react", "duel", "eval"].forEach((m) => {
       $(m + "-panel").hidden = m !== name;
       $("mode-" + m).setAttribute("aria-pressed", String(m === name));
     });
@@ -871,6 +871,7 @@
   $("mode-race").onclick = () => setMode("race");
   $("mode-react").onclick = () => setMode("react");
   $("mode-duel").onclick = () => setMode("duel");
+  $("mode-eval").onclick = () => { setMode("eval"); loadEvaluations(); };   // las mediciones se leen al abrir, no al arrancar
 
   /* ---------- carrera de personajes: los dos modelos dibujan a la vez y se ve cómo se va armando cada dibujo ---------- */
   const RACE_MODELS = ["gemma4:e2b", "gemma4:e4b"];
@@ -1183,6 +1184,114 @@
     try { renderBenchmarks(await api("/api/arena/benchmarks")); } catch (_) { /* sin mediciones: las fichas quedan como están */ }
   }
 
+  /* ---------- evaluación de modelos: mediciones YA guardadas en SQLite; aquí no se ejecuta ningún modelo ---------- */
+  const MONTHS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+  const EVAL_VERDICT = { CORRECT: "acierto", WRONG_TOOL: "herramienta equivocada", MISSING_TOOL: "faltó una herramienta", UNNECESSARY_TOOL: "herramienta de más", ERROR: "error de ejecución" };
+  const evalWhen = (iso) => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}:\d{2})/.exec(iso || "");
+    return m ? Number(m[3]) + " " + MONTHS[Number(m[2]) - 1] + " " + m[1] + " · " + m[4] : String(iso || "");
+  };
+  const evalTools = (tools) => (tools && tools.length ? tools.map((t) => t.replace("|", " o ")).join(" + ") : "ninguna");
+  let evalLoaded = false;
+  const evalPicked = [null, null];   // el botón de repetición elegido en cada columna
+
+  function evalRun(i, caseName, rep) {
+    const lines = [
+      el("strong", "", caseName + " · repetición " + rep.index + " · " + fmtSecs(rep.durationMs)),
+      el("div", "", "Esperaba: " + evalTools(rep.expectedTools)),
+      el("div", "", "Usó: " + evalTools(rep.actualTools)),
+      el("div", "", "Resultado: " + (EVAL_VERDICT[rep.verdict] || rep.verdict) + " (" + rep.verdict + ")"),
+    ];
+    if (rep.error) lines.push(el("div", "eval-err", "Error: " + rep.error));
+    $("eval-run-" + i).replaceChildren(...lines);
+  }
+
+  // Un escenario: sus repeticiones como botones ✓ / ✗ / ! (con símbolo, no solo con color); sin detalle, solo el agregado.
+  function evalCaseRow(i, c, hasDetail) {
+    const row = el("li", "eval-row", undefined, el("span", "eval-case", c.name));
+    if (hasDetail && c.repetitions && c.repetitions.length) {
+      const ticks = el("div", "ticks");
+      c.repetitions.forEach((rep) => {
+        const failed = rep.verdict === "ERROR";
+        const b = el("button", "tick " + (rep.correct ? "ok" : failed ? "err" : "bad"), rep.correct ? "✓" : failed ? "!" : "✗");
+        const what = EVAL_VERDICT[rep.verdict] || rep.verdict;
+        b.type = "button";
+        b.title = "Repetición " + rep.index + ": " + what + " · esperaba " + evalTools(rep.expectedTools) + " · usó " + evalTools(rep.actualTools) + " · " + fmtSecs(rep.durationMs);
+        b.setAttribute("aria-label", c.name + ", repetición " + rep.index + ": " + what + ", " + fmtSecs(rep.durationMs));
+        b.setAttribute("aria-pressed", "false");
+        b.onclick = () => {
+          if (evalPicked[i]) evalPicked[i].setAttribute("aria-pressed", "false");
+          b.setAttribute("aria-pressed", "true");
+          evalPicked[i] = b;
+          evalRun(i, c.name, rep);
+        };
+        ticks.append(b);
+      });
+      row.append(ticks);
+    } else {
+      row.append(el("span", "eval-agg", c.correct + " de " + c.runs + " · " + fmtSecs(c.avgMs)));
+    }
+    return row;
+  }
+
+  function evalSummary(d) {
+    const a = d.models.find((x) => x.model === DUEL_NAMES[0]);
+    const b = d.models.find((x) => x.model === DUEL_NAMES[1]);
+    if (!a || !b) { $("eval-result").hidden = true; return; }
+    const parts = ["En esta medición " + shortModel(a.model) + " acertó " + a.correct + " de " + a.runs + " y " + shortModel(b.model) + " " + b.correct + " de " + b.runs + "."];
+    if (a.avgMs > 0 && b.avgMs > 0) parts.push(shortModel(b.model) + " tarda ≈ " + (b.avgMs / a.avgMs).toFixed(1) + " veces más por corrida.");
+    $("eval-say").textContent = parts.join(" ");
+    $("eval-result").hidden = false;
+  }
+
+  function renderEvaluation(d) {
+    evalPicked[0] = null; evalPicked[1] = null;
+    $("eval-source").textContent = d.hasDetail ? "Se conserva el resultado de cada repetición · procedencia: " + (d.source || "no registrada") : "";
+    $("eval-note").hidden = d.hasDetail;
+    $("eval-note").textContent = d.hasDetail ? "" : "Esta medición es antigua: solo guardó los agregados de cada escenario (aciertos y tiempo medio). No existe el detalle de cada repetición y no se inventa.";
+    DUEL_NAMES.forEach((name, i) => {
+      const m = d.models.find((x) => x.model === name);
+      if (!m) {
+        $("eval-ficha-" + i).replaceChildren(el("li", "", "sin datos de este modelo en esta medición"));
+        $("eval-rows-" + i).replaceChildren();
+        $("eval-run-" + i).replaceChildren();
+        return;
+      }
+      const pct = m.runs ? Math.round(100 * m.correct / m.runs) : 0;
+      const items = ["acierta la herramienta " + m.correct + " de " + m.runs + " (" + pct + " %)", "≈ " + fmtSecs(m.avgMs) + " por corrida"];
+      if (m.errors) items.push(m.errors + (m.errors === 1 ? " corrida terminó en error de ejecución: no cuenta como acierto" : " corridas terminaron en error de ejecución: no cuentan como acierto"));
+      $("eval-ficha-" + i).replaceChildren(...items.map((t) => el("li", "", t)));
+      $("eval-rows-" + i).replaceChildren(...m.cases.map((c) => evalCaseRow(i, c, d.hasDetail)));
+      $("eval-run-" + i).replaceChildren(...(d.hasDetail ? [el("span", "eval-hint", "Toca una repetición para ver qué herramientas usó.")] : []));
+    });
+    evalSummary(d);
+  }
+
+  async function showEvaluation(batch) {
+    try { renderEvaluation(await api("/api/arena/evaluations/detail?batch=" + encodeURIComponent(batch))); }
+    catch (e) { $("eval-source").textContent = "No se pudo leer esa medición: " + e.message; }
+  }
+  async function loadEvaluations() {
+    if (evalLoaded) return;
+    try {
+      const list = await api("/api/arena/evaluations");
+      if (!list || !list.length) {
+        $("eval-batch").replaceChildren(el("option", "", "sin mediciones"));
+        $("eval-source").textContent = "Todavía no hay mediciones guardadas.";
+        return;
+      }
+      evalLoaded = true;
+      $("eval-batch").replaceChildren(...list.map((b) => {
+        const o = el("option", "", evalWhen(b.measuredAt) + (b.hasDetail ? " · con detalle de cada repetición" : " · solo agregados"));
+        o.value = b.batch;
+        return o;
+      }));
+      $("eval-batch").value = list[0].batch;
+      await showEvaluation(list[0].batch);
+    } catch (e) { $("eval-source").textContent = "No se pudieron leer las mediciones guardadas: " + e.message; }
+  }
+  $("eval-batch").addEventListener("change", () => showEvaluation($("eval-batch").value));
+
   async function loadSituations() {
     try {
       situations = await api("/api/arena/duel/situations");
@@ -1347,6 +1456,7 @@
         $("duel-sprite-" + i).replaceChildren(src.cloneNode(true));
         $("race-sprite-" + i).replaceChildren(src.cloneNode(true));
         $("react-sprite-" + i).replaceChildren(src.cloneNode(true));
+        $("eval-sprite-" + i).replaceChildren(src.cloneNode(true));
       }
     });
   });
