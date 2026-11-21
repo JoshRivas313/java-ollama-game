@@ -767,6 +767,12 @@
   .eval-now-h { margin: 0; font-size: .8125rem; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); }
   .eval-now-who { margin: 0; font-size: 1.125rem; font-weight: 800; }
   .eval-now-what, .eval-now-expect { margin: 0; font-size: 1rem; line-height: 1.45; }
-  .eval-now-last { margin: var(--s-1) 0 0; font: 600 .875rem/1.4 var(--font-mono); color: var(--text-muted); }
+  .eval-feed { list-style: none; margin: var(--s-1) 0 0; padding: 0; display: grid; gap: var(--s-1); }
+  .feed-item { padding: var(--s-1) var(--s-3); border-left: 4px solid var(--rule-strong); font-size: .9375rem; line-height: 1.4; }
+  .feed-item:first-child { font-weight: 700; }
+  .feed-item.ok { border-left-color: var(--you); }
+  .feed-item.bad, .feed-item.err { border-left-color: var(--error); }
+  /* la casilla recién marcada: un contorno fijo (sin animación) para que el ojo la encuentre */
+  button.tick.fresh { outline: 3px solid var(--accent); outline-offset: 3px; }
 
   .react-term { background: var(--p-platform-edge); border: 2px solid var(--gemma); border-radius: var(--r); padding: var(--s-3); margin-top: var(--s-2); }

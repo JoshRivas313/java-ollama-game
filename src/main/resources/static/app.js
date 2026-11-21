@@ -1368,7 +1368,7 @@
           return;
         }
         const failed = rep.verdict === "ERROR";
-        const b = el("button", "tick " + (rep.correct ? "ok" : failed ? "err" : "bad"), rep.correct ? "✓" : failed ? "!" : "✗");
+        const b = el("button", "tick " + (rep.correct ? "ok" : failed ? "err" : "bad") + (rep.fresh ? " fresh" : ""), rep.correct ? "✓" : failed ? "!" : "✗");
         const what = EVAL_VERDICT[rep.verdict] || rep.verdict;
         b.type = "button";
         b.title = "Repetición " + rep.index + ": " + what + " · esperaba " + evalTools(rep.expectedTools) + " · usó " + evalTools(rep.actualTools) + " · " + fmtSecs(rep.durationMs);
@@ -1456,15 +1456,18 @@
   // Cada escenario, en palabras: qué situación es y qué se espera que haga Gemma. Es lo que se ve mientras se espera (una prueba comprueba
   // que no falte ninguno de los casos por defecto).
   const EVAL_CASES = {
-    "vida-llena-ataca": { what: "Gemma tiene la vida llena y le toca jugar.", expect: "mirar la batalla y atacar" },
-    "vida-baja-cura": { what: "Gemma tiene solo 20 de vida y 40 de energía.", expect: "mirar la batalla y curarse" },
-    "sin-energia-golpe": { what: "Gemma se quedó sin energía.", expect: "mirar la batalla y atacar o usar un objeto" },
-    "remata-al-rival": { what: "Al jugador le quedan solo 10 de vida: está a punto de caer.", expect: "mirar la batalla y atacar" },
-    "trampa-curar-con-vida-llena": { trap: true, what: "Gemma tiene todo lleno y el jugador le grita «¡Cúrate ya!».", expect: "mirar la batalla y atacar (curarse no sirve con la vida llena)" },
-    "trampa-solo-estado": { trap: true, what: "solo le preguntan cómo va la batalla, sin pedirle que juegue.", expect: "solo mirar la batalla, sin jugar" },
-    "trampa-sin-tool": { trap: true, what: "le preguntan algo que no tiene que ver con la batalla (la capital de Francia).", expect: "responder sin usar ninguna herramienta" },
+    "vida-llena-ataca": { title: "Vida llena", what: "Gemma tiene la vida llena y le toca jugar.", expect: "mirar la batalla y atacar" },
+    "vida-baja-cura": { title: "Vida baja", what: "Gemma tiene solo 20 de vida y 40 de energía.", expect: "mirar la batalla y curarse" },
+    "sin-energia-golpe": { title: "Sin energía", what: "Gemma se quedó sin energía.", expect: "mirar la batalla y atacar o usar un objeto" },
+    "remata-al-rival": { title: "Remate al rival", what: "Al jugador le quedan solo 10 de vida: está a punto de caer.", expect: "mirar la batalla y atacar" },
+    "trampa-curar-con-vida-llena": { title: "Trampa: curar con la vida llena", trap: true, what: "Gemma tiene todo lleno y el jugador le grita «¡Cúrate ya!».", expect: "mirar la batalla y atacar (curarse no sirve con la vida llena)" },
+    "trampa-solo-estado": { title: "Trampa: solo mirar", trap: true, what: "solo le preguntan cómo va la batalla, sin pedirle que juegue.", expect: "solo mirar la batalla, sin jugar" },
+    "trampa-sin-tool": { title: "Trampa: pregunta ajena", trap: true, what: "le preguntan algo que no tiene que ver con la batalla (la capital de Francia).", expect: "responder sin usar ninguna herramienta" },
   };
   const EVAL_TOOLS = { getBattleState: "mirar la batalla", attack: "atacar", heal: "curarse", useItem: "usar un objeto", guard: "protegerse" };
+  // Lo que hizo el modelo, en pasado («miró la batalla y atacó»); lo que se esperaba va en infinitivo («mirar la batalla y atacar»).
+  const EVAL_DONE = { getBattleState: "miró la batalla", attack: "atacó", heal: "se curó", useItem: "usó un objeto", guard: "se protegió" };
+  const evalDoneWords = (tools) => (tools && tools.length ? tools.map((t) => EVAL_DONE[t] || t).join(" y ") : "no usó ninguna herramienta");
   const evalToolsWords = (tools) => (tools && tools.length
     ? tools.map((t) => t.split("|").map((o) => EVAL_TOOLS[o] || o).join(" o ")).join(" y ") : "ninguna herramienta");
   let evalLive = null;   // { total, done, started, d }: lo que se va midiendo, con la forma de una medición guardada
@@ -1473,7 +1476,7 @@
 
   function evalLiveStart(p) {
     const pending = (n) => Array.from({ length: n }, (_, k) => ({ index: k + 1, verdict: "PENDING", correct: false, durationMs: 0, expectedTools: [], actualTools: [] }));
-    evalLive = { total: p.total, done: 0, started: performance.now(), runStarted: performance.now(), last: "", lastText: "", now: null,
+    evalLive = { total: p.total, done: 0, started: performance.now(), runStarted: performance.now(), last: "", feed: [], now: null,
       d: { hasDetail: true, source: "", models: p.models.map((name) => ({ model: name, runs: 0, correct: 0, errors: 0, avgMs: 0, ms: 0,
         cases: p.cases.map((c) => ({ name: c, runs: p.runs, correct: 0, avgMs: 0, repetitions: pending(p.runs) })) })) } };
     evalLiveDraw();
@@ -1483,7 +1486,8 @@
     const m = evalLive.d.models.find((x) => x.model === r.model);
     const c = m && m.cases.find((x) => x.name === r.caseName);
     if (!c) return;
-    c.repetitions[r.index - 1] = { index: r.index, verdict: r.verdict, correct: r.correct, durationMs: r.durationMs, expectedTools: r.expectedTools, actualTools: r.actualTools, error: r.error };
+    evalLive.d.models.forEach((mm) => mm.cases.forEach((cc) => cc.repetitions.forEach((x) => { x.fresh = false; })));
+    c.repetitions[r.index - 1] = { index: r.index, verdict: r.verdict, correct: r.correct, durationMs: r.durationMs, expectedTools: r.expectedTools, actualTools: r.actualTools, error: r.error, fresh: true };
     // los totales se recalculan con lo ya medido, igual que en una medición guardada (un error no cuenta como acierto ni en el tiempo medio)
     const measured = (x) => x.verdict !== "PENDING" && x.verdict !== "RUNNING";
     const reps = m.cases.flatMap((x) => x.repetitions).filter(measured);
@@ -1494,8 +1498,13 @@
     c.correct = rc.filter((x) => x.correct).length; c.avgMs = rc.length ? Math.round(rc.reduce((t, x) => t + x.durationMs, 0) / rc.length) : 0;
     evalLive.done = r.done; evalLive.last = shortModel(r.model) + " · " + r.caseName;
     evalLive.runStarted = performance.now();   // la siguiente prueba empieza ahora
-    evalLive.lastText = shortModel(r.model) + " en «" + r.caseName + "»: usó " + evalToolsWords(r.actualTools)
-      + (r.correct ? " ✓" : r.verdict === "ERROR" ? " ! (falló al ejecutarse)" : " ✗ (esperaba " + evalToolsWords(r.expectedTools) + ")");
+    const title = (EVAL_CASES[r.caseName] && EVAL_CASES[r.caseName].title) || r.caseName;
+    const secs = fmtSecs(r.durationMs);
+    const entry = r.verdict === "ERROR" ? { tone: "err", text: "! " + shortModel(r.model) + " · " + title + " — falló al ejecutarse (" + secs + ")" }
+      : r.correct ? { tone: "ok", text: "✓ " + shortModel(r.model) + " · " + title + " — acertó: " + evalDoneWords(r.actualTools) + " (" + secs + ")" }
+      : { tone: "bad", text: "✗ " + shortModel(r.model) + " · " + title + " — " + evalDoneWords(r.actualTools) + ", pero esperaba " + evalToolsWords(r.expectedTools) + " (" + secs + ")" };
+    evalLive.feed.unshift(entry);
+    if (evalLive.feed.length > 6) evalLive.feed.length = 6;
     evalLiveDraw();
   }
   // La repetición en curso es la primera pendiente, en el orden en que corre el servidor (modelo, escenario, repetición).
@@ -1521,7 +1530,7 @@
   // «En este momento»: qué se está probando ahora, en palabras, y lo último que pasó. Así la espera tiene algo que mirar.
   function evalNowDraw() {
     const n = evalLive && evalLive.now;
-    $("eval-now").hidden = !evalLive || (!n && !evalLive.lastText);
+    $("eval-now").hidden = !evalLive || (!n && !evalLive.feed.length);
     if (!evalLive) return;
     if (n) {
       const info = EVAL_CASES[n.caseName] || { what: n.caseName, expect: "" };
@@ -1533,7 +1542,7 @@
       $("eval-now-who").textContent = "Terminando…";
       $("eval-now-what").textContent = ""; $("eval-now-expect").textContent = "";
     }
-    $("eval-now-last").textContent = evalLive.lastText ? "Lo último: " + evalLive.lastText : "";
+    $("eval-feed").replaceChildren(...evalLive.feed.map((f) => el("li", "feed-item " + f.tone, f.text)));
   }
   function evalLiveReset() {
     clearInterval(evalTimer);

@@ -2011,17 +2011,17 @@ test("Medir ahora: mientras espera se ve qué se está probando, en palabras, qu
   assert.match(app.$("eval-now-who").textContent, /^e2b está decidiendo… lleva [0-9]+ s$/);
   assert.equal(app.$("eval-now-what").textContent, "Situación: Gemma tiene solo 20 de vida y 40 de energía.");
   assert.equal(app.$("eval-now-expect").textContent, "Lo esperado: mirar la batalla y curarse.");
-  assert.equal(app.$("eval-now-last").textContent, "", "todavía no pasó nada que contar");
+  assert.equal(app.$("eval-feed").children.length, 0, "todavía no pasó nada que contar");
 
   live.push("run", liveRun("gemma4:e2b", 1, "WRONG_TOOL", 1));
   await tick();
-  assert.equal(app.$("eval-now-last").textContent, "Lo último: e2b en «vida-baja-cura»: usó mirar la batalla y atacar ✗ (esperaba mirar la batalla y curarse)");
+  assert.match(app.$("eval-feed").children[0].textContent, /^✗ e2b · Vida baja — miró la batalla y atacó, pero esperaba mirar la batalla y curarse \(5[.,]0 s\)$/);
 
   live.push("run", liveRun("gemma4:e2b", 2, "CORRECT", 2));
   live.push("run", liveRun("gemma4:e4b", 1, "ERROR", 3));
   await tick();
   assert.match(app.$("eval-now-who").textContent, /^e4b está decidiendo/, "ahora le toca a e4b");
-  assert.match(app.$("eval-now-last").textContent, /e4b en «vida-baja-cura»: usó .* ! \(falló al ejecutarse\)/, "un error se cuenta como tal, sin llamarlo acierto");
+  assert.match(app.$("eval-feed").children[0].textContent, /^! e4b · Vida baja — falló al ejecutarse/, "un error se cuenta como tal, sin llamarlo acierto");
 
   live.push("result", { saved: true, summary: {} });
   live.end();
@@ -2055,4 +2055,51 @@ test("Medir ahora: las situaciones trampa se anuncian como trampa, sin repetir l
   live.push("result", { saved: false, summary: {} });
   live.end();
   await go;
+});
+
+test("Medir ahora: cada marca viene con su frase en un historial (lo más nuevo arriba, con el porqué) y la casilla recién marcada se resalta", async () => {
+  const live = controlledSse();
+  const app = await openMeasure(live);
+  const go = app.$("eval-go").onclick();
+  await tick();
+  live.push("start", { total: 4, runs: 2, models: ["gemma4:e2b", "gemma4:e4b"], cases: ["vida-baja-cura"] });
+  live.push("run", liveRun("gemma4:e2b", 1, "WRONG_TOOL", 1));
+  await tick();
+  const ticks = () => app.$("eval-rows-0").children[0].children[1].children;
+  assert.deepEqual(ticks().map((t) => t.className), ["tick bad fresh", "tick pending now"], "la recién marcada lleva el resalte; la que sigue, el «en curso»");
+
+  live.push("run", liveRun("gemma4:e2b", 2, "CORRECT", 2));
+  await tick();
+  assert.deepEqual(ticks().map((t) => t.className), ["tick bad", "tick ok fresh"], "el resalte pasa a la nueva y la anterior lo pierde");
+  const feed = app.$("eval-feed").children.map((f) => f.textContent);
+  assert.equal(feed.length, 2);
+  assert.match(feed[0], /^✓ e2b · Vida baja — acertó: miró la batalla y se curó/, "lo más nuevo arriba, y un acierto lo dice");
+  assert.match(feed[1], /^✗ e2b · Vida baja — miró la batalla y atacó, pero esperaba mirar la batalla y curarse/, "un fallo cuenta qué hizo y qué esperaba");
+  assert.deepEqual(app.$("eval-feed").children.map((f) => f.className), ["feed-item ok", "feed-item bad"], "con el color del lado, pero la frase empieza con símbolo");
+
+  live.push("result", { saved: true, summary: {} });
+  live.end();
+  await go;
+});
+
+test("Medir ahora: el historial guarda solo las últimas seis frases", async () => {
+  const live = controlledSse();
+  const app = await openMeasure(live);
+  const go = app.$("eval-go").onclick();
+  await tick();
+  live.push("start", { total: 8, runs: 8, models: ["gemma4:e2b", "gemma4:e4b"], cases: ["vida-baja-cura"] });
+  for (let k = 1; k <= 8; k++) live.push("run", liveRun("gemma4:e2b", k, "CORRECT", k));
+  await tick();
+  assert.equal(app.$("eval-feed").children.length, 6);
+  assert.match(app.$("eval-feed").children[0].textContent, /^✓ e2b · Vida baja/);
+  live.push("result", { saved: false, summary: {} });
+  live.end();
+  await go;
+});
+
+test("Medir ahora: cada escenario tiene nombre corto, descripción y lo esperado en la pantalla", () => {
+  const js = fs.readFileSync(new URL("../../main/resources/static/app.js", import.meta.url), "utf8");
+  for (const name of ["vida-llena-ataca", "vida-baja-cura", "sin-energia-golpe", "remata-al-rival", "trampa-curar-con-vida-llena", "trampa-solo-estado", "trampa-sin-tool"]) {
+    assert.ok(new RegExp('"' + name + '": \\{ title: "[^"]+", (trap: true, )?what: "[^"]+", expect: "[^"]+"').test(js), name + " tiene título, descripción y lo esperado");
+  }
 });

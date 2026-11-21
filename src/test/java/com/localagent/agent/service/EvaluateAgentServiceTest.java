@@ -261,7 +261,7 @@ class EvaluateAgentServiceTest {
         // Mientras se espera, la pantalla cuenta en palabras qué situación se está probando: si se añade un caso sin describirlo, se vería su nombre técnico.
         String js = java.nio.file.Files.readString(java.nio.file.Path.of("src/main/resources/static/app.js"));
         for (EvaluationCase c : new EvaluateAgentServiceImpl(fake(List.of())).defaultCases()) {
-            org.junit.jupiter.api.Assertions.assertTrue(js.contains("\"" + c.name() + "\": { what:") || js.contains("\"" + c.name() + "\": { trap: true, what:"),
+            org.junit.jupiter.api.Assertions.assertTrue(js.contains("\"" + c.name() + "\": { title: \""),
                     "falta describir «" + c.name() + "» en EVAL_CASES de app.js");
         }
         org.junit.jupiter.api.Assertions.assertEquals(7, new EvaluateAgentServiceImpl(fake(List.of())).defaultCases().size());
