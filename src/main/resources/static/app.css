@@ -684,7 +684,13 @@
   .ex-card .ex-json { align-self: stretch; margin: var(--s-1) 0 0; padding: var(--s-2) var(--s-3); max-height: none; }
   .ex-json .hit { background: rgba(255, 207, 133, .22); border-radius: 3px; box-shadow: -4px 0 0 rgba(255, 207, 133, .22), 4px 0 0 rgba(255, 207, 133, .22); }
   .react-more-ex { margin: 0 0 var(--s-2); }
-  .react-more-ex summary { cursor: pointer; display: flex; align-items: center; min-height: 36px; font-weight: 700; color: var(--text-muted); }
+  /* El título de «Más órdenes» tiene que verse como algo que se toca: borde, flecha que cambia y altura de 44 px. */
+  .react-more-ex summary { cursor: pointer; display: flex; align-items: center; gap: var(--s-2); min-height: 44px; padding: 0 var(--s-3); font-weight: 700; color: var(--text); border: 2px solid var(--rule-strong); border-radius: var(--r); list-style: none; }
+  .react-more-ex summary::-webkit-details-marker { display: none; }
+  .react-more-ex summary::before { content: "▸"; }
+  .react-more-ex[open] summary::before { content: "▾"; }
+  .react-more-ex[open] summary { margin-bottom: var(--s-3); }
+  .react-more-ex summary:focus-visible { outline: 3px solid var(--text); outline-offset: 3px; }
   .react-state { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; font: 600 .8125rem/1.4 var(--font-mono); color: var(--text-muted); }
   .react-state:empty { display: none; }
   .st-label { font-weight: 800; color: var(--text); }

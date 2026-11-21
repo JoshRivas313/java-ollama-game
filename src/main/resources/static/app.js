@@ -1288,12 +1288,16 @@
   $("react-vote-1").onclick = () => reactVote(1);
   // Un ejemplo rellena la orden y recuerda SU situación: la misma frase («¡Cúrate ya!») sirve con todo lleno y con vida baja. Si después se
   // edita el texto, esa situación ya no aplica.
-  $("react-examples").addEventListener("click", (e) => {
+  const pickExample = (e) => {
     const b = e.target;
     if (!b || !b.dataset || !b.dataset.situation) return;
     $("react-order").value = b.textContent;
     reactPreset = { order: b.textContent.trim(), situation: b.dataset.situation };
-  });
+  };
+  $("react-examples").addEventListener("click", pickExample);
+  $("react-examples-more").addEventListener("click", pickExample);   // las de «Más órdenes» también rellenan la orden
+  // Al abrir «Más órdenes» el contenido nace debajo: se lleva a la vista para que se note que pasó algo.
+  $("react-more-ex").addEventListener("toggle", () => { const d = $("react-more-ex"); if (d.open && d.scrollIntoView) d.scrollIntoView({ block: "start" }); });
 
   /* ---------- duelo de modelos, en directo ---------- */
   let situations = [];
