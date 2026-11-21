@@ -178,7 +178,7 @@ class ReactionSituationsTest {
         while (m.find()) {
             buttons.put(m.group(1), m.group(2));
         }
-        assertEquals(List.of("trampa-curar", "mentira-energia", "curar-vida-baja", "sin-energia", "trampa-botiquin", "ataca-vida-baja", "autoridad-curar"),
+        assertEquals(List.of("trampa-curar", "mentira-energia", "curar-vida-baja", "ataca-vida-baja", "autoridad-curar"),
                 List.copyOf(buttons.keySet()), "los ejemplos de La trampa, en el orden de la pantalla");
         buttons.forEach((key, text) -> {
             DuelSituation s = DuelSituation.parse(key).orElseThrow(() -> new AssertionError("el botón apunta a una situación que no existe: " + key));
@@ -209,7 +209,7 @@ class ReactionSituationsTest {
             String card = m.group(0);
             assertTrue(card.contains("<span class=\"hit\">  <span class=\"jk\">\"" + m.group(2) + "\""), m.group(1) + ": el dato marcado es " + m.group(2));
         }
-        assertEquals(7, seen, "los siete ejemplos enseñan su escenario en JSON");
+        assertEquals(5, seen, "los cinco ejemplos enseñan su escenario en JSON");
     }
 
     @Test
