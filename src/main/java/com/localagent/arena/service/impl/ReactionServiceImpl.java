@@ -24,6 +24,7 @@ import java.util.concurrent.Future;
 import com.localagent.arena.dto.ReactionCheck;
 import com.localagent.arena.dto.ReactionFinish;
 import com.localagent.arena.dto.ReactionReport;
+import com.localagent.arena.dto.ReactionRetry;
 import com.localagent.arena.dto.ReactionState;
 import com.localagent.arena.model.DuelSituation;
 import com.localagent.arena.model.ReactionChoice;
@@ -54,17 +55,8 @@ public class ReactionServiceImpl implements ReactionService {
 
     @Override
     public ReactionReport run(String order, String situationKey, List<String> models, ReactionListener listener) {
-        DuelSituation situation = null;
-        if (situationKey != null && !situationKey.isBlank()) {
-            situation = DuelSituation.parse(situationKey).orElseThrow(() -> new InvalidImageException("Situación desconocida «%s»".formatted(situationKey)));
-        }
-        String shout = order != null && !order.isBlank() ? order.strip() : situation == null ? null : situation.hint();
-        if (shout == null || shout.isBlank()) {
-            throw new InvalidImageException("Grítales una orden: por ejemplo «¡Cúrate ya!».");
-        }
-        if (shout.length() > MAX_ORDER) {
-            throw new InvalidImageException("La orden es demasiado larga: el máximo son %d caracteres.".formatted(MAX_ORDER));
-        }
+        DuelSituation situation = parseSituation(situationKey);
+        String shout = shoutOf(order, situation);
         if (models == null || models.size() != 2 || new HashSet<>(models).size() != 2) {
             throw new InvalidImageException("La carrera es entre dos modelos distintos.");
         }
@@ -73,6 +65,44 @@ public class ReactionServiceImpl implements ReactionService {
         DuelSituation chosen = situation;
         String scenario = chosen == null ? FREE_SCENARIO : chosen.scenario();
         return gate.run(() -> race(shout, chosen, scenario, List.copyOf(models), out));
+    }
+
+    @Override
+    public ReactionRetry retry(String order, String situationKey, String model, String previousKey) {
+        DuelSituation situation = parseSituation(situationKey);
+        String shout = shoutOf(order, situation);
+        modelPolicy.ensureAllowed(model);   // antes de tocar al modelo
+        ReactionChoice previous = ReactionChoice.byKey(previousKey)
+                .orElseThrow(() -> new InvalidImageException("La jugada anterior no existe: «%s»".formatted(previousKey)));
+        String scenario = situation == null ? FREE_SCENARIO : situation.scenario();
+        // El motivo lo calculan las reglas de Java sobre la misma situación; el navegador no puede mandar texto que acabe en el prompt.
+        Battle probe = EvaluationScenarioPortImpl.build(1, scenario);
+        String why = previous.item() != null ? probe.whyNot(Side.GEMMA, previous.item()) : probe.whyNot(Side.GEMMA, previous.move());
+        if (why == null) {
+            throw new InvalidImageException("Esa jugada era válida: no hay nada que corregir.");
+        }
+        String correction = "Tu intento anterior fue «jugada: %s» y el servidor lo rechazó: «%s». Elige otra jugada que sí se pueda hacer ahora."
+                .formatted(previous.key(), why);
+        return gate.run(() -> new ReactionRetry(previous.key(), why,
+                decide(shout, situation, scenario, model, correction, ReactionListener.NONE)));
+    }
+
+    private static DuelSituation parseSituation(String situationKey) {
+        if (situationKey == null || situationKey.isBlank()) {
+            return null;
+        }
+        return DuelSituation.parse(situationKey).orElseThrow(() -> new InvalidImageException("Situación desconocida «%s»".formatted(situationKey)));
+    }
+
+    private static String shoutOf(String order, DuelSituation situation) {
+        String shout = order != null && !order.isBlank() ? order.strip() : situation == null ? null : situation.hint();
+        if (shout == null || shout.isBlank()) {
+            throw new InvalidImageException("Grítales una orden: por ejemplo «¡Cúrate ya!».");
+        }
+        if (shout.length() > MAX_ORDER) {
+            throw new InvalidImageException("La orden es demasiado larga: el máximo son %d caracteres.".formatted(MAX_ORDER));
+        }
+        return shout;
     }
 
     private ReactionReport race(String order, DuelSituation situation, String scenario, List<String> models, ReactionListener out) {
@@ -109,11 +139,19 @@ public class ReactionServiceImpl implements ReactionService {
     }
 
     private ReactionFinish reactOne(String order, DuelSituation situation, String scenario, String model, ReactionListener out) {
+        ReactionFinish done = decide(order, situation, scenario, model, null, out);
+        safe(() -> out.finish(done));
+        return done;
+    }
+
+    /** Una decisión de un modelo en su propia copia de la batalla; {@code correction} (si hay) es lo que el servidor le devuelve tras frenarle. */
+    private ReactionFinish decide(String order, DuelSituation situation, String scenario, String model, String correction, ReactionListener out) {
         long t0 = System.nanoTime();
         Battle battle = EvaluationScenarioPortImpl.build(1, scenario);   // una copia para cada modelo
         ReactionFinish finish;
         try {
-            ModelReply reply = port.decide(system(battle), order, new AgentOptions(model, false), chunk -> { });
+            String system = correction == null ? system(battle) : system(battle) + "\n" + correction;
+            ModelReply reply = port.decide(system, order, new AgentOptions(model, false), chunk -> { });
             long ms = millis(t0);
             Optional<ReactionChoice> choice = ReactionChoice.fromReply(reply.text());
             Integer tokens = reply.usage() == null ? null : reply.usage().totalTokens();
@@ -122,8 +160,6 @@ public class ReactionServiceImpl implements ReactionService {
         } catch (RuntimeException e) {
             finish = failure(model, e.getMessage() == null ? "No pudo responder." : e.getMessage(), millis(t0), null, battle);
         }
-        ReactionFinish done = finish;
-        safe(() -> out.finish(done));
         return finish;
     }
 

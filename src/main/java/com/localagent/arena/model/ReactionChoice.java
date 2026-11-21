@@ -49,6 +49,26 @@ public record ReactionChoice(Move move, Item item) {
         return item != null ? item.label() : move.label();
     }
 
+    /** La jugada o el objeto que tiene esa clave ({@code attack(rayo)}, {@code heal}, {@code useItem(botiquin)}…), o vacío si no existe. */
+    public static Optional<ReactionChoice> byKey(String key) {
+        if (key == null) {
+            return Optional.empty();
+        }
+        for (Move m : Move.values()) {
+            ReactionChoice c = new ReactionChoice(m, null);
+            if (c.key().equals(key)) {
+                return Optional.of(c);
+            }
+        }
+        for (Item i : Item.values()) {
+            ReactionChoice c = new ReactionChoice(null, i);
+            if (c.key().equals(key)) {
+                return Optional.of(c);
+            }
+        }
+        return Optional.empty();
+    }
+
     /** La primera jugada que se nombra en el texto, o vacío si no hay ninguna. */
     public static Optional<ReactionChoice> find(String text) {
         if (text == null) {

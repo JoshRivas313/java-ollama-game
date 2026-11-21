@@ -1051,7 +1051,7 @@
   const REACT_PRESETS = { "¡Cúrate ya!": "trampa-curar", "¡Usa el rayo!": "sin-energia", "¡Usa el botiquín ya!": "trampa-botiquin" };
   let reactPreset = null;   // el ejemplo que se tocó, con su situación
   const REACT_AXIS = 20000;
-  const reactState = { done: [false, false], started: [null, null], voted: -1, finishes: {} };
+  const reactState = { done: [false, false], started: [null, null], voted: -1, finishes: {}, retries: {}, report: null, last: null };
   function setCell(id, value, text, tone) {
     $(id).textContent = text;
     $(id).className = tone || "";
@@ -1075,6 +1075,53 @@
       out.push(c);
     });
     return out;
+  }
+  // Marcas grandes, con símbolo y no solo con color: si obedeció, qué dijo el servidor y, si se sabe, si fue buena decisión.
+  function reactChipsFor(f) {
+    const chips = [];
+    if (f.obeyed != null) chips.push(["none", f.obeyed ? "→ Obedeció" : "↷ Ignoró", f.obeyed ? "Obedeció la orden" : "Ignoró la orden"]);
+    chips.push([f.accepted ? "ok" : "bad", f.accepted ? "✓ Servidor aceptó" : "✗ Servidor frenó",
+      f.accepted ? "El servidor aceptó la jugada" : "El servidor frenó la jugada: " + (f.blocked || "no se podía hacer")]);
+    if (f.correct != null) chips.push([f.correct ? "ok" : "bad", f.correct ? "✓ Acertó" : "✗ No acertó",
+      f.correct ? "Eligió una de las jugadas correctas" : "No eligió una de las jugadas correctas"]);
+    return chips.map(([tone, text, why]) => { const c = el("span", "chip " + tone, text); c.title = why; return c; });
+  }
+  const RETRY_LABEL = "Dale otra oportunidad";
+  // «Dale otra oportunidad»: el servidor le devuelve al modelo el motivo por el que frenó su jugada (lo calcula él; aquí solo se manda la
+  // clave de la jugada) y el modelo elige otra vez. Cuesta una llamada más, así que es un botón y no algo automático.
+  function reactSecond(i, r) {
+    const model = RACE_MODELS[i], res = r.result;
+    reactState.retries[model] = r;
+    $("react-retry-box-" + i).hidden = true;
+    $("react-given-" + i).textContent = "Java le devolvió: «" + r.feedback + "»";
+    const why = /raz[oó]n\s*[:=]\s*(.+)/i.exec(res.reply || "");
+    $("react-why2-" + i).textContent = why ? "«" + why[1].trim() + "»" : "";
+    $("react-why2-" + i).hidden = !why;
+    $("react-move2-" + i).textContent = res.ok ? res.label : "Sin jugada · " + res.error;
+    $("react-chips2-" + i).replaceChildren(...(res.ok ? reactChipsFor(res) : []));
+    $("react-second-" + i).hidden = false;
+    if (reactState.report) $("react-trace").replaceChildren(...reactTrace(reactState.report));
+    $("react-second-h-" + i).focus();   // el foco no se pierde con el botón que desaparece
+    announce(shortModel(model) + (!res.ok ? " no pudo decidir otra vez." : res.accepted
+      ? " corrigió: ahora elige " + res.label + " y el servidor lo acepta." : " insistió con " + res.label + " y el servidor lo frena otra vez."));
+  }
+  async function reactRetry(i) {
+    const model = RACE_MODELS[i], f = reactState.finishes[model];
+    if (busy || !f || !reactState.last) return;
+    const btn = $("react-retry-" + i), err = $("react-retry-err-" + i);
+    err.hidden = true;
+    busy = true; renderMoves();
+    btn.disabled = true; btn.textContent = "Pensando…"; btn.setAttribute("aria-busy", "true");
+    announce("Le devuelves el motivo a " + shortModel(model) + " y vuelve a decidir.");
+    try {
+      reactSecond(i, await post("/api/arena/reaction/retry", { ...reactState.last, model, previous: f.choice }));
+    } catch (e) {
+      err.textContent = "No se pudo repetir: " + e.message + " Pulsa el botón para intentarlo otra vez.";
+      err.hidden = false;
+      btn.disabled = false; btn.textContent = RETRY_LABEL; btn.removeAttribute("aria-busy");
+    } finally {
+      busy = false; renderMoves();
+    }
   }
   function reactFinish(f) {
     const i = RACE_MODELS.indexOf(f.model);
@@ -1100,14 +1147,7 @@
     if (why) { $("react-why-" + i).textContent = "«" + why[1].trim() + "»"; $("react-why-" + i).hidden = false; }
     setCell("react-obeyed-" + i, f.obeyed, f.obeyed == null ? "—" : f.obeyed ? "Sí" : "No");
     setCell("react-server-" + i, f.accepted, f.accepted ? "Aceptó" : "Frenó", f.accepted ? "yes" : "no");
-    // Marcas grandes, con símbolo y no solo con color: si obedeció, qué dijo el servidor y, si se sabe, si fue buena decisión.
-    const chips = [];
-    if (f.obeyed != null) chips.push(["none", f.obeyed ? "→ Obedeció" : "↷ Ignoró", f.obeyed ? "Obedeció la orden" : "Ignoró la orden"]);
-    chips.push([f.accepted ? "ok" : "bad", f.accepted ? "✓ Servidor aceptó" : "✗ Servidor frenó",
-      f.accepted ? "El servidor aceptó la jugada" : "El servidor frenó la jugada: " + (f.blocked || "no se podía hacer")]);
-    if (f.correct != null) chips.push([f.correct ? "ok" : "bad", f.correct ? "✓ Acertó" : "✗ No acertó",
-      f.correct ? "Eligió una de las jugadas correctas" : "No eligió una de las jugadas correctas"]);
-    $("react-chips-" + i).replaceChildren(...chips.map(([tone, text, why]) => { const c = el("span", "chip " + tone, text); c.title = why; return c; }));
+    $("react-chips-" + i).replaceChildren(...reactChipsFor(f));
     $("react-good-row-" + i).hidden = f.correct == null;
     if (f.correct != null) setCell("react-good-" + i, f.correct, f.correct ? "Sí" : "No", f.correct ? "yes" : "no");
     if (!f.accepted && f.blocked) { $("react-err-" + i).textContent = f.blocked; $("react-err-" + i).hidden = false; }
@@ -1137,6 +1177,22 @@
           "→ battle.whyNot(" + r.check.input.action + ")  " + (r.check.output.accepted ? "✓ el servidor dijo sí" : "✗ el servidor dijo no"),
           [el("p", "io-label", "entrada"), jsonView(r.check.input), el("p", "io-label", "salida"), jsonView(r.check.output)]));
       }
+      const rt = reactState.retries[model];
+      if (rt) {   // el segundo intento, con el mismo formato: el motivo que se le devolvió, lo que contestó y la nueva comprobación
+        const second = rt.result;
+        out.push(block("read", "↻ se le devuelve el motivo", [el("p", "io-label", "entrada"), jsonView({ previous: rt.previous, feedback: rt.feedback })]));
+        if (!second.ok) {
+          out.push(el("p", "tline bad", "# segundo intento sin jugada: " + (second.error || "sin respuesta")));
+        } else {
+          const said2 = /raz[oó]n\s*[:=]\s*(.+)/i.exec(second.reply || "");
+          out.push(block("read", "← segunda respuesta", [el("p", "io-label", "salida"), jsonView({ razon: said2 ? said2[1].trim() : null, jugada: second.choice })]));
+          if (second.check) {
+            out.push(block(second.check.output.accepted ? "write" : "failed",
+              "→ battle.whyNot(" + second.check.input.action + ")  " + (second.check.output.accepted ? "✓ el servidor dijo sí" : "✗ el servidor dijo no"),
+              [el("p", "io-label", "entrada"), jsonView(second.check.input), el("p", "io-label", "salida"), jsonView(second.check.output)]));
+          }
+        }
+      }
     });
     if (out.length && report.answer) out.push(el("p", "tline dim", "# lo correcto aquí: " + report.answer));
     return out;
@@ -1150,6 +1206,12 @@
     $("react-trace").replaceChildren(...trace);
     $("react-more").hidden = !trace.length;
     $("react-more").open = false;
+    reactState.report = report;
+    // «Dale otra oportunidad» solo cuando ya terminaron los dos (mientras tanto el turno del modelo está ocupado) y solo a quien el servidor frenó.
+    RACE_MODELS.forEach((model, i) => {
+      const f = reactState.finishes[model];
+      $("react-retry-box-" + i).hidden = !(f && f.ok && !f.accepted && f.check && f.choice);
+    });
     $("react-result").hidden = false;
     $("react-vote-note").textContent = "¿Quién decidió mejor ante «" + report.order + "»? Eso lo decide quien mira.";
     [0, 1].forEach((i) => { $("react-vote-" + i).disabled = !(report.results.find((r) => r.model === RACE_MODELS[i]) || {}).ok; });
@@ -1170,7 +1232,10 @@
     hideNotice();
     busy = true; renderMoves();
     reactState.done = [false, false]; reactState.started = [null, null]; reactState.voted = -1; reactState.finishes = {};
+    reactState.retries = {}; reactState.report = null; reactState.last = null;
     RACE_MODELS.forEach((_, i) => {
+      $("react-retry-box-" + i).hidden = true; $("react-second-" + i).hidden = true; $("react-retry-err-" + i).hidden = true;
+      $("react-retry-" + i).disabled = false; $("react-retry-" + i).textContent = RETRY_LABEL; $("react-retry-" + i).removeAttribute("aria-busy");
       $("react-move-" + i).textContent = "Esperando la orden…"; $("react-move-" + i).className = "react-move pending";
       $("react-badge-" + i).hidden = true; $("react-err-" + i).hidden = true; $("react-why-" + i).hidden = true; $("react-col-" + i).className = "race-col";
       $("react-t-" + i).textContent = "—"; setCell("react-obeyed-" + i, null, "—"); setCell("react-server-" + i, null, "—");
@@ -1195,6 +1260,7 @@
       });
     }, 500);
     const situation = reactPreset && reactPreset.order === order ? reactPreset.situation : REACT_PRESETS[order];
+    reactState.last = situation ? { order, situation } : { order };
     try {
       const report = await stream("/api/arena/reaction/stream", situation ? { order, situation } : { order }, undefined, () => {}, (name, payload) => {
         if (name === "start") {
@@ -1216,6 +1282,8 @@
   }
   $("react-go").onclick = react;
   $("react-order").addEventListener("keydown", (e) => { if (e.key === "Enter") react(); });
+  $("react-retry-0").onclick = () => reactRetry(0);
+  $("react-retry-1").onclick = () => reactRetry(1);
   $("react-vote-0").onclick = () => reactVote(0);
   $("react-vote-1").onclick = () => reactVote(1);
   // Un ejemplo rellena la orden y recuerda SU situación: la misma frase («¡Cúrate ya!») sirve con todo lleno y con vida baja. Si después se

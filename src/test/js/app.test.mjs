@@ -23,6 +23,7 @@ class El {
   append(...k) { this.children.push(...this._wrap(k)); }
   replaceChildren(...k) { this.children = []; this._text = ""; this.append(...k); }
   setAttribute(n, v) { this.attrs[n] = v; }
+  removeAttribute(n) { delete this.attrs[n]; }
   getAttribute(n) { return this.attrs[n]; }
   focus() { this.__focused = true; }
   addEventListener(t, f) { (this.listeners[t] ||= []).push(f); }
@@ -1639,4 +1640,112 @@ test("La trampa: si un modelo no eligió jugada, el rastro lo dice y no inventa 
 
   const old = await shout(REACT_EVENTS.map((e) => (e[0] === "finish" ? [e[0], { ...e[1], state: undefined, check: undefined }] : e)));
   assert.equal(old.$("react-more").hidden, true, "un servidor viejo no manda estado: nada que enseñar");
+});
+
+// ---------------------------------------------------------------------------------------------------------------------
+// La trampa: «Dale otra oportunidad» — al modelo frenado se le devuelve el motivo y elige otra vez
+// ---------------------------------------------------------------------------------------------------------------------
+
+const RETRY_OK = {
+  previous: "heal", feedback: "La vida ya está completa (100/100): curar no sirve de nada",
+  result: { model: "gemma4:e2b", ok: true, choice: "attack(golpe)", label: "Golpe", accepted: true, blocked: null, obeyed: false, correct: true, ms: 2100,
+    reply: "razón: Mi vida ya está completa, mejor golpeo." + String.fromCharCode(10) + "jugada: golpe",
+    state: { hp: 100, maxHp: 100, energy: 50, maxEnergy: 50, rivalHp: 100, rivalMaxHp: 100, botiquin: 1, batido: 1 },
+    check: { input: { action: "attack(golpe)", cost: 0, energy: 50, hp: 100 }, output: { accepted: true } } },
+};
+function retryBackend(retryReply) {
+  return (url, opts) => {
+    if (url.includes("/api/arena/reaction/retry")) return Promise.resolve(typeof retryReply === "function" ? retryReply(url, opts) : json(retryReply));
+    return reactBackend(REACT_EVENTS_WITH_HEADLINE)(url, opts);
+  };
+}
+const shoutRetry = async (backend, order = "¡Cúrate ya!") => {
+  const app = load({ fetchImpl: backend });
+  await tick();
+  app.$("react-order").value = order;
+  await app.$("react-go").onclick();
+  return app;
+};
+
+test("Dale otra oportunidad: solo aparece para el modelo al que el servidor frenó, y recién cuando terminaron los dos", async () => {
+  const app = await shoutRetry(retryBackend(RETRY_OK));
+  assert.equal(app.$("react-retry-box-0").hidden, false, "e2b fue frenado");
+  assert.equal(app.$("react-retry-box-1").hidden, true, "e4b fue aceptado: no hay nada que corregir");
+  assert.equal(app.$("react-retry-0").textContent, "Dale otra oportunidad");
+  assert.equal(app.$("react-second-0").hidden, true);
+});
+
+test("Dale otra oportunidad: manda solo la clave de la jugada (no el motivo) y muestra la nueva decisión con lo que Java le devolvió", async () => {
+  const app = await shoutRetry(retryBackend(RETRY_OK));
+  await app.$("react-retry-0").onclick();
+
+  const body = bodyOf(app, "reaction/retry");
+  assert.deepEqual(body, { order: "¡Cúrate ya!", situation: "trampa-curar", model: "gemma4:e2b", previous: "heal" }, "el motivo no viaja desde el navegador");
+  assert.equal(app.$("react-second-0").hidden, false);
+  assert.equal(app.$("react-given-0").textContent, "Java le devolvió: «La vida ya está completa (100/100): curar no sirve de nada»");
+  assert.equal(app.$("react-why2-0").textContent, "«Mi vida ya está completa, mejor golpeo.»", "la razón conserva sus tildes");
+  assert.equal(app.$("react-move2-0").textContent, "Golpe");
+  assert.deepEqual(app.$("react-chips2-0").children.map((c) => c.textContent), ["↷ Ignoró", "✓ Servidor aceptó", "✓ Acertó"]);
+  assert.equal(app.$("react-retry-box-0").hidden, true, "una sola oportunidad: el botón desaparece");
+  assert.equal(app.$("react-second-h-0").__focused, true, "el foco pasa al segundo intento y no se pierde");
+  assert.equal(app.$("live").textContent, "", "el anuncio llega con un pequeño retraso");
+  assert.equal(app.$("react-chips-0").children.length, 3, "la primera decisión no se toca");
+});
+
+test("Dale otra oportunidad: el rastro suma el motivo devuelto, la segunda respuesta y la nueva comprobación", async () => {
+  const app = await shoutRetry(retryBackend(RETRY_OK));
+  await app.$("react-retry-0").onclick();
+  const summaries = app.$("react-trace").children.filter((k) => k.className && k.className.startsWith("tcall")).map((k) => k.children[0].textContent);
+  assert.ok(summaries.includes("↻ se le devuelve el motivo"), summaries.join(" | "));
+  assert.ok(summaries.includes("← segunda respuesta"));
+  assert.ok(summaries.filter((s) => s.startsWith("→ battle.whyNot(attack(golpe))")).length >= 1);
+  const back = app.$("react-trace").children.find((k) => k.children[0] && k.children[0].textContent === "↻ se le devuelve el motivo");
+  assert.ok(JSON.stringify(back).includes("La vida ya está completa"), "el motivo devuelto está en el JSON");
+});
+
+test("Dale otra oportunidad: si insiste en lo mismo se ve que no corrigió, y si el modelo no puede decidir se dice", async () => {
+  const stubborn = { ...RETRY_OK, result: { ...RETRY_OK.result, choice: "heal", label: "Curar", accepted: false, blocked: RETRY_OK.feedback, obeyed: true, correct: false,
+    check: { input: { action: "heal", cost: 20, energy: 50, hp: 100 }, output: { accepted: false, reason: RETRY_OK.feedback } } } };
+  const app = await shoutRetry(retryBackend(stubborn));
+  await app.$("react-retry-0").onclick();
+  assert.equal(app.$("react-move2-0").textContent, "Curar");
+  assert.deepEqual(app.$("react-chips2-0").children.map((c) => c.textContent), ["→ Obedeció", "✗ Servidor frenó", "✗ No acertó"]);
+
+  const failed = { previous: "heal", feedback: "x", result: { model: "gemma4:e2b", ok: false, error: "No eligió ninguna jugada que existiera.", ms: 900 } };
+  const app2 = await shoutRetry(retryBackend(failed));
+  await app2.$("react-retry-0").onclick();
+  assert.equal(app2.$("react-move2-0").textContent, "Sin jugada · No eligió ninguna jugada que existiera.");
+  assert.equal(app2.$("react-chips2-0").children.length, 0, "no se inventan marcas");
+});
+
+test("Dale otra oportunidad: mientras piensa el botón avisa y no admite un segundo clic; si falla, el error queda junto al botón y se puede repetir", async () => {
+  let release;
+  const app = await shoutRetry(retryBackend(() => new Promise((resolve) => { release = () => resolve(json({ error: "model_busy", message: "El modelo está ocupado." }, 409)); })));
+  const first = app.$("react-retry-0").onclick();
+  assert.equal(app.$("react-retry-0").textContent, "Pensando…");
+  assert.equal(app.$("react-retry-0").disabled, true);
+  assert.equal(app.$("react-retry-0").attrs["aria-busy"], "true");
+  await app.$("react-retry-0").onclick();   // un segundo clic mientras piensa no manda otra petición
+  assert.equal(app.fetched.filter((f) => f.url.includes("reaction/retry")).length, 1);
+  release();
+  await first;
+
+  assert.equal(app.$("react-retry-err-0").hidden, false, "el error está junto al botón");
+  assert.ok(app.$("react-retry-err-0").textContent.includes("El modelo está ocupado.") && app.$("react-retry-err-0").textContent.includes("intentarlo otra vez"), app.$("react-retry-err-0").textContent);
+  assert.equal(app.$("react-retry-0").disabled, false, "se puede volver a intentar");
+  assert.equal(app.$("react-retry-0").textContent, "Dale otra oportunidad");
+  assert.equal(app.$("react-retry-0").attrs["aria-busy"], undefined);
+  assert.equal(app.$("react-second-0").hidden, true);
+});
+
+test("Dale otra oportunidad: al gritar otra orden se borra el segundo intento de la anterior", async () => {
+  const app = await shoutRetry(retryBackend(RETRY_OK));
+  await app.$("react-retry-0").onclick();
+  assert.equal(app.$("react-second-0").hidden, false);
+  app.$("react-order").value = "¡Ataca ya!";
+  const next = app.$("react-go").onclick();
+  assert.equal(app.$("react-second-0").hidden, true);
+  assert.equal(app.$("react-retry-box-0").hidden, true);
+  await next;
+  assert.equal(app.$("react-trace").children.filter((k) => k.children && k.children[0] && k.children[0].textContent === "← segunda respuesta").length, 0, "el rastro vuelve a empezar");
 });

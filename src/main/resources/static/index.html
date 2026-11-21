@@ -6,7 +6,7 @@
 <title>Arena · Gemma local</title>
 <meta name="description" content="Una batalla por turnos contra Gemma, un modelo de IA que corre en tu laptop sin internet: ella elige su jugada con herramientas Java y el servidor decide si se puede.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2314121f'/%3E%3Cpath d='M16 4 6 8v8c0 6 4 10 10 12 6-2 10-6 10-12V8z' fill='%23ffb23e'/%3E%3Cpath d='M16 9v14M10 14h12' stroke='%2314121f' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="app.css?v=42">
+<link rel="stylesheet" href="app.css?v=43">
 </head>
 <body>
 <a class="skip" href="#main">Saltar al contenido</a>
@@ -394,6 +394,17 @@
         <p class="react-state" id="react-state-0" aria-label="Estado real de la batalla que vio el modelo"></p>
         <p class="react-move" id="react-move-0">Esperando la orden…</p>
         <div class="react-chips" id="react-chips-0" aria-label="Qué pasó con gemma4:e2b"></div>
+        <div class="react-retry" id="react-retry-box-0" hidden>
+          <button class="btn" id="react-retry-0" type="button">Dale otra oportunidad</button>
+          <p class="move-why" id="react-retry-err-0" role="alert" hidden></p>
+        </div>
+        <section class="react-second" id="react-second-0" aria-labelledby="react-second-h-0" hidden>
+          <h3 class="react-second-h" id="react-second-h-0" tabindex="-1">↻ Segundo intento</h3>
+          <p class="react-given" id="react-given-0"></p>
+          <p class="react-why" id="react-why2-0" hidden></p>
+          <p class="react-move" id="react-move2-0"></p>
+          <div class="react-chips" id="react-chips2-0"></div>
+        </section>
         <div class="tbar" aria-hidden="true"><span class="tbar-fill" id="react-fill-0"></span></div>
         <dl class="crit" aria-label="Qué hizo gemma4:e2b">
           <div><dt>Tiempo</dt><dd id="react-t-0">—</dd></div>
@@ -418,6 +429,17 @@
         <p class="react-state" id="react-state-1" aria-label="Estado real de la batalla que vio el modelo"></p>
         <p class="react-move" id="react-move-1">Esperando la orden…</p>
         <div class="react-chips" id="react-chips-1" aria-label="Qué pasó con gemma4:e4b"></div>
+        <div class="react-retry" id="react-retry-box-1" hidden>
+          <button class="btn" id="react-retry-1" type="button">Dale otra oportunidad</button>
+          <p class="move-why" id="react-retry-err-1" role="alert" hidden></p>
+        </div>
+        <section class="react-second" id="react-second-1" aria-labelledby="react-second-h-1" hidden>
+          <h3 class="react-second-h" id="react-second-h-1" tabindex="-1">↻ Segundo intento</h3>
+          <p class="react-given" id="react-given-1"></p>
+          <p class="react-why" id="react-why2-1" hidden></p>
+          <p class="react-move" id="react-move2-1"></p>
+          <div class="react-chips" id="react-chips2-1"></div>
+        </section>
         <div class="tbar" aria-hidden="true"><span class="tbar-fill" id="react-fill-1"></span></div>
         <dl class="crit" aria-label="Qué hizo gemma4:e4b">
           <div><dt>Tiempo</dt><dd id="react-t-1">—</dd></div>
@@ -534,6 +556,6 @@
 </main>
 
 <div id="live" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
-<script src="app.js?v=40" defer></script>
+<script src="app.js?v=41" defer></script>
 </body>
 </html>

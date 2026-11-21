@@ -1,6 +1,8 @@
 package com.localagent.arena.controller;
 
 import com.localagent.arena.dto.ReactionRequest;
+import com.localagent.arena.dto.ReactionRetry;
+import com.localagent.arena.dto.ReactionRetryRequest;
 import com.localagent.arena.dto.ReactionFinish;
 import com.localagent.arena.service.ReactionListener;
 import com.localagent.arena.dto.ReactionReport;
@@ -55,6 +57,15 @@ public class ReactionController {
             });
             sink.send("result", report);
         });
+    }
+
+    @Operation(summary = "Dale otra oportunidad a un modelo al que el servidor le frenó la jugada",
+            description = "Se le devuelve el motivo (que calcula el servidor con sus reglas sobre la misma situación; el navegador solo manda la clave de la "
+                    + "jugada) y el modelo elige otra vez. Responde con la jugada frenada, el motivo devuelto y la nueva decisión. Rechaza (400) una jugada "
+                    + "que en realidad era válida. Usa el turno único del modelo (409 si está ocupado).")
+    @PostMapping("/reaction/retry")
+    public ReactionRetry retry(@Valid @RequestBody ReactionRetryRequest request) {
+        return reaction.retry(request.order(), request.situation(), request.model(), request.previous());
     }
 
     public record StartEvent(List<String> models) {

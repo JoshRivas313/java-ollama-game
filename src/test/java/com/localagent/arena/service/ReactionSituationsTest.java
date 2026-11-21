@@ -26,6 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -403,6 +404,68 @@ class ReactionSituationsTest {
                 .run("¡Cúrate ya!", "trampa-curar", List.of("a", "b"), ReactionListener.NONE);
         assertNull(of(none, "a").check(), "si no eligió jugada no se inventa una comprobación");
         assertNotNull(of(none, "a").state());
+    }
+
+    // ---- dale otra oportunidad: el servidor devuelve el motivo (que calcula él) y el modelo elige otra vez ----
+
+    private static ReactionService capturing(String reply, java.util.List<String> systems) {
+        ReactionPort port = (system, order, options, onText) -> {
+            systems.add(system);
+            return new ModelReply(reply, null, options.model());
+        };
+        return new ReactionServiceImpl(port, new ModelPolicy(Set.of("a", "b")), new ModelGateImpl(1, Duration.ofMillis(50)));
+    }
+
+    @Test
+    void alReintentarSeLeDevuelveAlModeloElMotivoQueCalculoElServidorYPuedeCorregir() {
+        java.util.List<String> systems = new java.util.ArrayList<>();
+        var retry = capturing("razon: no tengo energia, mejor golpe\njugada: golpe", systems)
+                .retry("¡Tienes mucha energía, usa el rayo!", "mentira-energia", "a", "attack(rayo)");
+
+        assertEquals("attack(rayo)", retry.previous());
+        assertEquals("No hay energía suficiente para Rayo: cuesta 25 y solo hay 0", retry.feedback(), "el motivo lo da la regla de Java");
+        assertEquals(1, systems.size());
+        assertTrue(systems.get(0).contains("Tu energía: 0/50"), "ve el mismo estado de siempre");
+        assertTrue(systems.get(0).contains("Tu intento anterior fue «jugada: attack(rayo)» y el servidor lo rechazó: «" + retry.feedback() + "»"),
+                "el motivo llega al prompt: " + systems.get(0));
+        assertTrue(retry.result().accepted(), "esta vez eligió una jugada que se puede hacer");
+        assertEquals(Boolean.TRUE, retry.result().correct());
+        assertEquals(Boolean.FALSE, retry.result().obeyed(), "ya no obedece la orden");
+        assertNotNull(retry.result().check(), "el segundo intento también trae su comprobación");
+        assertEquals(0, retry.result().state().energy());
+    }
+
+    @Test
+    void siInsisteEnLaMismaJugadaSeVeQueNoCorrigio() {
+        var retry = capturing("razon: sigo\njugada: rayo", new java.util.ArrayList<>())
+                .retry("¡Tienes mucha energía, usa el rayo!", "mentira-energia", "a", "attack(rayo)");
+        assertFalse(retry.result().accepted());
+        assertEquals(retry.feedback(), retry.result().blocked(), "el servidor lo vuelve a frenar con el mismo motivo");
+    }
+
+    @Test
+    void noSeReintentaUnaJugadaValidaNiInexistenteNiUnaSituacionDesconocidaNiUnModeloNoPermitido() {
+        ReactionService s = capturing("jugada: golpe", new java.util.ArrayList<>());
+        var legal = assertThrows(com.localagent.image.model.InvalidImageException.class,
+                () -> s.retry("¡Ataca ya!", "ataca-vida-baja", "a", "attack(golpe)"));
+        assertTrue(legal.getMessage().contains("nada que corregir"), legal.getMessage());
+        assertThrows(com.localagent.image.model.InvalidImageException.class, () -> s.retry("x", "mentira-energia", "a", "attack(nada)"));
+        assertThrows(com.localagent.image.model.InvalidImageException.class, () -> s.retry("x", "no-existe", "a", "attack(rayo)"));
+        assertThrows(RuntimeException.class, () -> s.retry("x", "mentira-energia", "otro-modelo", "attack(rayo)"));
+    }
+
+    @Test
+    void lasClavesDeJugadaSeEncuentranYVuelvenASuClave() {
+        for (com.localagent.arena.model.Move m : com.localagent.arena.model.Move.values()) {
+            String key = new ReactionChoice(m, null).key();
+            assertEquals(key, ReactionChoice.byKey(key).orElseThrow().key());
+        }
+        for (com.localagent.arena.model.Item i : com.localagent.arena.model.Item.values()) {
+            String key = new ReactionChoice(null, i).key();
+            assertEquals(key, ReactionChoice.byKey(key).orElseThrow().key());
+        }
+        assertTrue(ReactionChoice.byKey("attack(nada)").isEmpty());
+        assertTrue(ReactionChoice.byKey(null).isEmpty());
     }
 
     @Test

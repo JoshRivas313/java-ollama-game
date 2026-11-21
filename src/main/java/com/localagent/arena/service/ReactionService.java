@@ -2,6 +2,7 @@ package com.localagent.arena.service;
 
 import java.util.List;
 import com.localagent.arena.dto.ReactionReport;
+import com.localagent.arena.dto.ReactionRetry;
 
 public interface ReactionService {
 
@@ -13,4 +14,12 @@ public interface ReactionService {
      * @param situation clave de una {@link DuelSituation}, o null para una orden libre (se juega con todo lleno)
      */
     ReactionReport run(String order, String situation, List<String> models, ReactionListener listener);
+
+    /**
+     * Le da otra oportunidad a un modelo cuya jugada frenó el servidor: se le devuelve el motivo (que calcula el servidor con sus reglas,
+     * no el cliente) y elige otra vez en la misma situación. No toca la batalla en curso.
+     *
+     * @param previous la clave de la jugada que se frenó; si en realidad era válida, no hay nada que corregir y se rechaza
+     */
+    ReactionRetry retry(String order, String situation, String model, String previous);
 }

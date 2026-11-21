@@ -722,4 +722,10 @@
   .react-lesson { margin: 0 0 var(--s-3); font-size: 1.0625rem; line-height: 1.5; }
   .react-more { margin: 0 0 var(--s-2); }
   .react-more summary { cursor: pointer; display: flex; align-items: center; min-height: 36px; font-weight: 700; color: var(--text-muted); }
+  .react-retry { display: flex; flex-direction: column; gap: var(--s-1); align-items: flex-start; }
+  .react-retry .btn[aria-busy="true"] { cursor: progress; opacity: .8; }
+  .react-second { display: flex; flex-direction: column; gap: var(--s-2); border-top: 2px dashed var(--rule-strong); padding-top: var(--s-3); }
+  .react-second-h { margin: 0; font-size: 1rem; font-weight: 800; }
+  .react-second-h:focus-visible { outline: 3px solid var(--text); outline-offset: 3px; }
+  .react-given { margin: 0; font-size: .9375rem; line-height: 1.4; color: var(--text-muted); }
   .react-term { background: var(--p-platform-edge); border: 2px solid var(--gemma); border-radius: var(--r); padding: var(--s-3); margin-top: var(--s-2); }

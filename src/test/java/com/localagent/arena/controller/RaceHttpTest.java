@@ -162,4 +162,28 @@ class RaceHttpTest {
             mvc.perform(post("/api/arena/reaction/stream").contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isBadRequest());
         }
     }
+
+    @Test
+    void elSegundoIntentoDevuelveElMotivoYLaNuevaDecisionYValidaLaEntrada() throws Exception {
+        com.localagent.arena.dto.ReactionFinish second = new com.localagent.arena.dto.ReactionFinish("gemma4:e2b", true, null, "attack(golpe)", "Golpe",
+                true, null, false, true, 2000, 20, "razon: ok\njugada: golpe",
+                new com.localagent.arena.dto.ReactionState(100, 100, 0, 50, 100, 100, 1, 1),
+                new com.localagent.arena.dto.ReactionCheck(new com.localagent.arena.dto.ReactionCheck.Input("attack(golpe)", 0, null, 0, 100),
+                        new com.localagent.arena.dto.ReactionCheck.Output(true, null)));
+        when(reaction.retry(eq("orden"), eq("mentira-energia"), eq("gemma4:e2b"), eq("attack(rayo)")))
+                .thenReturn(new com.localagent.arena.dto.ReactionRetry("attack(rayo)", "No hay energia suficiente", second));
+
+        String body = "{\"order\":\"orden\",\"situation\":\"mentira-energia\",\"model\":\"gemma4:e2b\",\"previous\":\"attack(rayo)\"}";
+        String sent = mvc.perform(post("/api/arena/reaction/retry").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertTrue(sent.contains("\"previous\":\"attack(rayo)\"") && sent.contains("\"feedback\":\"No hay energia suficiente\""), sent);
+        assertTrue(sent.contains("\"result\":{\"model\":\"gemma4:e2b\"") && sent.contains("\"accepted\":true"), sent);
+
+        // el motivo no se manda: solo la clave de la jugada, y con formato válido
+        for (String bad : List.of("{\"model\":\"gemma4:e2b\"}", "{\"model\":\"gemma4:e2b\",\"previous\":\"rayo; DROP\"}",
+                "{\"previous\":\"attack(rayo)\"}", "{\"model\":\"gemma4:e2b\",\"previous\":\"attack(rayo)\",\"situation\":\"NO VALE!\"}",
+                "{\"model\":\"gemma4:e2b\",\"previous\":\"attack(rayo)\",\"order\":\"" + "x".repeat(81) + "\"}")) {
+            mvc.perform(post("/api/arena/reaction/retry").contentType(MediaType.APPLICATION_JSON).content(bad)).andExpect(status().isBadRequest());
+        }
+    }
 }
