@@ -48,7 +48,6 @@ class DuelHttpTest {
 
     @Autowired MockMvc mvc;
     @MockitoBean com.localagent.arena.service.ReactionService reaction;
-    @MockitoBean com.localagent.arena.service.EvaluationHistoryService evaluationHistory;
     @MockitoBean DuelService duel;
     @MockitoBean com.localagent.arena.service.BenchmarkService benchmarks;
     @MockitoBean com.localagent.arena.service.RaceService race;

@@ -9,14 +9,6 @@ public interface EvaluateAgentService {
     /** Casos que se usan cuando la petición no trae los suyos. */
     List<EvaluationCase> defaultCases();
 
-    /**
-     * La versión corta: unos pocos casos por defecto que cuentan la historia completa (el caso fácil, la trampa y el de criterio). Son casos
-     * por defecto, así que una medición hecha con ellos también se guarda (con menos situaciones que una completa).
-     */
-    default List<EvaluationCase> quickCases() {
-        return defaultCases();
-    }
-
     /** Ejecuta cada caso con cada modelo (secuencialmente) y compara tools esperadas vs. reales. */
     EvaluationReport evaluate(List<EvaluationCase> cases, List<String> models);
 
@@ -28,12 +20,4 @@ public interface EvaluateAgentService {
         return evaluate(cases, models);
     }
 
-    /**
-     * Igual que la anterior, pero avisando a {@code listener} de cada repetición en cuanto termina. Solo puede haber una evaluación en
-     * directo a la vez (la batalla de pruebas es una sola). Si el hilo se interrumpe (el cliente se fue), se detiene y <b>no guarda</b> una
-     * medición a medias.
-     */
-    default EvaluationReport evaluate(List<EvaluationCase> cases, List<String> models, int runs, EvaluationListener listener) {
-        return evaluate(cases, models, runs);
-    }
 }

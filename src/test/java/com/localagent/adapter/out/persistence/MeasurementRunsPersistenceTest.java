@@ -2,16 +2,12 @@ package com.localagent.adapter.out.persistence;
 
 import com.localagent.agent.dto.EvaluationReport.CaseResult;
 import com.localagent.agent.service.EvaluationRecorder;
-import com.localagent.arena.model.BenchmarkRecord;
-import com.localagent.arena.model.RunRecord;
 import com.localagent.arena.repository.MeasurementJpaRepository;
 import com.localagent.arena.repository.MeasurementRunJpaRepository;
-import com.localagent.arena.repository.impl.EvaluationHistoryPortImpl;
-import com.localagent.arena.repository.impl.EvaluationImportPortImpl;
+import com.localagent.arena.repository.entity.MeasurementEntity;
+import com.localagent.arena.repository.entity.MeasurementRunEntity;
 import com.localagent.arena.repository.impl.EvaluationRecorderImpl;
 import com.localagent.arena.repository.impl.MeasurementWriter;
-import com.localagent.arena.service.EvaluationHistoryPort;
-import com.localagent.arena.service.EvaluationImportPort;
 import com.localagent.support.SqliteJpaTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -34,11 +30,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * El detalle de cada repetición (migración V4) contra SQLite real: se guarda sin tocar las mediciones anteriores, que siguen siendo
- * agregados, y se puede leer sin ejecutar ningún modelo.
+ * agregados, y los agregados no cuentan una corrida que terminó en error.
  */
 @SqliteJpaTest
-@Import({EvaluationRecorderImpl.class, MeasurementWriter.class, EvaluationHistoryPortImpl.class, EvaluationImportPortImpl.class,
-        MeasurementRunsPersistenceTest.Reloj.class})
+@Import({EvaluationRecorderImpl.class, MeasurementWriter.class, MeasurementRunsPersistenceTest.Reloj.class})
 class MeasurementRunsPersistenceTest {
 
     @TestConfiguration
@@ -50,12 +45,12 @@ class MeasurementRunsPersistenceTest {
     }
 
     @Autowired EvaluationRecorder recorder;
-    @Autowired EvaluationHistoryPort history;
-    @Autowired EvaluationImportPort importer;
+    @Autowired MeasurementWriter writer;
     @Autowired MeasurementJpaRepository measurements;
     @Autowired MeasurementRunJpaRepository runRepository;
 
     private static final List<String> EXPECTED = List.of("getBattleState", "attack");
+    private static final String BATCH = LocalDateTime.of(2026, 12, 1, 15, 0).toString();
 
     private static CaseResult result(String model, String caseName, String verdict, long ms, String error) {
         boolean ok = "CORRECT".equals(verdict);
@@ -70,81 +65,69 @@ class MeasurementRunsPersistenceTest {
                 result("gemma4:e4b", "remata-al-rival#3", "WRONG_TOOL", 14000, null));
     }
 
+    private static String describe(MeasurementEntity m) {
+        return m.getBatch() + "|" + m.getModel() + "|" + m.getCaseName() + "|" + m.getRuns() + "|" + m.getCorrect() + "|" + m.getAvgMs();
+    }
+
     @Test
     void guardarUnaEvaluacionNuevaNoTocaLaMedicionDeReferenciaNiLeInventaDetalle() {
-        List<BenchmarkRecord> before = history.allMeasurements();
-        String seedBatch = before.get(0).batch();
+        List<MeasurementEntity> before = measurements.findAllByOrderByIdAsc();
+        String seedBatch = before.get(0).getBatch();
         assertEquals(14, before.size(), "la medición del 16-nov: 7 casos x 2 modelos");
 
         recorder.record(evaluation(), 3);
 
-        List<BenchmarkRecord> after = history.allMeasurements();
-        assertEquals(before, after.subList(0, 14), "las filas anteriores quedan idénticas, no se modifican ni se borran");
-        assertTrue(history.runsOf(seedBatch).isEmpty(), "la medición antigua sigue sin detalle por repetición");
-        assertFalse(history.sourcesOfBatchesWithRuns().containsKey(seedBatch));
-        assertEquals(1, history.sourcesOfBatchesWithRuns().size());
+        List<MeasurementEntity> after = measurements.findAllByOrderByIdAsc();
+        assertEquals(before.stream().map(MeasurementRunsPersistenceTest::describe).toList(),
+                after.subList(0, 14).stream().map(MeasurementRunsPersistenceTest::describe).toList(),
+                "las filas anteriores quedan idénticas, no se modifican ni se borran");
+        assertTrue(runRepository.findByBatchOrderByIdAsc(seedBatch).isEmpty(), "la medición antigua sigue sin detalle por repetición");
+        assertEquals(1, runRepository.batchSources().size(), "solo la nueva tiene detalle");
     }
 
     @Test
     void cadaRepeticionSeGuardaConSusHerramientasVeredictoDuracionYError() {
         recorder.record(evaluation(), 3);
 
-        String batch = LocalDateTime.of(2026, 12, 1, 15, 0).toString();
-        List<RunRecord> runs = history.runsOf(batch);
+        List<MeasurementRunEntity> runs = runRepository.findByBatchOrderByIdAsc(BATCH);
         assertEquals(3, runs.size(), "se guardan las tres, incluida la que terminó en error");
-        RunRecord error = runs.get(0);
-        assertEquals("remata-al-rival", error.caseName());
-        assertEquals(1, error.runIndex());
-        assertEquals("ERROR", error.verdict());
-        assertFalse(error.correct());
-        assertTrue(error.failed());
-        assertEquals("Error al ejecutar el modelo 'gemma4:e4b'", error.error());
-        assertTrue(error.actualTools().isEmpty());
-        assertNull(error.answer());
-        RunRecord wrong = runs.get(2);
-        assertEquals(3, wrong.runIndex());
-        assertEquals(List.of("getBattleState", "attack"), wrong.expectedTools());
-        assertEquals(List.of("getBattleState", "heal"), wrong.actualTools());
-        assertEquals("WRONG_TOOL", wrong.verdict());
-        assertEquals(14000, wrong.durationMs());
-        assertEquals("Gemma dice algo", wrong.answer());
-        assertEquals(MeasurementWriter.APPLICATION, wrong.source());
+        MeasurementRunEntity error = runs.get(0);
+        assertEquals("remata-al-rival", error.getCaseName());
+        assertEquals(1, error.getRunIndex());
+        assertEquals("ERROR", error.getVerdict());
+        assertFalse(error.isCorrect());
+        assertEquals("Error al ejecutar el modelo 'gemma4:e4b'", error.getError());
+        assertEquals("", error.getActualTools(), "un error no usó ninguna herramienta");
+        assertNull(error.getAnswer());
+        MeasurementRunEntity wrong = runs.get(2);
+        assertEquals(3, wrong.getRunIndex());
+        assertEquals("getBattleState,attack", wrong.getExpectedTools());
+        assertEquals("getBattleState,heal", wrong.getActualTools());
+        assertEquals("WRONG_TOOL", wrong.getVerdict());
+        assertEquals(14000, wrong.getDurationMs());
+        assertEquals("Gemma dice algo", wrong.getAnswer());
+        assertEquals(MeasurementWriter.APPLICATION, wrong.getSource());
     }
 
     @Test
     void losAgregadosNoCuentanLaCorridaConErrorPeroElDetalleSi() {
         recorder.record(evaluation(), 3);
 
-        String batch = LocalDateTime.of(2026, 12, 1, 15, 0).toString();
-        BenchmarkRecord row = history.allMeasurements().stream()
-                .filter(r -> r.batch().equals(batch) && r.caseName().equals("remata-al-rival")).findFirst().orElseThrow();
-        assertEquals(2, row.runs(), "el error no es una medición de criterio");
-        assertEquals(1, row.correct());
-        assertEquals(15000, row.avgMs());
+        MeasurementEntity row = measurements.findAllByOrderByIdAsc().stream()
+                .filter(r -> r.getBatch().equals(BATCH) && r.getCaseName().equals("remata-al-rival")).findFirst().orElseThrow();
+        assertEquals(2, row.getRuns(), "el error no es una medición de criterio");
+        assertEquals(1, row.getCorrect());
+        assertEquals(15000, row.getAvgMs());
         assertEquals(3, runRepository.findAll().size());
-    }
-
-    @Test
-    void unaImportacionGuardaSuFechaYSuProcedenciaYLaClaveYaExiste() {
-        LocalDateTime at = LocalDateTime.of(2026, 11, 20, 11, 59, 1, 552_000_000);
-        assertFalse(importer.exists(at.toString()));
-
-        String batch = importer.save(at, "importada de resultados-raw.json (sha256 abc)", evaluation());
-
-        assertEquals("2026-11-20T11:59:01.552", batch);
-        assertTrue(importer.exists(batch));
-        assertEquals("importada de resultados-raw.json (sha256 abc)", history.sourcesOfBatchesWithRuns().get(batch));
-        assertTrue(history.runsOf(batch).stream().allMatch(r -> r.source().startsWith("importada de resultados-raw.json")));
-        assertEquals(15, history.allMeasurements().size(), "14 de la referencia + 1 caso agregado nuevo");
     }
 
     @Test
     void laBaseNoPermiteGuardarDosVecesLaMismaRepeticion() {
         LocalDateTime at = LocalDateTime.of(2026, 11, 20, 11, 59, 1, 552_000_000);
-        importer.save(at, "importada de a.json (sha256 1)", evaluation());
+        writer.write(at, "prueba", evaluation());
 
         // SQLite no lo traduce a DataIntegrityViolationException, pero sí falla: la base rechaza la repetición duplicada
-        DataAccessException e = assertThrows(DataAccessException.class, () -> importer.save(at, "importada de a.json (sha256 1)", evaluation()));
+        DataAccessException e = assertThrows(DataAccessException.class, () -> writer.write(at, "prueba", evaluation()));
         assertTrue(String.valueOf(e.getMostSpecificCause().getMessage()).toUpperCase().contains("UNIQUE"), e.getMostSpecificCause().getMessage());
     }
 }

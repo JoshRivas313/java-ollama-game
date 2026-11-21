@@ -704,26 +704,6 @@
   .st-label { font-weight: 800; color: var(--text); }
   .st.mentioned { color: var(--text); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
 
-  /* ---- Evaluación de modelos: lo ya medido y guardado en SQLite (se lee, no se ejecuta). Reutiliza .duel-col, .ficha, .tick y .result ---- */
-  .eval-banner { margin: 0 0 var(--s-3); padding: var(--s-2) var(--s-4); border: 2px dashed var(--rule-strong); border-radius: var(--r); background: var(--surface-2); font-size: 1.0625rem; }
-  .eval-note { margin: 0 0 var(--s-3); padding: var(--s-2) var(--s-4); border-left: 6px solid var(--gemma); background: var(--surface-2); font-size: 1.0625rem; }
-  #eval-panel .meta { font-size: .875rem; }
-  #eval-source { overflow-wrap: anywhere; }   /* la huella SHA-256 no tiene espacios: sin esto se sale de la pantalla en el móvil */
-  #eval-batch { max-width: 100%; min-width: 0; }
-  #eval-panel .ficha { font-size: 1.0625rem; gap: var(--s-1); }
-  .eval-rows { list-style: none; margin: var(--s-3) 0 0; padding: 0; display: grid; gap: var(--s-2); }
-  .eval-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--s-2) var(--s-3); border-bottom: 1px dashed var(--rule); padding-bottom: var(--s-2); }
-  .eval-case { font: 700 .9375rem/1.25 var(--font-mono); overflow-wrap: anywhere; }
-  .eval-agg { font: 700 1rem/1.3 var(--font-mono); white-space: nowrap; }
-  #eval-panel .ticks { margin: 0; flex-wrap: nowrap; gap: var(--s-1); }
-  button.tick { width: 44px; height: 44px; padding: 0; font-size: 1.25rem; cursor: pointer; background: var(--surface); color: var(--text); }
-  .tick.err { background: var(--gemma); border-color: var(--gemma); color: var(--on-gemma); }
-  button.tick[aria-pressed="true"] { outline: 3px solid var(--text); outline-offset: 2px; }
-  .eval-run { min-height: 5.5rem; margin-top: var(--s-3); padding: var(--s-2) var(--s-3); border: 2px solid var(--rule); border-radius: var(--r); background: var(--surface); font: .9375rem/1.5 var(--font-mono); overflow-wrap: anywhere; }
-  .eval-hint { color: var(--text-muted); }
-  .eval-err { color: var(--error); font-weight: 700; }
-  #eval-col-1 .duel-sprite { width: 100px; height: 100px; }
-  @media (max-width: 700px) { .eval-row { grid-template-columns: 1fr; } }
 
   /* ---- La trampa: el resultado de un vistazo (marcas por modelo y una frase) con el detalle plegado. Reutiliza .race-col, .result y .say ---- */
   .react-chips { display: flex; flex-wrap: wrap; gap: var(--s-2); }
@@ -742,37 +722,7 @@
   .react-second-h { margin: 0; font-size: 1rem; font-weight: 800; }
   .react-second-h:focus-visible { outline: 3px solid var(--text); outline-offset: 3px; }
   .react-given { margin: 0; font-size: .9375rem; line-height: 1.4; color: var(--text-muted); }
-  /* Medir ahora: el control, el avance y las casillas que se van llenando en vivo. */
-  .eval-live { border: 2px solid var(--rule); border-radius: var(--r); background: var(--surface-2); padding: var(--s-3) var(--s-4); margin: 0 0 var(--s-3); display: grid; gap: var(--s-2); }
-  .eval-live-h { margin: 0; font-size: 1.0625rem; font-weight: 800; }
-  .eval-progress { display: grid; gap: var(--s-1); }
-  .eval-progress-text { margin: 0; font: 600 .9375rem/1.4 var(--font-mono); }
-  .tick.pending { width: 44px; height: 44px; border: 2px dashed var(--rule-strong); color: var(--text-muted); font-size: 1.25rem; }
-  .tick.pending.now { border-style: solid; border-color: var(--accent); color: var(--accent); }
-  .eval-live .btn[aria-busy="true"] { cursor: progress; opacity: .8; }
   /* ¿Qué tan a fondo?: tres tarjetas que se comparan de un vistazo, con el tiempo y para qué sirve cada una. */
-  .eval-depth { border: 0; margin: 0; padding: 0; min-width: 0; }
-  .eval-depth legend { padding: 0; margin: 0 0 var(--s-2); font-weight: 700; }
-  .eval-depth-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: var(--s-3); }
-  .depth-card { display: grid; grid-template-columns: auto 1fr; column-gap: var(--s-2); row-gap: 2px; align-items: center; min-height: 44px; padding: var(--s-3); cursor: pointer; background: var(--surface); border: 2px solid var(--rule-strong); border-radius: var(--r); }
-  .depth-card input { grid-row: 1; grid-column: 1; width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
-  .depth-name { grid-row: 1; grid-column: 2; font-weight: 800; }
-  .depth-time { grid-row: 2; grid-column: 2; font: 700 .875rem var(--font-mono); color: var(--text-muted); }
-  .depth-text { grid-row: 3; grid-column: 1 / -1; margin-top: var(--s-1); font-size: .9375rem; line-height: 1.4; }
-  .depth-card:has(input:checked) { border-color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); background: var(--surface-2); }
-  .depth-card:has(input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
-  .depth-card:has(input:disabled) { cursor: not-allowed; opacity: .7; }
-  /* En este momento: qué se está probando ahora, en palabras, para que la espera no sea mirar una barra. */
-  .eval-now { display: grid; gap: var(--s-1); margin-top: var(--s-2); padding: var(--s-2) var(--s-4); background: var(--surface); border-left: 6px solid var(--accent); border-radius: 0 var(--r) var(--r) 0; }
-  .eval-now-h { margin: 0; font-size: .8125rem; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); }
-  .eval-now-who { margin: 0; font-size: 1.125rem; font-weight: 800; }
-  .eval-now-what, .eval-now-expect { margin: 0; font-size: 1rem; line-height: 1.45; }
-  .eval-feed { list-style: none; margin: var(--s-1) 0 0; padding: 0; display: grid; gap: var(--s-1); }
-  .feed-item { padding: var(--s-1) var(--s-3); border-left: 4px solid var(--rule-strong); font-size: .9375rem; line-height: 1.4; }
-  .feed-item:first-child { font-weight: 700; }
-  .feed-item.ok { border-left-color: var(--you); }
-  .feed-item.bad, .feed-item.err { border-left-color: var(--error); }
   /* la casilla recién marcada: un contorno fijo (sin animación) para que el ojo la encuentre */
-  button.tick.fresh { outline: 3px solid var(--accent); outline-offset: 3px; }
 
   .react-term { background: var(--p-platform-edge); border: 2px solid var(--gemma); border-radius: var(--r); padding: var(--s-3); margin-top: var(--s-2); }

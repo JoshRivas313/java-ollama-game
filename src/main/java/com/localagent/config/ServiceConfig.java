@@ -36,12 +36,6 @@ import com.localagent.arena.service.ReactionPort;
 import com.localagent.arena.service.ReactionService;
 import com.localagent.image.service.ImageStreamPort;
 import com.localagent.arena.service.BenchmarkService;
-import com.localagent.arena.service.EvaluationHistoryPort;
-import com.localagent.arena.service.EvaluationHistoryService;
-import com.localagent.arena.service.EvaluationImportPort;
-import com.localagent.arena.service.EvaluationImportService;
-import com.localagent.arena.service.impl.EvaluationHistoryServiceImpl;
-import com.localagent.arena.service.impl.EvaluationImportServiceImpl;
 import com.localagent.arena.service.BattleNarratorPort;
 import com.localagent.arena.service.BattleResultPort;
 import com.localagent.arena.service.BattleStorePort;
@@ -170,17 +164,6 @@ public class ServiceConfig {
     @Bean
     BenchmarkService benchmarkService(BenchmarkPort port) {
         return new BenchmarkServiceImpl(port);
-    }
-
-    /** Consultar las evaluaciones guardadas: solo lee SQLite, nunca llama al modelo. */
-    @Bean
-    EvaluationHistoryService evaluationHistoryService(EvaluationHistoryPort port) {
-        return new EvaluationHistoryServiceImpl(port);
-    }
-
-    @Bean
-    EvaluationImportService evaluationImportService(EvaluationImportPort port) {
-        return new EvaluationImportServiceImpl(port);
     }
 
     /** Sin transacción a propósito: espera al modelo durante minutos. La medición se guarda en su propia transacción al final. */

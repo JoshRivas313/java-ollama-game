@@ -8,7 +8,6 @@ import com.localagent.common.model.ModelNotAllowedException;
 import com.localagent.common.model.ModelUnavailableException;
 import com.localagent.common.model.DomainException;
 import com.localagent.arena.model.BattleNotFoundException;
-import com.localagent.arena.model.EvaluationNotFoundException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
@@ -42,11 +41,6 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(BattleNotFoundException.class)
     ResponseEntity<ErrorResponse> notFound(BattleNotFoundException e) {
         return build(HttpStatus.NOT_FOUND, ErrorCode.BATTLE_NOT_FOUND, e.getMessage());
-    }
-
-    @ExceptionHandler(EvaluationNotFoundException.class)
-    ResponseEntity<ErrorResponse> evaluationNotFound(EvaluationNotFoundException e) {
-        return build(HttpStatus.NOT_FOUND, ErrorCode.NOT_FOUND, e.getMessage());
     }
 
     /**

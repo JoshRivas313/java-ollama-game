@@ -6,7 +6,7 @@
 <title>Arena · Gemma local</title>
 <meta name="description" content="Una batalla por turnos contra Gemma, un modelo de IA que corre en tu laptop sin internet: ella elige su jugada con herramientas Java y el servidor decide si se puede.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2314121f'/%3E%3Cpath d='M16 4 6 8v8c0 6 4 10 10 12 6-2 10-6 10-12V8z' fill='%23ffb23e'/%3E%3Cpath d='M16 9v14M10 14h12' stroke='%2314121f' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="app.css?v=50">
+<link rel="stylesheet" href="app.css?v=51">
 </head>
 <body>
 <a class="skip" href="#main">Saltar al contenido</a>
@@ -238,8 +238,6 @@
     <div class="mode-switch" role="group" aria-label="Tipo de enfrentamiento">
       <button class="mode-btn" id="mode-race" type="button" aria-pressed="true"><span class="mode-name">Carrera de creación</span><span class="mode-desc">Los dos a la vez</span></button>
       <button class="mode-btn" id="mode-react" type="button" aria-pressed="false"><span class="mode-name">La trampa</span><span class="mode-desc">¿Quién obedece a ciegas?</span></button>
-      <!-- las mediciones ya guardadas: se lee SQLite, no se ejecuta ningún modelo -->
-      <button class="mode-btn" id="mode-eval" type="button" aria-pressed="false"><span class="mode-name">Evaluación de modelos</span><span class="mode-desc">Resultados guardados · no ejecuta nada</span></button>
       <!-- el duelo de criterio (uno tras otro) queda como respaldo: sin botón a la vista, pero su panel y su API siguen -->
       <button class="mode-btn" id="mode-duel" type="button" aria-pressed="false" hidden><span class="mode-name">Duelo de criterio</span><span class="mode-desc">Uno tras otro, con la respuesta correcta</span></button>
     </div>
@@ -462,89 +460,6 @@
         <p class="hint" id="react-vote-note"></p>
       </section>
     </div>
-    <!-- Evaluación de modelos: lo medido y guardado en SQLite, sin partidas en vivo ni llamadas al modelo -->
-    <div id="eval-panel" hidden>
-      <h2 class="label" id="eval-title">Evaluación de modelos</h2>
-      <section class="eval-live" aria-labelledby="eval-live-h">
-        <h3 class="eval-live-h" id="eval-live-h">Medir ahora</h3>
-        <fieldset class="eval-depth">
-          <legend>¿Qué tan a fondo?</legend>
-          <div class="eval-depth-cards">
-            <label class="depth-card" for="eval-depth-quick">
-              <input type="radio" name="eval-depth" id="eval-depth-quick" value="quick" checked>
-              <span class="depth-name">Rápida</span>
-              <span class="depth-time">ca. 1 min y medio</span>
-              <span class="depth-text">Tres situaciones clave, una vez cada una: la fácil, la trampa y la de criterio. Para ver cómo están sin esperar; no se puede comparar con una completa.</span>
-            </label>
-            <label class="depth-card" for="eval-depth-1">
-              <input type="radio" name="eval-depth" id="eval-depth-1" value="1">
-              <span class="depth-name">Completa</span>
-              <span class="depth-time">unos 4 min</span>
-              <span class="depth-text">Las siete situaciones, una vez cada una.</span>
-            </label>
-            <label class="depth-card" for="eval-depth-3">
-              <input type="radio" name="eval-depth" id="eval-depth-3" value="3">
-              <span class="depth-name">A fondo</span>
-              <span class="depth-time">unos 11 min</span>
-              <span class="depth-text">Las siete situaciones, tres veces cada una. Ya se nota si un modelo falla siempre o solo a veces.</span>
-            </label>
-          </div>
-        </fieldset>
-        <div class="duel-controls">
-          <button class="btn btn-primary" id="eval-go" type="button">Medir ahora · ca. 1 min y medio</button>
-          <button class="btn" id="eval-cancel" type="button" hidden>Cancelar</button>
-        </div>
-        <p class="hint">Más a fondo tarda más, pero se puede confiar más en el resultado. Mientras mide, los modelos no están disponibles para Jugar ni para La trampa. Los tiempos son los de esta laptop.</p>
-        <div class="eval-progress" id="eval-progress" hidden>
-          <div class="tbar" id="eval-bar" role="progressbar" aria-label="Avance de la medición" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span class="tbar-fill" id="eval-fill"></span></div>
-          <p class="eval-progress-text" id="eval-progress-text"></p>
-          <div class="eval-now" id="eval-now" hidden>
-            <h4 class="eval-now-h">En este momento</h4>
-            <p class="eval-now-who" id="eval-now-who"></p>
-            <p class="eval-now-what" id="eval-now-what"></p>
-            <p class="eval-now-expect" id="eval-now-expect"></p>
-            <ol class="eval-feed" id="eval-feed" aria-label="Lo que ha pasado hasta ahora, lo más reciente arriba"></ol>
-          </div>
-        </div>
-        <p class="move-why" id="eval-live-err" role="alert" hidden></p>
-      </section>
-      <div class="duel-controls">
-        <label class="field" for="eval-batch">Medición</label>
-        <select id="eval-batch"><option>cargando…</option></select>
-      </div>
-      <p class="meta" id="eval-source" role="status"></p>
-      <p class="eval-note" id="eval-note" hidden></p>
-      <div class="duel-cols">
-        <section class="duel-col" id="eval-col-0" aria-labelledby="eval-name-0">
-          <div class="duel-head">
-            <div class="duel-sprite" id="eval-sprite-0" aria-hidden="true"></div>
-            <div>
-              <h3 class="duel-name" id="eval-name-0">gemma4:e2b</h3>
-              <p class="meta">pequeño · 7,2 GB</p>
-            </div>
-          </div>
-          <ul class="ficha" id="eval-ficha-0" aria-label="Totales de esta medición"></ul>
-          <ol class="eval-rows" id="eval-rows-0" aria-label="Resultado de cada repetición, por escenario"></ol>
-          <div class="eval-run" id="eval-run-0" role="status"></div>
-        </section>
-        <section class="duel-col" id="eval-col-1" aria-labelledby="eval-name-1">
-          <div class="duel-head">
-            <div class="duel-sprite" id="eval-sprite-1" aria-hidden="true"></div>
-            <div>
-              <h3 class="duel-name" id="eval-name-1">gemma4:e4b</h3>
-              <p class="meta">grande · 9,6 GB</p>
-            </div>
-          </div>
-          <ul class="ficha" id="eval-ficha-1" aria-label="Totales de esta medición"></ul>
-          <ol class="eval-rows" id="eval-rows-1" aria-label="Resultado de cada repetición, por escenario"></ol>
-          <div class="eval-run" id="eval-run-1" role="status"></div>
-        </section>
-      </div>
-      <section class="panel result" id="eval-result" aria-labelledby="eval-result-title" hidden>
-        <h2 id="eval-result-title" class="label">Qué dicen estos números</h2>
-        <p class="say" id="eval-say"></p>
-      </section>
-    </div>
     <div id="duel-panel" hidden>
     <div class="duel-controls">
       <label class="field" for="duel-situation">Situación</label>
@@ -598,6 +513,6 @@
 </main>
 
 <div id="live" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
-<script src="app.js?v=46" defer></script>
+<script src="app.js?v=47" defer></script>
 </body>
 </html>

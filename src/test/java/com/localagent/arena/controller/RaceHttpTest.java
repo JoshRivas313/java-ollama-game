@@ -42,7 +42,6 @@ class RaceHttpTest {
 
     @Autowired MockMvc mvc;
     @MockitoBean com.localagent.arena.service.ReactionService reaction;
-    @MockitoBean com.localagent.arena.service.EvaluationHistoryService evaluationHistory;
     @MockitoBean RaceService race;
     @MockitoBean DuelService duel;
     @MockitoBean com.localagent.arena.service.BenchmarkService benchmarks;

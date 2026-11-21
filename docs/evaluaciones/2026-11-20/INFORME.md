@@ -1,5 +1,7 @@
 # Evaluación de `gemma4:e2b` y `gemma4:e4b` · 20 de noviembre de 2026
 
+> **Nota (21 de noviembre de 2026):** la pantalla «Evaluación de modelos» a la que se refiere este informe se quitó de la aplicación. Las cifras y los archivos originales siguen siendo válidos, y las mediciones siguen guardadas en las tablas `measurements` y `measurement_runs` de `arena.db`.
+
 Informe de una evaluación completa de la Arena: **7 escenarios × 5 repeticiones × 2 modelos = 70 corridas**, con el código y los casos
 por defecto del proyecto, sin cambiar prompts, herramientas ni criterios. Todo lo que sigue sale de los archivos de esta carpeta;
 las cifras de las tablas las genera `scripts/estadisticas.mjs` a partir de `original/resultados-raw.json` (la respuesta cruda de la API,

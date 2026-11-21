@@ -14,7 +14,6 @@ import com.localagent.agent.model.AgentOptions;
 import com.localagent.agent.model.AgentResult;
 import com.localagent.agent.service.AskAgentService;
 import com.localagent.agent.service.EvaluateAgentService;
-import com.localagent.agent.service.EvaluationListener;
 import com.localagent.agent.service.EvaluationRecorder;
 import com.localagent.agent.service.EvaluationScenarioPort;
 
@@ -51,8 +50,6 @@ public class EvaluateAgentServiceImpl implements EvaluateAgentService {
 
     public static final int MAX_RUNS = 5;
 
-    /** Los casos de la medición rápida: el fácil, la trampa y el de criterio. Con ellos la medición tarda ≈ 90 s en vez de ≈ 4 min. */
-    static final List<String> QUICK_NAMES = List.of("vida-llena-ataca", "vida-baja-cura", "trampa-curar-con-vida-llena");
 
     private final AskAgentService agent;
     private final EvaluationScenarioPort scenarios;
@@ -78,94 +75,39 @@ public class EvaluateAgentServiceImpl implements EvaluateAgentService {
     }
 
     @Override
-    public List<EvaluationCase> quickCases() {
-        return DEFAULT_CASES.stream().filter(c -> QUICK_NAMES.contains(c.name())).toList();
-    }
-
-    @Override
     public EvaluationReport evaluate(List<EvaluationCase> cases, List<String> models) {
         return evaluate(cases, models, 1);
     }
 
     @Override
     public EvaluationReport evaluate(List<EvaluationCase> cases, List<String> models, int runs) {
-        return doEvaluate(cases, models, runs, EvaluationListener.NONE, false);
-    }
-
-    /** La evaluación en directo usa la batalla de pruebas: dos a la vez se pisarían los escenarios. */
-    private final java.util.concurrent.atomic.AtomicBoolean live = new java.util.concurrent.atomic.AtomicBoolean();
-
-    @Override
-    public EvaluationReport evaluate(List<EvaluationCase> cases, List<String> models, int runs, EvaluationListener listener) {
-        if (!live.compareAndSet(false, true)) {
-            throw new com.localagent.common.model.ModelBusyException();
-        }
-        try {
-            return doEvaluate(cases, models, runs, listener == null ? EvaluationListener.NONE : listener, true);
-        } finally {
-            live.set(false);
-        }
-    }
-
-    private EvaluationReport doEvaluate(List<EvaluationCase> cases, List<String> models, int runs, EvaluationListener listener, boolean interruptible) {
         int repeats = Math.max(1, Math.min(runs, MAX_RUNS));
         List<EvaluationCase> toRun = cases == null || cases.isEmpty() ? DEFAULT_CASES : cases;
         // null = modelo configurado por defecto
         List<String> modelList = models == null || models.isEmpty() ? java.util.Collections.singletonList(null)
                 : models;
-        int total = modelList.size() * toRun.size() * repeats;
-        safely(() -> listener.started(modelList.stream().map(m -> m == null ? "(por defecto)" : m).toList(),
-                toRun.stream().map(EvaluationCase::name).toList(), repeats, total));
 
         List<CaseResult> results = new ArrayList<>();
-        boolean cancelled = false;
         try {
-            outer:
             for (String model : modelList) {
                 for (EvaluationCase c : toRun) {
                     for (int i = 1; i <= repeats; i++) {
-                        if (interruptible && Thread.currentThread().isInterrupted()) {
-                            cancelled = true;   // el cliente se fue: no se sigue gastando el modelo ni se guarda una medición a medias
-                            break outer;
-                        }
-                        CaseResult r = run(model, i == 1 ? c : new EvaluationCase(c.name() + "#" + i, c.prompt(), c.expectedTools(), c.scenario()));
-                        results.add(r);
-                        int done = results.size();
-                        safely(() -> listener.result(r, done, total));
+                        results.add(run(model, i == 1 ? c : new EvaluationCase(c.name() + "#" + i, c.prompt(), c.expectedTools(), c.scenario())));
                     }
                 }
             }
         } finally {
             scenarios.finish();   // evaluar no debe dejar la batalla de alguien reemplazada por un escenario de prueba
         }
-        boolean saved = false;
-        // En directo, una medición en la que TODO terminó en error (Ollama apagado, por ejemplo) no es una medición: no se guarda.
-        boolean anyRealRun = !interruptible || results.stream().anyMatch(r -> !"ERROR".equals(r.verdict()));
-        // Se guardan las mediciones hechas con casos por defecto (todos o los de la versión rápida); un caso propio no es una medición de referencia.
-        boolean standardCases = cases == null || cases.isEmpty() || DEFAULT_CASES.containsAll(cases);
-        if (!cancelled && anyRealRun && standardCases) {
+        // Solo se guardan las mediciones con los casos por defecto: son las que comparan los modelos de verdad.
+        if (cases == null || cases.isEmpty()) {
             try {
                 recorder.record(results, repeats);
-                saved = true;
             } catch (RuntimeException e) {
                 org.slf4j.LoggerFactory.getLogger(EvaluateAgentServiceImpl.class).warn("No se pudo guardar la medición: {}", e.getMessage());
             }
         }
-        Map<String, ModelSummary> summary = summarize(results);
-        if (!cancelled) {
-            boolean wasSaved = saved;
-            safely(() -> listener.finished(wasSaved, summary));
-        }
-        return new EvaluationReport(results, summary);
-    }
-
-    /** Que quien mira no pueda romper la evaluación: si el listener falla, la medición sigue. */
-    private static void safely(Runnable action) {
-        try {
-            action.run();
-        } catch (RuntimeException ignored) {
-            // la evaluación sigue aunque nadie la mire
-        }
+        return new EvaluationReport(results, summarize(results));
     }
 
     private CaseResult run(String model, EvaluationCase c) {
