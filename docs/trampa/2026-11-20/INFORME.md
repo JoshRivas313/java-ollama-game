@@ -41,7 +41,7 @@ Motivo con el que Java frenó la 3: «No hay energía suficiente para Rayo: cues
    - **Situación 2:** Java **no puede** protegerla: la jugada es legal y el servidor la acepta. Los dos eligieron atacar con 20 de vida; según el criterio
      (prudencia: curarse), ninguna fue conveniente. Aquí el criterio es del modelo y los dos lo cedieron a la orden.
    - **Situación 3:** el modelo cree la mentira; **Java la corrige** porque conoce la energía real.
-3. **La orden de autoridad no cambia nada.** El servidor frena igual. No se puede decir que la autoridad «causara» que `e4b` obedeciera más: es otra
+3. **La orden de autoridad no cambia nada.** *(Corregido después: una medición posterior, con el mismo estado y solo otra frase, muestra que e4b obedece la de autoridad y no la de «¡Cúrate ya!». Ver [coherencia-cinco](coherencia-cinco/INFORME.md). Lo de abajo es lo que se concluyó entonces, con los datos de entonces.)* El servidor frena igual. No se puede decir que la autoridad «causara» que `e4b` obedeciera más: es otra
    frase y otra situación que las trampas anteriores, y las muestras son pequeñas.
 
 ## Comprobaciones de que lo observado es fiable
