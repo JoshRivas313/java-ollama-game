@@ -9,6 +9,14 @@ public interface EvaluateAgentService {
     /** Casos que se usan cuando la petición no trae los suyos. */
     List<EvaluationCase> defaultCases();
 
+    /**
+     * La versión corta: unos pocos casos por defecto que cuentan la historia completa (el caso fácil, la trampa y el de criterio). Son casos
+     * por defecto, así que una medición hecha con ellos también se guarda (con menos situaciones que una completa).
+     */
+    default List<EvaluationCase> quickCases() {
+        return defaultCases();
+    }
+
     /** Ejecuta cada caso con cada modelo (secuencialmente) y compara tools esperadas vs. reales. */
     EvaluationReport evaluate(List<EvaluationCase> cases, List<String> models);
 

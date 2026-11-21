@@ -154,6 +154,24 @@ class EvaluationHttpTest {
     }
 
     @Test
+    void medirAhoraRapidaPideLosCasosRapidosYElResto_ComoSiempre() throws Exception {
+        var quick = List.of(new com.localagent.agent.dto.EvaluationCase("vida-llena-ataca", "p", List.of("getBattleState", "attack")));
+        when(evaluateAgent.quickCases()).thenReturn(quick);
+        mvc.perform(post("/api/arena/evaluations/run").contentType(MediaType.APPLICATION_JSON).content("{\"runs\":1,\"scope\":\"quick\"}"))
+                .andExpect(request().asyncStarted());
+        verify(evaluateAgent, org.mockito.Mockito.timeout(2000)).evaluate(eq(quick), eq(List.of("gemma4:e2b", "gemma4:e4b")), eq(1), any());
+
+        mvc.perform(post("/api/arena/evaluations/run").contentType(MediaType.APPLICATION_JSON).content("{\"runs\":1,\"scope\":\"full\"}"))
+                .andExpect(request().asyncStarted());
+        verify(evaluateAgent, org.mockito.Mockito.timeout(2000)).evaluate(isNull(), eq(List.of("gemma4:e2b", "gemma4:e4b")), eq(1), any());
+    }
+
+    @Test
+    void medirAhoraRechazaUnScopeQueNoExiste() throws Exception {
+        mvc.perform(post("/api/arena/evaluations/run").contentType(MediaType.APPLICATION_JSON).content("{\"scope\":\"todo\"}")).andExpect(status().isBadRequest());
+    }
+
+    @Test
     void medirAhoraValidaLasRepeticionesYSinCuerpoMideUnaVez() throws Exception {
         for (String bad : List.of("{\"runs\":0}", "{\"runs\":6}", "{\"runs\":\"x\"}")) {
             mvc.perform(post("/api/arena/evaluations/run").contentType(MediaType.APPLICATION_JSON).content(bad)).andExpect(status().isBadRequest());

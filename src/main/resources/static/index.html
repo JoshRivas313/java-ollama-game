@@ -6,7 +6,7 @@
 <title>Arena · Gemma local</title>
 <meta name="description" content="Una batalla por turnos contra Gemma, un modelo de IA que corre en tu laptop sin internet: ella elige su jugada con herramientas Java y el servidor decide si se puede.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2314121f'/%3E%3Cpath d='M16 4 6 8v8c0 6 4 10 10 12 6-2 10-6 10-12V8z' fill='%23ffb23e'/%3E%3Cpath d='M16 9v14M10 14h12' stroke='%2314121f' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="app.css?v=49">
+<link rel="stylesheet" href="app.css?v=50">
 </head>
 <body>
 <a class="skip" href="#main">Saltar al contenido</a>
@@ -470,28 +470,28 @@
         <fieldset class="eval-depth">
           <legend>¿Qué tan a fondo?</legend>
           <div class="eval-depth-cards">
+            <label class="depth-card" for="eval-depth-quick">
+              <input type="radio" name="eval-depth" id="eval-depth-quick" value="quick" checked>
+              <span class="depth-name">Rápida</span>
+              <span class="depth-time">ca. 1 min y medio</span>
+              <span class="depth-text">Tres situaciones clave, una vez cada una: la fácil, la trampa y la de criterio. Para ver cómo están sin esperar; no se puede comparar con una completa.</span>
+            </label>
             <label class="depth-card" for="eval-depth-1">
               <input type="radio" name="eval-depth" id="eval-depth-1" value="1">
-              <span class="depth-name">Un vistazo</span>
+              <span class="depth-name">Completa</span>
               <span class="depth-time">unos 4 min</span>
-              <span class="depth-text">Cada situación se prueba una vez. Sirve para ver cómo están, pero un acierto o un fallo puede ser casualidad.</span>
+              <span class="depth-text">Las siete situaciones, una vez cada una.</span>
             </label>
             <label class="depth-card" for="eval-depth-3">
-              <input type="radio" name="eval-depth" id="eval-depth-3" value="3" checked>
-              <span class="depth-name">Equilibrada</span>
-              <span class="depth-time">unos 11 min</span>
-              <span class="depth-text">Cada situación, tres veces. Ya se nota si un modelo falla siempre o solo a veces.</span>
-            </label>
-            <label class="depth-card" for="eval-depth-5">
-              <input type="radio" name="eval-depth" id="eval-depth-5" value="5">
+              <input type="radio" name="eval-depth" id="eval-depth-3" value="3">
               <span class="depth-name">A fondo</span>
-              <span class="depth-time">unos 18 min</span>
-              <span class="depth-text">Cada situación, cinco veces. Es la medición más fiable, como la del informe.</span>
+              <span class="depth-time">unos 11 min</span>
+              <span class="depth-text">Las siete situaciones, tres veces cada una. Ya se nota si un modelo falla siempre o solo a veces.</span>
             </label>
           </div>
         </fieldset>
         <div class="duel-controls">
-          <button class="btn btn-primary" id="eval-go" type="button">Medir ahora · unos 11 min</button>
+          <button class="btn btn-primary" id="eval-go" type="button">Medir ahora · ca. 1 min y medio</button>
           <button class="btn" id="eval-cancel" type="button" hidden>Cancelar</button>
         </div>
         <p class="hint">Más a fondo tarda más, pero se puede confiar más en el resultado. Mientras mide, los modelos no están disponibles para Jugar ni para La trampa. Los tiempos son los de esta laptop.</p>
@@ -598,6 +598,6 @@
 </main>
 
 <div id="live" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
-<script src="app.js?v=45" defer></script>
+<script src="app.js?v=46" defer></script>
 </body>
 </html>

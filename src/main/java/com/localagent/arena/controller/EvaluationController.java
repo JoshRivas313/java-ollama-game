@@ -63,7 +63,8 @@ public class EvaluationController {
     }
 
     @Operation(summary = "Medir ahora (SSE): corre la evaluación y la guarda con la fecha de hoy",
-            description = "Corre los casos por defecto con gemma4:e2b y gemma4:e4b, `runs` veces cada uno (1 a 5), y va contando el avance. Eventos: "
+            description = "Corre los casos por defecto con gemma4:e2b y gemma4:e4b, `runs` veces cada uno (1 a 5), y va contando el avance. Con `scope: quick` mide solo "
+                    + "3 situaciones clave (≈ 90 s) en vez de las 7; también se guarda. Eventos: "
                     + "`start` (de qué se compone: total, modelos y escenarios), `run` (una repetición terminó: veredicto, herramientas esperadas y usadas, "
                     + "tiempo y cuántas llevan hechas), y al final `result` (si quedó guardada y los totales por modelo) o `error`. Necesita Ollama y usa "
                     + "el turno del modelo en cada repetición. Solo puede haber una a la vez (429 si ya hay otra). Si el cliente se va, se detiene y NO "
@@ -71,8 +72,9 @@ public class EvaluationController {
     @PostMapping(value = "/run", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter run(@Valid @RequestBody(required = false) EvaluationRunRequest request) {
         int repeats = request == null ? 1 : request.repeats();
+        var cases = request != null && request.quick() ? evaluate.quickCases() : null;   // null = los 7 casos por defecto
         return sse.run(RUN_TIMEOUT_MS, sink -> {
-            var report = evaluate.evaluate(null, MODELS, repeats, new EvaluationListener() {
+            var report = evaluate.evaluate(cases, MODELS, repeats, new EvaluationListener() {
                 @Override
                 public void started(java.util.List<String> models, java.util.List<String> cases, int runs, int total) {
                     sink.send("start", new EvaluationLive.Start(total, runs, models, cases));

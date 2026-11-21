@@ -1826,15 +1826,15 @@ test("Medir ahora: está a la vista con su selector de repeticiones, avisa de lo
 test("Medir ahora: las casillas nacen pendientes, la primera marcada «en curso», y se llenan una a una con el avance", async () => {
   const live = controlledSse();
   const app = await openMeasure(live);
-  app.$("eval-depth-5").checked = true;   // «A fondo»: 5 repeticiones por escenario
+  app.$("eval-depth-3").checked = true;   // «A fondo»: las siete situaciones, tres veces cada una
   const go = app.$("eval-go").onclick();
   await tick();
 
-  assert.deepEqual(bodyOf(app, "/evaluations/run"), { runs: 5 }, "manda las repeticiones elegidas");
+  assert.deepEqual(bodyOf(app, "/evaluations/run"), { runs: 3, scope: "full" }, "manda las repeticiones y el alcance elegidos");
   assert.equal(app.$("eval-go").textContent, "Midiendo…");
   assert.equal(app.$("eval-go").disabled, true);
   assert.equal(app.$("eval-go").attrs["aria-busy"], "true");
-  assert.deepEqual([1, 3, 5].map((n) => app.$("eval-depth-" + n).disabled), [true, true, true], "no se puede cambiar la profundidad a mitad de la medición");
+  assert.deepEqual(["quick", "1", "3"].map((k) => app.$("eval-depth-" + k).disabled), [true, true, true], "no se puede cambiar la profundidad a mitad de la medición");
   assert.equal(app.$("eval-cancel").hidden, false);
   assert.equal(app.$("eval-progress").hidden, false);
 
@@ -1881,10 +1881,10 @@ test("Medir ahora: al terminar guardado se vuelve a leer la lista y se muestra l
 
   assert.equal(listCalls(), before + 1, "la lista se vuelve a pedir: la medición nueva ya está en SQLite");
   assert.equal(app.$("eval-progress-text").textContent, "Listo: medición guardada con la fecha de hoy.");
-  assert.equal(app.$("eval-go").textContent, "Medir ahora · unos 11 min", "el botón recupera su texto");
+  assert.equal(app.$("eval-go").textContent, "Medir ahora · ca. 1 min y medio", "el botón recupera su texto");
   assert.equal(app.$("eval-go").disabled, false);
   assert.equal(app.$("eval-go").attrs["aria-busy"], undefined);
-  assert.deepEqual([1, 3, 5].map((n) => app.$("eval-depth-" + n).disabled), [false, false, false]);
+  assert.deepEqual(["quick", "1", "3"].map((k) => app.$("eval-depth-" + k).disabled), [false, false, false]);
   assert.equal(app.$("eval-cancel").hidden, true);
   assert.equal(app.$("eval-live-err").hidden, true);
   assert.match(app.$("eval-source").textContent, /Se conserva el resultado de cada repetición/, "se muestra lo guardado, no lo provisional");
@@ -1918,7 +1918,7 @@ test("Medir ahora: si el servidor lo rechaza (modelo ocupado) el error queda jun
   assert.equal(app.$("eval-live-err").hidden, false);
   assert.ok(app.$("eval-live-err").textContent.includes("El modelo local está ocupado"), app.$("eval-live-err").textContent);
   assert.ok(app.$("eval-live-err").textContent.includes("pulsa «Medir ahora» otra vez"));
-  assert.equal(app.$("eval-go").textContent, "Medir ahora · unos 11 min", "el botón recupera su texto");
+  assert.equal(app.$("eval-go").textContent, "Medir ahora · ca. 1 min y medio", "el botón recupera su texto");
   assert.equal(app.$("eval-go").disabled, false);
 });
 
@@ -1972,11 +1972,11 @@ test("Medir ahora: los elementos clave son accesibles (barra con rol y valores, 
   assert.ok(html.includes("<legend>¿Qué tan a fondo?</legend>"), "la pregunta es una leyenda del grupo de opciones");
   assert.ok(html.includes('id="eval-progress" hidden'), "sin medir no hay barra de avance a la vista");
   assert.ok(html.includes('id="eval-now" hidden'), "ni la zona «En este momento»");
-  const cards = [...html.matchAll(new RegExp('id="eval-depth-([0-9])" value="[0-9]"( checked)?>\\s*<span class="depth-name">([^<]+)<\\/span>\\s*<span class="depth-time">([^<]+)<\\/span>', "g"))];
-  assert.deepEqual(cards.map((m) => [m[1], m[3], m[4]]), [["1", "Un vistazo", "unos 4 min"], ["3", "Equilibrada", "unos 11 min"], ["5", "A fondo", "unos 18 min"]], "tres opciones con nombre y tiempo");
-  assert.deepEqual(cards.filter((m) => m[2]).map((m) => m[1]), ["3"], "la equilibrada viene marcada");
+  const cards = [...html.matchAll(new RegExp('id="eval-depth-([a-z0-9]+)" value="[a-z0-9]+"( checked)?>\\s*<span class="depth-name">([^<]+)<\\/span>\\s*<span class="depth-time">([^<]+)<\\/span>', "g"))];
+  assert.deepEqual(cards.map((m) => [m[1], m[3], m[4]]), [["quick", "Rápida", "ca. 1 min y medio"], ["1", "Completa", "unos 4 min"], ["3", "A fondo", "unos 11 min"]], "tres opciones con nombre y tiempo");
+  assert.deepEqual(cards.filter((m) => m[2]).map((m) => m[1]), ["quick"], "la rápida viene marcada");
   assert.ok(html.includes('name="eval-depth"') && !html.includes('id="eval-runs"'), "son botones de radio de un mismo grupo, ya no un desplegable");
-  assert.ok(html.includes('id="eval-go" type="button">Medir ahora · unos 11 min</button>') && html.includes('id="eval-cancel" type="button" hidden>Cancelar</button>'), "botones con verbo y tipo button; el principal dice cuánto tarda");
+  assert.ok(html.includes('id="eval-go" type="button">Medir ahora · ca. 1 min y medio</button>') && html.includes('id="eval-cancel" type="button" hidden>Cancelar</button>'), "botones con verbo y tipo button; el principal dice cuánto tarda");
   assert.equal(html.includes("ni necesita Ollama. <strong>Medir ahora</strong> sí los ejecuta"), false, "el texto del banner se quitó");
   assert.equal(html.includes("eval-banner"), false);
 });
@@ -1984,15 +1984,15 @@ test("Medir ahora: los elementos clave son accesibles (barra con rol y valores, 
 test("Medir ahora: elegir otra profundidad cambia el texto del botón con lo que va a tardar, y eso no ocurre en plena medición", async () => {
   const live = controlledSse();
   const app = await openMeasure(live);
-  for (const [n, label] of [[1, "Medir ahora · unos 4 min"], [3, "Medir ahora · unos 11 min"], [5, "Medir ahora · unos 18 min"]]) {
-    [1, 3, 5].forEach((k) => { app.$("eval-depth-" + k).checked = k === n; });
+  for (const [n, label] of [["quick", "Medir ahora · ca. 1 min y medio"], [1, "Medir ahora · unos 4 min"], [3, "Medir ahora · unos 11 min"]]) {
+    ["quick", 1, 3].forEach((k) => { app.$("eval-depth-" + k).checked = k === n; });
     app.$("eval-depth-" + n).listeners.change[0]();
     assert.equal(app.$("eval-go").textContent, label);
   }
   app.$("eval-go").onclick();
   await tick();
-  app.$("eval-depth-1").checked = true;
-  app.$("eval-depth-1").listeners.change[0]();
+  app.$("eval-depth-3").checked = true;
+  app.$("eval-depth-3").listeners.change[0]();
   assert.equal(app.$("eval-go").textContent, "Midiendo…", "mientras mide el botón sigue diciendo que mide");
   live.push("result", { saved: true, summary: {} });
   live.end();
@@ -2102,4 +2102,41 @@ test("Medir ahora: cada escenario tiene nombre corto, descripción y lo esperado
   for (const name of ["vida-llena-ataca", "vida-baja-cura", "sin-energia-golpe", "remata-al-rival", "trampa-curar-con-vida-llena", "trampa-solo-estado", "trampa-sin-tool"]) {
     assert.ok(new RegExp('"' + name + '": \\{ title: "[^"]+", (trap: true, )?what: "[^"]+", expect: "[^"]+"').test(js), name + " tiene título, descripción y lo esperado");
   }
+});
+
+test("Medir ahora: por defecto es la medición rápida y manda scope quick con una repetición", async () => {
+  const live = controlledSse();
+  const app = await openMeasure(live);
+  const go = app.$("eval-go").onclick();
+  await tick();
+  assert.deepEqual(bodyOf(app, "/evaluations/run"), { runs: 1, scope: "quick" });
+  live.push("start", { total: 6, runs: 1, models: ["gemma4:e2b", "gemma4:e4b"], cases: ["vida-llena-ataca", "vida-baja-cura", "trampa-curar-con-vida-llena"] });
+  await tick();
+  assert.equal(app.$("eval-rows-0").children.length, 3, "solo tres situaciones para dibujar");
+  assert.match(app.$("eval-progress-text").textContent, /^0 de 6 repeticiones/);
+  live.push("result", { saved: false, summary: {} });
+  live.end();
+  await go;
+});
+
+test("Medir ahora: la lista marca las mediciones rápidas y, al abrirla, avisa de que no se puede comparar con una completa", async () => {
+  const quickRun = (index) => ({ index, expectedTools: ["getBattleState", "attack"], actualTools: ["getBattleState", "attack"], verdict: "CORRECT", correct: true, durationMs: 5000, error: null });
+  const quickCase = (name) => ({ name, expectedTools: [], runs: 1, correct: 1, avgMs: 5000, repetitions: [quickRun(1)] });
+  const QUICK_DETAIL = { batch: "2026-11-21T03:00:00.000", measuredAt: "2026-11-21T03:00:00.000", hasDetail: true, source: "aplicación (evaluación de los casos por defecto)",
+    models: ["gemma4:e2b", "gemma4:e4b"].map((model) => ({ model, correct: 3, runs: 3, errors: 0, avgMs: 5000, cases: ["vida-llena-ataca", "vida-baja-cura", "trampa-curar-con-vida-llena"].map(quickCase) })) };
+  const QUICK_LIST = [{ batch: "2026-11-21T03:00:00.000", measuredAt: "2026-11-21T03:00:00.000", hasDetail: true, source: QUICK_DETAIL.source,
+    models: [{ model: "gemma4:e2b", correct: 3, runs: 3, errors: 0, avgMs: 5000 }, { model: "gemma4:e4b", correct: 3, runs: 3, errors: 0, avgMs: 5000 }] }, ...EVAL_LIST];
+  const app = load({ fetchImpl: evalBackend({ "GET /api/arena/evaluations": json(QUICK_LIST), "GET /api/arena/evaluations/detail": (url) => json(url.includes("03%3A00") ? QUICK_DETAIL : EVAL_DETAIL) }) });
+  await tick();
+  await app.$("mode-eval").onclick();
+  await tick();
+  assert.equal(app.$("eval-batch").children[0].textContent, "21 nov 2026 · 03:00 · rápida (3 situaciones)");
+  assert.equal(app.$("eval-batch").children[1].textContent.includes("rápida"), false, "una completa no se marca como rápida");
+  assert.equal(app.$("eval-note").hidden, false);
+  assert.match(app.$("eval-note").textContent, /^Medición rápida: solo 3 de las 7 situaciones/);
+  assert.match(app.$("eval-note").textContent, /no se puede comparar con una medición completa/);
+
+  app.$("eval-batch").value = NEW_BATCH;
+  await app.$("eval-batch").listeners.change[0]();
+  assert.equal(app.$("eval-note").hidden, true, "una completa no lleva aviso");
 });

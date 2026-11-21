@@ -257,6 +257,38 @@ class EvaluateAgentServiceTest {
     }
 
     @Test
+    void laMedicionRapidaSonTresCasosPorDefectoSeMideEnMenosTiempoYTambienSeGuarda() {
+        List<Integer> recorded = new java.util.ArrayList<>();
+        List<EvaluationCase> results = new java.util.ArrayList<>();
+        EvaluateAgentServiceImpl uc = new EvaluateAgentServiceImpl(fake(List.of("getBattleState", "attack")), scenario -> { },
+                (r, runs) -> recorded.add(r.size()));
+
+        List<EvaluationCase> quick = uc.quickCases();
+        assertEquals(List.of("vida-llena-ataca", "vida-baja-cura", "trampa-curar-con-vida-llena"), quick.stream().map(EvaluationCase::name).toList(),
+                "el fácil, el de criterio y la trampa, en el orden en que se cuentan");
+        assertEquals(true, uc.defaultCases().containsAll(quick), "son casos por defecto, no inventados");
+
+        Recording rec = new Recording();
+        EvaluationReport report = uc.evaluate(quick, List.of("a", "b"), 1, rec);
+
+        assertEquals(6, report.results().size(), "2 modelos x 3 situaciones x 1 repetición");
+        assertEquals(6, rec.total);
+        assertEquals(List.of(6), recorded, "una medición rápida también queda guardada");
+        assertEquals(true, rec.saved);
+        assertEquals(3, rec.cases.size());
+    }
+
+    @Test
+    void unCasoPropioSigueSinGuardarseAunqueSeMidaEnDirecto() {
+        List<Integer> recorded = new java.util.ArrayList<>();
+        EvaluateAgentServiceImpl uc = new EvaluateAgentServiceImpl(fake(List.of("getBattleState")), scenario -> { }, (r, runs) -> recorded.add(runs));
+        Recording rec = new Recording();
+        uc.evaluate(List.of(new EvaluationCase("mio", "p", List.of("getBattleState"))), List.of("m"), 1, rec);
+        assertEquals(List.of(), recorded, "no es una medición de referencia");
+        assertEquals(false, rec.saved);
+    }
+
+    @Test
     void cadaCasoPorDefectoTieneSuDescripcionEnLaPantallaDeMedirAhora() throws Exception {
         // Mientras se espera, la pantalla cuenta en palabras qué situación se está probando: si se añade un caso sin describirlo, se vería su nombre técnico.
         String js = java.nio.file.Files.readString(java.nio.file.Path.of("src/main/resources/static/app.js"));

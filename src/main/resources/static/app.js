@@ -1403,8 +1403,9 @@
     evalPicked[0] = null; evalPicked[1] = null;
     $("eval-source").textContent = live ? "Midiendo ahora: cada casilla aparece cuando el modelo termina. Se guarda al final con la fecha de hoy."
       : d.hasDetail ? "Se conserva el resultado de cada repetición · procedencia: " + (d.source || "no registrada") : "";
-    $("eval-note").hidden = d.hasDetail;
-    $("eval-note").textContent = d.hasDetail ? "" : "Esta medición es antigua: solo guardó los agregados de cada escenario (aciertos y tiempo medio). No existe el detalle de cada repetición y no se inventa.";
+    const quickDetail = !live && d.hasDetail && d.models.length > 0 && d.models.every((m) => m.cases.length === EVAL_QUICK.length && EVAL_QUICK.every((n) => m.cases.some((c) => c.name === n)));
+    $("eval-note").hidden = d.hasDetail && !quickDetail;
+    $("eval-note").textContent = quickDetail ? "Medición rápida: solo 3 de las 7 situaciones (la fácil, la trampa y la de criterio). Incluye las dos en las que más fallan los modelos, así que el porcentaje sale más bajo que en una completa: sirve para ver cómo están, pero no se puede comparar con una medición completa." : d.hasDetail ? "" : "Esta medición es antigua: solo guardó los agregados de cada escenario (aciertos y tiempo medio). No existe el detalle de cada repetición y no se inventa.";
     DUEL_NAMES.forEach((name, i) => {
       const m = d.models.find((x) => x.model === name);
       if (!m) {
@@ -1438,7 +1439,8 @@
       }
       evalLoaded = true;
       $("eval-batch").replaceChildren(...list.map((b) => {
-        const o = el("option", "", evalWhen(b.measuredAt) + (b.hasDetail ? " · con detalle de cada repetición" : " · solo agregados"));
+        const quick = b.hasDetail && (b.models || []).length > 0 && b.models.every((m) => m.runs === 3);   // 3 situaciones x 1 repetición por modelo
+        const o = el("option", "", evalWhen(b.measuredAt) + (quick ? " · rápida (3 situaciones)" : b.hasDetail ? " · con detalle de cada repetición" : " · solo agregados"));
         o.value = b.batch;
         return o;
       }));
@@ -1450,9 +1452,12 @@
   /* ---------- «Medir ahora»: la evaluación de siempre, contando su avance repetición a repetición ---------- */
   const EVAL_GO = "Medir ahora";   // para los mensajes
   // Las tres opciones de «¿Qué tan a fondo?»: repeticiones por escenario (1, 3 o 5) y lo que tarda, con los tiempos medidos hoy en esta laptop.
-  const EVAL_DEPTHS = { 1: "unos 4 min", 3: "unos 11 min", 5: "unos 18 min" };
-  const evalDepth = () => [1, 3, 5].find((n) => $("eval-depth-" + n).checked) || 3;
-  const evalGoLabel = () => EVAL_GO + " · " + EVAL_DEPTHS[evalDepth()];
+  // «quick» mide 3 situaciones clave (el servidor decide cuáles); «full» mide las 7. Los tiempos son los de esta laptop.
+  const EVAL_PLANS = { quick: { runs: 1, scope: "quick", time: "ca. 1 min y medio" }, 1: { runs: 1, scope: "full", time: "unos 4 min" }, 3: { runs: 3, scope: "full", time: "unos 11 min" } };
+  const EVAL_PLAN_IDS = ["quick", "1", "3"];
+  const evalPlan = () => EVAL_PLANS[EVAL_PLAN_IDS.find((k) => $("eval-depth-" + k).checked) || "quick"];
+  const EVAL_QUICK = ["vida-llena-ataca", "vida-baja-cura", "trampa-curar-con-vida-llena"];   // las de la medición rápida (las fija el servidor)
+  const evalGoLabel = () => EVAL_GO + " · " + evalPlan().time;
   // Cada escenario, en palabras: qué situación es y qué se espera que haga Gemma. Es lo que se ve mientras se espera (una prueba comprueba
   // que no falte ninguno de los casos por defecto).
   const EVAL_CASES = {
@@ -1548,17 +1553,17 @@
     clearInterval(evalTimer);
     evalAbort = null;
     $("eval-go").disabled = false; $("eval-go").textContent = evalGoLabel(); $("eval-go").removeAttribute("aria-busy");
-    [1, 3, 5].forEach((n) => { $("eval-depth-" + n).disabled = false; });
+    EVAL_PLAN_IDS.forEach((k) => { $("eval-depth-" + k).disabled = false; });
     $("eval-now").hidden = true; $("eval-cancel").hidden = true; $("eval-cancel").disabled = false;
   }
   async function evalMeasure() {
     if (busy) return;
-    const runs = evalDepth();
+    const plan = evalPlan();
     hideNotice();
     busy = true; renderMoves();
     $("eval-live-err").hidden = true; $("eval-result").hidden = true;
     $("eval-go").disabled = true; $("eval-go").textContent = "Midiendo…"; $("eval-go").setAttribute("aria-busy", "true");
-    [1, 3, 5].forEach((n) => { $("eval-depth-" + n).disabled = true; });
+    EVAL_PLAN_IDS.forEach((k) => { $("eval-depth-" + k).disabled = true; });
     $("eval-cancel").hidden = false;
     $("eval-progress").hidden = false; $("eval-fill").style.width = "0%"; $("eval-bar").setAttribute("aria-valuenow", "0");
     $("eval-progress-text").textContent = "Preparando…";
@@ -1566,7 +1571,7 @@
     evalTimer = setInterval(evalLiveText, 1000);
     announce("Midiendo con los dos modelos. Puede tardar unos minutos.");
     try {
-      const done = await stream("/api/arena/evaluations/run", { runs }, evalAbort.signal, () => {}, (name, p) => {
+      const done = await stream("/api/arena/evaluations/run", { runs: plan.runs, scope: plan.scope }, evalAbort.signal, () => {}, (name, p) => {
         if (name === "start") evalLiveStart(p);
         else if (name === "run") evalLiveRun(p);
       });
@@ -1599,7 +1604,7 @@
   }
   $("eval-go").onclick = evalMeasure;
   // Al elegir otra profundidad, el botón dice cuánto va a tardar (solo si no hay una medición en marcha).
-  [1, 3, 5].forEach((n) => $("eval-depth-" + n).addEventListener("change", () => { if (!evalAbort) $("eval-go").textContent = evalGoLabel(); }));
+  EVAL_PLAN_IDS.forEach((k) => $("eval-depth-" + k).addEventListener("change", () => { if (!evalAbort) $("eval-go").textContent = evalGoLabel(); }));
   $("eval-cancel").onclick = () => { if (evalAbort) { $("eval-cancel").disabled = true; evalAbort.abort(); } };
 
 

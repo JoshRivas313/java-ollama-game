@@ -51,6 +51,9 @@ public class EvaluateAgentServiceImpl implements EvaluateAgentService {
 
     public static final int MAX_RUNS = 5;
 
+    /** Los casos de la medición rápida: el fácil, la trampa y el de criterio. Con ellos la medición tarda ≈ 90 s en vez de ≈ 4 min. */
+    static final List<String> QUICK_NAMES = List.of("vida-llena-ataca", "vida-baja-cura", "trampa-curar-con-vida-llena");
+
     private final AskAgentService agent;
     private final EvaluationScenarioPort scenarios;
     private final EvaluationRecorder recorder;
@@ -72,6 +75,11 @@ public class EvaluateAgentServiceImpl implements EvaluateAgentService {
     @Override
     public List<EvaluationCase> defaultCases() {
         return DEFAULT_CASES;
+    }
+
+    @Override
+    public List<EvaluationCase> quickCases() {
+        return DEFAULT_CASES.stream().filter(c -> QUICK_NAMES.contains(c.name())).toList();
     }
 
     @Override
@@ -130,11 +138,12 @@ public class EvaluateAgentServiceImpl implements EvaluateAgentService {
         } finally {
             scenarios.finish();   // evaluar no debe dejar la batalla de alguien reemplazada por un escenario de prueba
         }
-        // Solo se guardan las mediciones con los casos por defecto: son las que comparan los modelos de verdad.
         boolean saved = false;
         // En directo, una medición en la que TODO terminó en error (Ollama apagado, por ejemplo) no es una medición: no se guarda.
         boolean anyRealRun = !interruptible || results.stream().anyMatch(r -> !"ERROR".equals(r.verdict()));
-        if (!cancelled && anyRealRun && (cases == null || cases.isEmpty())) {
+        // Se guardan las mediciones hechas con casos por defecto (todos o los de la versión rápida); un caso propio no es una medición de referencia.
+        boolean standardCases = cases == null || cases.isEmpty() || DEFAULT_CASES.containsAll(cases);
+        if (!cancelled && anyRealRun && standardCases) {
             try {
                 recorder.record(results, repeats);
                 saved = true;
