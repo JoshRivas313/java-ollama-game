@@ -196,6 +196,28 @@ class ArenaServicesTest {
         assertEquals("GEMMA", saved.get(0).winner());
     }
 
+    @Test
+    void unaBatallaDeEscenarioDeLaEvaluacionNoSeGuardaComoPartida() {
+        // «jugador-casi-vencido»: Gemma remata al jugador. En una partida real eso se guardaría; en una medición, no.
+        current = com.localagent.arena.service.impl.EvaluationScenarioPortImpl.build(1, "jugador-casi-vencido");
+        assertTrue(current.practice());
+
+        ActionResult r = actions.attack("golpe");
+
+        assertTrue(r.battleOver(), "la batalla de prueba sí termina: Gemma ganó");
+        assertEquals(0, saved.size(), "pero no deja rastro en el historial ni en el marcador");
+    }
+
+    @Test
+    void todosLosEscenariosDeLaEvaluacionSonDePruebaYUnaPartidaNormalNo() {
+        for (String name : com.localagent.arena.service.impl.EvaluationScenarioPortImpl.NAMES) {
+            assertTrue(com.localagent.arena.service.impl.EvaluationScenarioPortImpl.build(1, name).practice(), name);
+        }
+        assertFalse(Battle.start(1).practice());
+        assertFalse(Battle.startWithWeather(1).practice());
+        assertFalse(Battle.of(1, Side.PLAYER, 100, 30, 10, 30).practice(), "una situación de partida sí cuenta");
+    }
+
     // ---------- el turno de Gemma con el agente ----------
 
     private AskAgentService agent(Consumer<String> whileAsking) {

@@ -1296,7 +1296,7 @@ const evalBackend = (extra = {}) => backend({
   ...extra,
 });
 // los endpoints que SÍ ejecutan un modelo (el duelo en vivo, la carrera, La trampa, un turno, una consulta, una evaluación o un resumen)
-const MODEL_RUNNING = /gemma-turn|\/race\/stream|\/reaction\/stream|\/duel\/stream|\/api\/arena\/duel$|\/agent\/query|\/agent\/evaluate$|\/current\/summary/;
+const MODEL_RUNNING = /gemma-turn|\/race\/stream|\/reaction\/stream|\/duel\/stream|\/api\/arena\/duel$|\/agent\/query|\/agent\/evaluate$|\/evaluations\/run|\/current\/summary/;
 
 test("Evaluación de modelos: no pide nada al arrancar; al abrirla lista las mediciones y muestra la más reciente sin ejecutar ningún modelo", async () => {
   const app = load({ fetchImpl: evalBackend() });
@@ -1773,4 +1773,205 @@ test("Más órdenes: tocar una orden plegada también rellena la orden y manda S
     await app.$("react-go").onclick();
     assert.deepEqual(bodyOf(app, "reaction/stream"), { order: text, situation });
   }
+});
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Evaluación de modelos: «Medir ahora» — la evaluación en vivo, con las casillas llenándose a medida que los modelos terminan
+// ---------------------------------------------------------------------------------------------------------------------
+
+/** Un flujo SSE que se puede pausar: los eventos salen cuando la prueba lo decide, y cerrar la conexión (abort) lo corta como el navegador. */
+function controlledSse() {
+  const enc = new TextEncoder();
+  const queue = [];
+  let wake = null, ended = false, aborted = false;
+  const notify = () => { if (wake) { const w = wake; wake = null; w(); } };
+  return {
+    push(name, data) { queue.push(enc.encode("event:" + name + String.fromCharCode(10) + "data:" + JSON.stringify(data) + String.fromCharCode(10, 10))); notify(); },
+    end() { ended = true; notify(); },
+    response(opts) {
+      if (opts && opts.signal) opts.signal.addEventListener("abort", () => { aborted = true; notify(); });
+      return { ok: true, status: 200, headers: { get: () => "text/event-stream" }, body: { getReader() {
+        return { read: async () => {
+          for (;;) {
+            if (aborted) { const e = new Error("abortado"); e.name = "AbortError"; throw e; }
+            if (queue.length) return { value: queue.shift(), done: false };
+            if (ended) return { done: true };
+            await new Promise((resolve) => { wake = resolve; });
+          }
+        } };
+      } } };
+    },
+  };
+}
+
+const LIVE_START = { total: 4, runs: 2, models: ["gemma4:e2b", "gemma4:e4b"], cases: ["vida-baja-cura"] };
+const liveRun = (model, index, verdict, done, ms = 5000) => ({ model, caseName: "vida-baja-cura", index, correct: verdict === "CORRECT", verdict,
+  expectedTools: ["getBattleState", "heal"], actualTools: ["getBattleState", verdict === "CORRECT" ? "heal" : "attack"], durationMs: ms, error: null, done, total: 4 });
+const tickTexts = (app, i) => app.$("eval-rows-" + i).children[0].children[1].children.map((t) => t.textContent);
+
+async function openMeasure(live, extra = {}) {
+  const app = load({ fetchImpl: evalBackend({ "POST /api/arena/evaluations/run": (url, opts) => live.response(opts), ...extra }) });
+  await tick();
+  await app.$("mode-eval").onclick();
+  await tick();
+  return app;
+}
+
+test("Medir ahora: está a la vista con su selector de repeticiones, avisa de lo que cuesta y no mide nada por sí solo", async () => {
+  const live = controlledSse();
+  const app = await openMeasure(live);
+  assert.equal(app.fetched.some((f) => f.url.includes("/evaluations/run")), false, "abrir la pantalla no ejecuta ningún modelo");
+});
+
+test("Medir ahora: las casillas nacen pendientes, la primera marcada «en curso», y se llenan una a una con el avance", async () => {
+  const live = controlledSse();
+  const app = await openMeasure(live);
+  app.$("eval-runs").value = "3";
+  const go = app.$("eval-go").onclick();
+  await tick();
+
+  assert.deepEqual(bodyOf(app, "/evaluations/run"), { runs: 3 }, "manda las repeticiones elegidas");
+  assert.equal(app.$("eval-go").textContent, "Midiendo…");
+  assert.equal(app.$("eval-go").disabled, true);
+  assert.equal(app.$("eval-go").attrs["aria-busy"], "true");
+  assert.equal(app.$("eval-runs").disabled, true);
+  assert.equal(app.$("eval-cancel").hidden, false);
+  assert.equal(app.$("eval-progress").hidden, false);
+
+  live.push("start", LIVE_START);
+  await tick();
+  assert.deepEqual(tickTexts(app, 0), ["…", "·"], "e2b: la primera en curso y la otra pendiente");
+  assert.deepEqual(tickTexts(app, 1), ["·", "·"], "e4b todavía no empezó");
+  assert.equal(app.$("eval-rows-0").children[0].children[1].children[0].attrs["aria-label"], "vida-baja-cura, repetición 1: en curso");
+  assert.equal(app.$("eval-rows-0").children[0].children[1].children[1].attrs["aria-label"], "vida-baja-cura, repetición 2: pendiente");
+  assert.match(app.$("eval-progress-text").textContent, /^0 de 4 repeticiones/);
+  assert.match(app.$("eval-source").textContent, /Midiendo ahora/);
+
+  live.push("run", liveRun("gemma4:e2b", 1, "WRONG_TOOL", 1));
+  await tick();
+  assert.deepEqual(tickTexts(app, 0), ["✗", "…"], "la primera ya tiene resultado y la siguiente pasa a «en curso»");
+  assert.equal(app.$("eval-fill").style.width, "25%");
+  assert.equal(app.$("eval-bar").attrs["aria-valuenow"], "25");
+  assert.match(app.$("eval-progress-text").textContent, /^1 de 4 repeticiones · última: e2b · vida-baja-cura/);
+  assert.ok(app.$("eval-ficha-0").children.map((c) => c.textContent).some((t) => t.startsWith("acierta la herramienta 0 de 1")), "los totales van con lo ya medido");
+  assert.equal(app.$("eval-result").hidden, true, "no hay resumen a medias");
+
+  live.push("run", liveRun("gemma4:e2b", 2, "CORRECT", 2));
+  await tick();
+  assert.deepEqual(tickTexts(app, 0), ["✗", "✓"]);
+  assert.deepEqual(tickTexts(app, 1), ["…", "·"], "ahora le toca a e4b");
+
+  live.push("result", { saved: true, summary: {} });
+  live.end();
+  await go;
+});
+
+test("Medir ahora: al terminar guardado se vuelve a leer la lista y se muestra la medición de hoy; los botones vuelven a estar libres", async () => {
+  const live = controlledSse();
+  const app = await openMeasure(live);
+  const listCalls = () => app.fetched.filter((f) => f.url === "/api/arena/evaluations").length;
+  const before = listCalls();
+  const go = app.$("eval-go").onclick();
+  await tick();
+  live.push("start", LIVE_START);
+  live.push("run", liveRun("gemma4:e2b", 1, "CORRECT", 1));
+  live.push("result", { saved: true, summary: {} });
+  live.end();
+  await go;
+
+  assert.equal(listCalls(), before + 1, "la lista se vuelve a pedir: la medición nueva ya está en SQLite");
+  assert.equal(app.$("eval-progress-text").textContent, "Listo: medición guardada con la fecha de hoy.");
+  assert.equal(app.$("eval-go").textContent, "Medir ahora", "el botón recupera su texto");
+  assert.equal(app.$("eval-go").disabled, false);
+  assert.equal(app.$("eval-go").attrs["aria-busy"], undefined);
+  assert.equal(app.$("eval-runs").disabled, false);
+  assert.equal(app.$("eval-cancel").hidden, true);
+  assert.equal(app.$("eval-live-err").hidden, true);
+  assert.match(app.$("eval-source").textContent, /Se conserva el resultado de cada repetición/, "se muestra lo guardado, no lo provisional");
+  assert.equal(app.$("eval-result").hidden, false, "ya con la medición completa vuelve el resumen");
+});
+
+test("Medir ahora: si terminó pero no se guardó, se dice (con la causa probable) y se conserva lo visto", async () => {
+  const live = controlledSse();
+  const app = await openMeasure(live);
+  const go = app.$("eval-go").onclick();
+  await tick();
+  live.push("start", LIVE_START);
+  live.push("run", liveRun("gemma4:e2b", 1, "ERROR", 1));
+  live.push("result", { saved: false, summary: {} });
+  live.end();
+  await go;
+
+  assert.equal(app.$("eval-live-err").hidden, false);
+  assert.match(app.$("eval-live-err").textContent, /no se guardó/);
+  assert.match(app.$("eval-live-err").textContent, /Ollama/);
+  assert.equal(app.$("eval-go").disabled, false, "se puede volver a intentar");
+});
+
+test("Medir ahora: si el servidor lo rechaza (modelo ocupado) el error queda junto al botón y dice cómo seguir", async () => {
+  const app = load({ fetchImpl: evalBackend({ "POST /api/arena/evaluations/run": () => error(429, "MODEL_BUSY", "El modelo local está ocupado con otra consulta. Reintenta en unos segundos.") }) });
+  await tick();
+  await app.$("mode-eval").onclick();
+  await tick();
+  await app.$("eval-go").onclick();
+
+  assert.equal(app.$("eval-live-err").hidden, false);
+  assert.ok(app.$("eval-live-err").textContent.includes("El modelo local está ocupado"), app.$("eval-live-err").textContent);
+  assert.ok(app.$("eval-live-err").textContent.includes("pulsa «Medir ahora» otra vez"));
+  assert.equal(app.$("eval-go").textContent, "Medir ahora", "el botón recupera su texto");
+  assert.equal(app.$("eval-go").disabled, false);
+});
+
+test("Medir ahora: cancelar corta la conexión, no guarda nada y vuelve a lo ya guardado", async () => {
+  const live = controlledSse();
+  const app = await openMeasure(live);
+  const go = app.$("eval-go").onclick();
+  await tick();
+  live.push("start", LIVE_START);
+  live.push("run", liveRun("gemma4:e2b", 1, "CORRECT", 1));
+  await tick();
+  assert.equal(app.$("eval-cancel").hidden, false);
+
+  app.$("eval-cancel").onclick();
+  await go;
+
+  assert.equal(app.$("eval-progress-text").textContent, "Medición cancelada: no se guardó nada.");
+  assert.match(app.$("eval-source").textContent, /Se conserva el resultado de cada repetición/, "vuelve a mostrar lo guardado, no el avance a medias");
+  assert.equal(app.$("eval-go").disabled, false);
+  assert.equal(app.$("eval-cancel").hidden, true);
+  assert.equal(app.$("eval-live-err").hidden, true, "cancelar no es un error");
+});
+
+test("Medir ahora: mientras mide no se puede lanzar otra medición ni usar otra demo", async () => {
+  const live = controlledSse();
+  const app = await openMeasure(live);
+  const go = app.$("eval-go").onclick();
+  await tick();
+  await app.$("eval-go").onclick();   // un segundo clic mientras mide no manda otra petición
+  assert.equal(app.fetched.filter((f) => f.url.includes("/evaluations/run")).length, 1);
+  app.$("react-order").value = "¡Cúrate ya!";
+  await app.$("react-go").onclick();   // La trampa usaría los mismos modelos
+  assert.equal(app.fetched.some((f) => f.url.includes("/reaction/stream")), false, "La trampa espera a que termine la medición");
+  live.push("result", { saved: true, summary: {} });
+  live.end();
+  await go;
+});
+
+test("Medir ahora: la pantalla de lo ya guardado sigue sin ejecutar ningún modelo", async () => {
+  const app = load({ fetchImpl: evalBackend() });
+  await tick();
+  await app.$("mode-eval").onclick();
+  await tick();
+  assert.equal(app.fetched.filter((f) => MODEL_RUNNING.test(f.url)).length, 0);
+});
+
+test("Medir ahora: los elementos clave son accesibles (barra con rol y valores, error anunciado, etiquetas en los controles)", () => {
+  const html = fs.readFileSync(new URL("../../main/resources/static/index.html", import.meta.url), "utf8");
+  assert.ok(/id="eval-bar" role="progressbar" aria-label="[^"]+" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"/.test(html), "la barra de avance es un progressbar con nombre y valores");
+  assert.ok(/id="eval-live-err" role="alert"/.test(html), "el error se anuncia a los lectores de pantalla");
+  assert.ok(html.includes('<label class="field" for="eval-runs">Repeticiones por escenario</label>'), "el selector tiene su etiqueta visible");
+  assert.ok(html.includes('id="eval-progress" hidden'), "sin medir no hay barra de avance a la vista");
+  const options = [...html.matchAll(new RegExp('<option value="([0-9]+)">([^<]+)<\/option>', "g"))].filter((m) => ["1", "3", "5"].includes(m[1]) && m[2].includes("min"));
+  assert.deepEqual(options.map((m) => m[1]), ["1", "3", "5"], "1, 3 o 5 repeticiones, y cada opción dice cuánto tarda");
+  assert.ok(html.includes('id="eval-go" type="button">Medir ahora</button>') && html.includes('id="eval-cancel" type="button" hidden>Cancelar</button>'), "botones con verbo y tipo button");
 });

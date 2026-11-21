@@ -122,6 +122,7 @@ Documentación interactiva en `/swagger-ui/index.html`.
 | `GET /api/arena/benchmarks` | la última medición de los modelos (por modelo y caso), guardada en SQLite por `POST /api/agent/evaluate`; 204 si no hay |
 | `GET /api/arena/evaluations` | las mediciones guardadas, la más reciente primero: cuándo, de dónde salió, si conserva el detalle por repetición y los totales por modelo. Solo lee SQLite |
 | `GET /api/arena/evaluations/detail?batch=…` | una medición por modelo, escenario y repetición (herramientas esperadas y usadas, veredicto, duración, error); 404 si no existe, 400 si la clave no es válida |
+| `POST /api/arena/evaluations/run` (SSE) | «Medir ahora»: corre los casos por defecto con `gemma4:e2b` y `gemma4:e4b`, `runs` veces cada uno (1 a 5), y cuenta el avance: `start` (total, modelos, escenarios), `run` (una repetición terminó) y `result` (si se guardó con la fecha de hoy y los totales). Necesita Ollama; solo una a la vez (429); si el cliente se va se detiene y no guarda nada |
 | `GET /api/arena/tools` | las herramientas de Gemma: nombre, descripción y esquema de argumentos |
 | `POST /api/arena/reaction/stream` | **La trampa**: una orden gritada a dos modelos a la vez (`order`, `situation` opcional); SSE `start`, `finish` (jugada, razón, si obedeció, si el servidor la aceptó, tiempo) y `result` |
 | `GET /api/arena/duel/situations` · `POST /api/arena/duel/stream` | el duelo de modelos: situaciones y juego en vivo (SSE `progress`, `run`, `result`) |
@@ -172,6 +173,8 @@ En **Duelo de modelos → Evaluación de modelos** se consultan las mediciones y
 (`e2b` y `e4b`) con aciertos y tiempo medio, y una fila por escenario con sus 5 repeticiones (✓ acierto, ✗ fallo, ! error de ejecución). Al tocar una
 repetición se ve qué herramientas esperaba, cuáles usó, el resultado y cuánto tardó. **No llama al modelo ni necesita Ollama**; los datos son los guardados.
 Las mediciones antiguas solo tienen agregados por escenario y la pantalla lo dice (no inventa repeticiones). La API es `GET /api/arena/evaluations`.
+
+El botón **Medir ahora** de esa pantalla corre una medición nueva con los modelos reales y la guarda con la fecha de hoy, mostrando cómo se llenan las casillas ✓ / ✗ en vivo. Ocupa los modelos mientras dura (≈ 3 minutos con 1 repetición, ≈ 13 con 5 en una laptop sin GPU). Las batallas de prueba de la evaluación no cuentan en el marcador ni en el historial.
 
 Cada evaluación nueva (`POST /api/agent/evaluate` con los casos por defecto) guarda ahora también **cada repetición** en la tabla `measurement_runs`
 (migración V4; `measurements` no se toca). Una evaluación ya hecha se importa desde su JSON original, que se valida antes (que esté completa y que los

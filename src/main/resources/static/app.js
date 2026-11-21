@@ -1359,6 +1359,14 @@
     if (hasDetail && c.repetitions && c.repetitions.length) {
       const ticks = el("div", "ticks");
       c.repetitions.forEach((rep) => {
+        if (rep.verdict === "PENDING" || rep.verdict === "RUNNING") {   // «Medir ahora»: la casilla aún no tiene resultado
+          const running = rep.verdict === "RUNNING";
+          const wait = el("span", "tick pending" + (running ? " now" : ""), running ? "…" : "·");
+          wait.setAttribute("role", "img");
+          wait.setAttribute("aria-label", c.name + ", repetición " + rep.index + ": " + (running ? "en curso" : "pendiente"));
+          ticks.append(wait);
+          return;
+        }
         const failed = rep.verdict === "ERROR";
         const b = el("button", "tick " + (rep.correct ? "ok" : failed ? "err" : "bad"), rep.correct ? "✓" : failed ? "!" : "✗");
         const what = EVAL_VERDICT[rep.verdict] || rep.verdict;
@@ -1391,9 +1399,10 @@
     $("eval-result").hidden = false;
   }
 
-  function renderEvaluation(d) {
+  function renderEvaluation(d, live) {
     evalPicked[0] = null; evalPicked[1] = null;
-    $("eval-source").textContent = d.hasDetail ? "Se conserva el resultado de cada repetición · procedencia: " + (d.source || "no registrada") : "";
+    $("eval-source").textContent = live ? "Midiendo ahora: cada casilla aparece cuando el modelo termina. Se guarda al final con la fecha de hoy."
+      : d.hasDetail ? "Se conserva el resultado de cada repetición · procedencia: " + (d.source || "no registrada") : "";
     $("eval-note").hidden = d.hasDetail;
     $("eval-note").textContent = d.hasDetail ? "" : "Esta medición es antigua: solo guardó los agregados de cada escenario (aciertos y tiempo medio). No existe el detalle de cada repetición y no se inventa.";
     DUEL_NAMES.forEach((name, i) => {
@@ -1411,7 +1420,7 @@
       $("eval-rows-" + i).replaceChildren(...m.cases.map((c) => evalCaseRow(i, c, d.hasDetail)));
       $("eval-run-" + i).replaceChildren(...(d.hasDetail ? [el("span", "eval-hint", "Toca una repetición para ver qué herramientas usó.")] : []));
     });
-    evalSummary(d);
+    if (live) $("eval-result").hidden = true; else evalSummary(d);   // en vivo no se resume hasta terminar: un resumen a medias engañaría
   }
 
   async function showEvaluation(batch) {
@@ -1438,6 +1447,108 @@
     } catch (e) { $("eval-source").textContent = "No se pudieron leer las mediciones guardadas: " + e.message; }
   }
   $("eval-batch").addEventListener("change", () => showEvaluation($("eval-batch").value));
+  /* ---------- «Medir ahora»: la evaluación de siempre, contando su avance repetición a repetición ---------- */
+  const EVAL_GO = "Medir ahora";
+  let evalLive = null;   // { total, done, started, d }: lo que se va midiendo, con la forma de una medición guardada
+  let evalAbort = null;
+  let evalTimer = 0;
+
+  function evalLiveStart(p) {
+    const pending = (n) => Array.from({ length: n }, (_, k) => ({ index: k + 1, verdict: "PENDING", correct: false, durationMs: 0, expectedTools: [], actualTools: [] }));
+    evalLive = { total: p.total, done: 0, started: performance.now(), last: "",
+      d: { hasDetail: true, source: "", models: p.models.map((name) => ({ model: name, runs: 0, correct: 0, errors: 0, avgMs: 0, ms: 0,
+        cases: p.cases.map((c) => ({ name: c, runs: p.runs, correct: 0, avgMs: 0, repetitions: pending(p.runs) })) })) } };
+    evalLiveDraw();
+  }
+  function evalLiveRun(r) {
+    if (!evalLive) return;
+    const m = evalLive.d.models.find((x) => x.model === r.model);
+    const c = m && m.cases.find((x) => x.name === r.caseName);
+    if (!c) return;
+    c.repetitions[r.index - 1] = { index: r.index, verdict: r.verdict, correct: r.correct, durationMs: r.durationMs, expectedTools: r.expectedTools, actualTools: r.actualTools, error: r.error };
+    // los totales se recalculan con lo ya medido, igual que en una medición guardada (un error no cuenta como acierto ni en el tiempo medio)
+    const measured = (x) => x.verdict !== "PENDING" && x.verdict !== "RUNNING";
+    const reps = m.cases.flatMap((x) => x.repetitions).filter(measured);
+    const real = reps.filter((x) => x.verdict !== "ERROR");
+    m.runs = reps.length; m.correct = reps.filter((x) => x.correct).length; m.errors = reps.length - real.length;
+    m.avgMs = real.length ? Math.round(real.reduce((t, x) => t + x.durationMs, 0) / real.length) : 0;
+    const rc = c.repetitions.filter(measured);
+    c.correct = rc.filter((x) => x.correct).length; c.avgMs = rc.length ? Math.round(rc.reduce((t, x) => t + x.durationMs, 0) / rc.length) : 0;
+    evalLive.done = r.done; evalLive.last = shortModel(r.model) + " · " + r.caseName;
+    evalLiveDraw();
+  }
+  // La repetición en curso es la primera pendiente, en el orden en que corre el servidor (modelo, escenario, repetición).
+  function evalLiveDraw() {
+    let marked = false;
+    evalLive.d.models.forEach((m) => m.cases.forEach((c) => c.repetitions.forEach((x) => {
+      if (x.verdict === "RUNNING") x.verdict = "PENDING";
+      if (!marked && x.verdict === "PENDING") { x.verdict = "RUNNING"; marked = true; }
+    })));
+    renderEvaluation(evalLive.d, true);
+    const pct = evalLive.total ? Math.round(100 * evalLive.done / evalLive.total) : 0;
+    $("eval-fill").style.width = pct + "%";
+    $("eval-bar").setAttribute("aria-valuenow", String(pct));
+    evalLiveText();
+  }
+  function evalLiveText() {
+    if (!evalLive) return;
+    const secs = Math.round((performance.now() - evalLive.started) / 1000);
+    $("eval-progress-text").textContent = evalLive.done + " de " + evalLive.total + " repeticiones" + (evalLive.last ? " · última: " + evalLive.last : "") + " · " + fmtClock(secs);
+  }
+  function evalLiveReset() {
+    clearInterval(evalTimer);
+    evalAbort = null;
+    $("eval-go").disabled = false; $("eval-go").textContent = EVAL_GO; $("eval-go").removeAttribute("aria-busy");
+    $("eval-runs").disabled = false; $("eval-cancel").hidden = true; $("eval-cancel").disabled = false;
+  }
+  async function evalMeasure() {
+    if (busy) return;
+    const runs = Number($("eval-runs").value);
+    hideNotice();
+    busy = true; renderMoves();
+    $("eval-live-err").hidden = true; $("eval-result").hidden = true;
+    $("eval-go").disabled = true; $("eval-go").textContent = "Midiendo…"; $("eval-go").setAttribute("aria-busy", "true");
+    $("eval-runs").disabled = true; $("eval-cancel").hidden = false;
+    $("eval-progress").hidden = false; $("eval-fill").style.width = "0%"; $("eval-bar").setAttribute("aria-valuenow", "0");
+    $("eval-progress-text").textContent = "Preparando…";
+    evalAbort = new AbortController(); evalLive = null;
+    evalTimer = setInterval(evalLiveText, 1000);
+    announce("Midiendo con los dos modelos. Puede tardar unos minutos.");
+    try {
+      const done = await stream("/api/arena/evaluations/run", { runs }, evalAbort.signal, () => {}, (name, p) => {
+        if (name === "start") evalLiveStart(p);
+        else if (name === "run") evalLiveRun(p);
+      });
+      if (done && done.saved) {
+        evalLoaded = false;
+        await loadEvaluations();   // la lista vuelve a leerse y se muestra la más reciente: la de hoy, ya guardada con su detalle
+        $("eval-progress-text").textContent = "Listo: medición guardada con la fecha de hoy.";
+        announce("Listo. La medición quedó guardada con la fecha de hoy.");
+      } else {
+        $("eval-live-err").textContent = "La medición terminó pero no se guardó: todas las repeticiones fallaron o no se pudo escribir en la base. ¿Está Ollama encendido? Lo que ves es solo de esta pantalla.";
+        $("eval-live-err").hidden = false;
+        announce("La medición terminó pero no se guardó.");
+      }
+    } catch (e) {
+      if (e && e.name === "AbortError") {
+        $("eval-progress-text").textContent = "Medición cancelada: no se guardó nada.";
+        evalLoaded = false;
+        await loadEvaluations();   // se vuelve a lo ya guardado
+        announce("Medición cancelada. No se guardó nada.");
+      } else {
+        $("eval-live-err").textContent = "No se pudo medir: " + e.message + " Cuando el modelo esté libre, pulsa «" + EVAL_GO + "» otra vez.";
+        $("eval-live-err").hidden = false;
+        announce("No se pudo medir.");
+      }
+    } finally {
+      evalLiveReset();
+      busy = false;
+      try { render(await api("/api/arena/battles/current")); } catch (_) { renderMoves(); }   // la evaluación usa y devuelve la batalla de pruebas
+    }
+  }
+  $("eval-go").onclick = evalMeasure;
+  $("eval-cancel").onclick = () => { if (evalAbort) { $("eval-cancel").disabled = true; evalAbort.abort(); } };
+
 
   async function loadSituations() {
     try {

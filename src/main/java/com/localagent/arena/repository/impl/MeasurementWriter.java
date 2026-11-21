@@ -23,7 +23,7 @@ import java.util.Map;
 public class MeasurementWriter {
 
     /** Procedencia de lo que guarda la propia aplicación al evaluar. */
-    public static final String APPLICATION = "aplicación (POST /api/agent/evaluate)";
+    public static final String APPLICATION = "aplicación (evaluación de los casos por defecto)";
     static final int MAX_ANSWER = 2000;
     static final int MAX_ERROR = 400;
 

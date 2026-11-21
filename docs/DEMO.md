@@ -70,8 +70,11 @@ Pensada para una charla en vivo con el Wi-Fi apagado. Todo lo medido es en CPU d
 - Honestidad: es una muestra de una sola vez, no una estadística; puede variar de una vez a otra. Los números con más repeticiones están en [MEDICION.md](MEDICION.md).
 - Respaldo: el **duelo de criterio** antiguo (uno tras otro, varias rondas y respuesta correcta) sigue en el servidor (`/api/arena/duel/stream`) y en la página, sin botón a la vista.
 
-### 4c. Evaluación de modelos (2 min) — los números, con su evidencia; no ejecuta ningún modelo
+### 4c. Evaluación de modelos (2 min) — los números, con su evidencia; ver lo guardado no ejecuta ningún modelo
 - En **Duelo de modelos** toca **Evaluación de modelos**. Son resultados **ya guardados** en SQLite: funciona aunque Ollama esté apagado y no se mezcla con las partidas en vivo.
+- **Medir ahora** (arriba de la pantalla): corre la evaluación con los dos modelos reales y la guarda **con la fecha de hoy**. Eliges 1, 3 o 5 repeticiones por escenario (≈ 3, 8 o 13 minutos en esta laptop) y pulsas **Medir ahora**. Las casillas nacen pendientes (**·**), la que se está midiendo se marca **…** y se van llenando con ✓ / ✗ / ! a medida que cada modelo responde, con una barra de avance («7 de 14 repeticiones · última: e2b · trampa-sin-tool · 00:55»). Al terminar, la lista se vuelve a leer y se muestra la medición nueva, ya guardada y con el detalle de cada repetición.
+- **Antes de pulsarlo:** necesita Ollama con los dos modelos y **ocupa los modelos todo el rato**: mientras mide no se puede usar Jugar, La trampa ni lanzar otra medición. **Cancelar** corta la medición y **no guarda nada**; si todas las repeticiones fallan (por ejemplo, Ollama apagado) tampoco se guarda y se dice. Las partidas de prueba de la evaluación **no cuentan** en el marcador ni en el historial.
+- Para la charla, lo normal es **medir antes** y enseñar lo guardado: 3 minutos en vivo con una sola repetición es mucho y una muestra débil. El botón sirve para refrescar los datos sin comandos o para una mini-medición si preguntan «¿y ahora?».
 - Arriba, el selector de **medición** (hoy y la del 16-nov) y las dos fichas: aciertos y tiempo medio de `e2b` y de `e4b`. Debajo, una fila por escenario con sus 5 repeticiones: **✓ acierto, ✗ fallo, ! error de ejecución**.
 - Toca una repetición: ves qué herramientas **esperaba**, cuáles **usó**, el resultado y cuánto tardó. Si preguntan «¿cómo obtuviste ese porcentaje?», abre una celda.
 - Cambia a la medición del 16-nov: dice que solo guardó agregados y no inventa repeticiones.

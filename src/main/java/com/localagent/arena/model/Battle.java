@@ -20,9 +20,12 @@ public final class Battle {
     private BattleStatus status = BattleStatus.IN_PROGRESS;
     private int round = 1;
     private final boolean weatherOn;
+    /** Una batalla de prueba (un escenario fijo): sirve para medir a Gemma y NO cuenta como partida: no se guarda en el historial ni en el marcador. */
+    private final boolean practice;
 
-    private Battle(long id, Fighter player, Fighter gemma, Side turn, boolean weatherOn) {
+    private Battle(long id, Fighter player, Fighter gemma, Side turn, boolean weatherOn, boolean practice) {
         this.weatherOn = weatherOn;
+        this.practice = practice;
         this.id = id;
         this.player = player;
         this.gemma = gemma;
@@ -32,22 +35,32 @@ public final class Battle {
     /** Una batalla nueva sin clima: vida completa, energía inicial y empieza la persona. */
     public static Battle start(long id) {
         return new Battle(id, new Fighter(Side.PLAYER.label(), Fighter.MAX_HP, Fighter.START_ENERGY),
-                new Fighter(Side.GEMMA.label(), Fighter.MAX_HP, Fighter.START_ENERGY), Side.PLAYER, false);
+                new Fighter(Side.GEMMA.label(), Fighter.MAX_HP, Fighter.START_ENERGY), Side.PLAYER, false, false);
     }
 
     /** La batalla del juego: como {@link #start} pero el clima cambia cada tres rondas. */
     public static Battle startWithWeather(long id) {
         return new Battle(id, new Fighter(Side.PLAYER.label(), Fighter.MAX_HP, Fighter.START_ENERGY),
-                new Fighter(Side.GEMMA.label(), Fighter.MAX_HP, Fighter.START_ENERGY), Side.PLAYER, true);
+                new Fighter(Side.GEMMA.label(), Fighter.MAX_HP, Fighter.START_ENERGY), Side.PLAYER, true, false);
     }
 
-    /** Una situación concreta, para probar a Gemma en el mismo escenario las veces que haga falta. */
+    /** Una situación concreta de una partida (para tests y para retomar un estado). Cuenta como partida: su resultado se guarda. */
     public static Battle of(long id, Side turn, int playerHp, int playerEnergy, int gemmaHp, int gemmaEnergy) {
         return new Battle(id, new Fighter(Side.PLAYER.label(), playerHp, playerEnergy),
-                new Fighter(Side.GEMMA.label(), gemmaHp, gemmaEnergy), turn, false);
+                new Fighter(Side.GEMMA.label(), gemmaHp, gemmaEnergy), turn, false, false);
+    }
+
+    /**
+     * Un escenario fijo para MEDIR a Gemma las veces que haga falta (la evaluación, «Medir ahora»). Es una batalla de prueba: no cuenta como
+     * partida, así que ni su resultado se guarda en el historial ni toca el marcador.
+     */
+    public static Battle scenario(long id, Side turn, int playerHp, int playerEnergy, int gemmaHp, int gemmaEnergy) {
+        return new Battle(id, new Fighter(Side.PLAYER.label(), playerHp, playerEnergy),
+                new Fighter(Side.GEMMA.label(), gemmaHp, gemmaEnergy), turn, false, true);
     }
 
     public synchronized long id() { return id; }
+    public boolean practice() { return practice; }
     public synchronized Side turn() { return turn; }
     public synchronized BattleStatus status() { return status; }
     public synchronized int round() { return round; }

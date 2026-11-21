@@ -19,4 +19,13 @@ public interface EvaluateAgentService {
     default EvaluationReport evaluate(List<EvaluationCase> cases, List<String> models, int runs) {
         return evaluate(cases, models);
     }
+
+    /**
+     * Igual que la anterior, pero avisando a {@code listener} de cada repetición en cuanto termina. Solo puede haber una evaluación en
+     * directo a la vez (la batalla de pruebas es una sola). Si el hilo se interrumpe (el cliente se fue), se detiene y <b>no guarda</b> una
+     * medición a medias.
+     */
+    default EvaluationReport evaluate(List<EvaluationCase> cases, List<String> models, int runs, EvaluationListener listener) {
+        return evaluate(cases, models, runs);
+    }
 }

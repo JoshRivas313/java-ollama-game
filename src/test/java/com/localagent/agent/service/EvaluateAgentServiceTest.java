@@ -138,4 +138,121 @@ class EvaluateAgentServiceTest {
                 (results, runs) -> { throw new IllegalStateException("base caída"); });
         assertEquals(14, uc.evaluate(null, List.of("m"), 2).results().size());
     }
+
+    // ---- «Medir ahora»: la evaluación cuenta su avance repetición a repetición ----
+
+    private static final class Recording implements EvaluationListener {
+        final List<String> events = new java.util.ArrayList<>();
+        List<String> models, cases;
+        int runs, total;
+        boolean saved;
+        public void started(List<String> m, List<String> c, int r, int t) { models = m; cases = c; runs = r; total = t; events.add("start"); }
+        public void result(EvaluationReport.CaseResult r, int done, int t) { events.add("run:" + done + "/" + t + ":" + r.caseName()); }
+        public void finished(boolean s, Map<String, EvaluationReport.ModelSummary> summary) { saved = s; events.add("fin"); }
+    }
+
+    @Test
+    void enDirectoCadaRepeticionLlegaEnCuantoTerminaYAlFinalSeDiceSiQuedoGuardada() {
+        List<Integer> recorded = new java.util.ArrayList<>();
+        EvaluateAgentServiceImpl uc = new EvaluateAgentServiceImpl(fake(List.of("getBattleState")), scenario -> { },
+                (results, runs) -> recorded.add(runs));
+        Recording rec = new Recording();
+
+        EvaluationReport report = uc.evaluate(null, List.of("a", "b"), 2, rec);
+
+        assertEquals(2 * 7 * 2, rec.total, "modelos x escenarios x repeticiones");
+        assertEquals(List.of("a", "b"), rec.models);
+        assertEquals(7, rec.cases.size());
+        assertEquals(2, rec.runs);
+        assertEquals("start", rec.events.get(0));
+        assertEquals("fin", rec.events.get(rec.events.size() - 1), "lo último es el final");
+        assertEquals(rec.total, rec.events.stream().filter(e -> e.startsWith("run:")).count());
+        assertEquals("run:1/28:vida-llena-ataca", rec.events.get(1));
+        assertEquals("run:2/28:vida-llena-ataca#2", rec.events.get(2), "las repeticiones se nombran caso#2");
+        assertEquals(28, report.results().size());
+        assertEquals(true, rec.saved);
+        assertEquals(List.of(2), recorded);
+    }
+
+    @Test
+    void enDirectoSoloPuedeHaberUnaEvaluacionALaVez() throws Exception {
+        java.util.concurrent.CountDownLatch inside = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+        AskAgentService slow = new AskAgentService() {
+            public AgentResult ask(String message, AgentOptions options, com.localagent.agent.service.ProgressListener listener) {
+                inside.countDown();
+                try { release.await(); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+                return new AgentResult("ok", AgentIntent.QUERY, options.model(), null, List.of(), 10, Map.of(), List.of());
+            }
+            public ModelStatus status() { return null; }
+        };
+        EvaluateAgentServiceImpl uc = new EvaluateAgentServiceImpl(slow);
+        Thread first = Thread.ofVirtual().start(() -> uc.evaluate(null, List.of("m"), 1, EvaluationListener.NONE));
+        inside.await();
+
+        org.junit.jupiter.api.Assertions.assertThrows(com.localagent.common.model.ModelBusyException.class,
+                () -> uc.evaluate(null, List.of("m"), 1, EvaluationListener.NONE), "la segunda se rechaza mientras corre la primera");
+        release.countDown();
+        first.join();
+        assertEquals(7, uc.evaluate(null, List.of("m"), 1, EvaluationListener.NONE).results().size(), "al terminar, se puede volver a medir");
+    }
+
+    @Test
+    void siElClienteSeVaSeDetieneYNoGuardaUnaMedicionAMedias() {
+        List<Integer> recorded = new java.util.ArrayList<>();
+        List<String> prepared = new java.util.ArrayList<>();
+        int[] asked = {0};
+        AskAgentService interrupting = new AskAgentService() {
+            public AgentResult ask(String message, AgentOptions options, com.localagent.agent.service.ProgressListener listener) {
+                if (++asked[0] == 3) {
+                    Thread.currentThread().interrupt();   // el cliente cerró la pestaña a mitad de la medición
+                }
+                return new AgentResult("ok", AgentIntent.QUERY, options.model(), null, List.of("getBattleState"), 10, Map.of(), List.of());
+            }
+            public ModelStatus status() { return null; }
+        };
+        Recording rec = new Recording();
+        EvaluateAgentServiceImpl uc = new EvaluateAgentServiceImpl(interrupting, prepared::add, (results, runs) -> recorded.add(runs));
+
+        EvaluationReport report = uc.evaluate(null, List.of("m"), 1, rec);
+
+        assertEquals(3, report.results().size(), "se detuvo al tercer caso, no siguió con los 7");
+        assertEquals(3, asked[0]);
+        assertEquals(List.of(), recorded, "una medición a medias no se guarda");
+        assertEquals(false, rec.events.contains("fin"), "tampoco se anuncia como terminada");
+        assertEquals(true, Thread.interrupted(), "(se limpia la marca de interrupción para no contagiar a otras pruebas)");
+    }
+
+    @Test
+    void siQuienMiraFallaLaMedicionSigueYSeGuarda() {
+        List<Integer> recorded = new java.util.ArrayList<>();
+        EvaluateAgentServiceImpl uc = new EvaluateAgentServiceImpl(fake(List.of("getBattleState")), scenario -> { },
+                (results, runs) -> recorded.add(runs));
+        EvaluationListener broken = new EvaluationListener() {
+            public void result(EvaluationReport.CaseResult r, int done, int t) { throw new IllegalStateException("pantalla rota"); }
+        };
+        assertEquals(14, uc.evaluate(null, List.of("m"), 2, broken).results().size());
+        assertEquals(List.of(2), recorded, "aunque el que mira falle, la medición se guarda");
+    }
+
+    @Test
+    void enDirectoUnaMedicionDondeTodoFalloNoSeGuarda() {
+        AskAgentService down = new AskAgentService() {
+            public AgentResult ask(String message, AgentOptions options, com.localagent.agent.service.ProgressListener listener) {
+                throw new IllegalStateException("No se pudo conectar con Ollama");
+            }
+            public ModelStatus status() { return null; }
+        };
+        List<Integer> recorded = new java.util.ArrayList<>();
+        Recording rec = new Recording();
+        EvaluateAgentServiceImpl uc = new EvaluateAgentServiceImpl(down, scenario -> { }, (results, runs) -> recorded.add(runs));
+
+        EvaluationReport report = uc.evaluate(null, List.of("m"), 1, rec);
+
+        assertEquals(7, report.results().size());
+        assertEquals(true, report.results().stream().allMatch(r -> "ERROR".equals(r.verdict())));
+        assertEquals(List.of(), recorded, "siete errores no son una medición");
+        assertEquals(false, rec.saved, "y se le dice a quien mira que no quedó guardada");
+        assertEquals("fin", rec.events.get(rec.events.size() - 1));
+    }
 }

@@ -11,6 +11,7 @@
     --p-ink: #eaf2ff;      --p-muted: #a8b9da;
     --p-amber: #ffb23e;    --p-on-amber: #1b1200;
     --p-blue: #5aa9ff;     --p-on-blue: #04122b;
+    --p-on-green: #04211d; --p-on-red: #2a0502;
     --p-green: #4fd69c;     --p-red: #ff7a70;
     --p-rule: #4a6199;     --p-rule-strong: #8199cc;
     --p-sky-1: #12306a;    --p-sky-2: #2d63b5;   --p-ground-1: #2d6a5a;  --p-ground-2: #1f4a40;
@@ -24,6 +25,7 @@
       --p-ink: #0b1a36;    --p-muted: #3c5078;
       --p-amber: #8a4b00;  --p-on-amber: #ffffff;
       --p-blue: #1257c7;   --p-on-blue: #ffffff;
+      --p-on-green: #ffffff; --p-on-red: #ffffff;
       --p-green: #0b6b4a;   --p-red: #a3261b;
       --p-rule: #7f98c9;   --p-rule-strong: #4f6ca3;
       --p-sky-1: #9ad7ff;  --p-sky-2: #d6f0ff;   --p-ground-1: #8fd18a;  --p-ground-2: #62b36a;
@@ -36,6 +38,7 @@
     --p-ink: #0b1a36;      --p-muted: #3c5078;
     --p-amber: #8a4b00;    --p-on-amber: #ffffff;
     --p-blue: #1257c7;     --p-on-blue: #ffffff;
+    --p-on-green: #ffffff; --p-on-red: #ffffff;
     --p-green: #0b6b4a;     --p-red: #a3261b;
     --p-rule: #7f98c9;     --p-rule-strong: #4f6ca3;
     --p-sky-1: #9ad7ff;    --p-sky-2: #d6f0ff;   --p-ground-1: #8fd18a;    --p-ground-2: #62b36a;
@@ -48,7 +51,8 @@
     --surface: var(--p-bg);   --surface-2: var(--p-bg-2);   --surface-3: var(--p-bg-3);
     --text: var(--p-ink);     --text-muted: var(--p-muted);
     --gemma: var(--p-amber);  --on-gemma: var(--p-on-amber);
-    --accent: var(--p-blue);  --on-accent: var(--p-on-blue);   /* azul = lo que se toca (botón principal, pestañas, enlaces); ámbar queda solo para Gemma */
+    --accent: var(--p-blue);  --on-accent: var(--p-on-blue);
+    --on-you: var(--p-on-green);  --on-error: var(--p-on-red);   /* texto sobre verde y sobre rojo: cambia con el tema para no perder contraste */   /* azul = lo que se toca (botón principal, pestañas, enlaces); ámbar queda solo para Gemma */
     --you: var(--p-green);
     --error: var(--p-red);
     --rule: var(--p-rule);    --rule-strong: var(--p-rule-strong);
@@ -611,8 +615,8 @@
   .tbar-fill { display: block; height: 100%; width: 0; background: var(--gemma); transition: width 400ms linear; }
   .ticks { list-style: none; margin: var(--s-2) 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s-2); }
   .tick { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font: 800 .875rem/1 var(--font-mono); border: 2px solid var(--rule-strong); }
-  .tick.ok { background: var(--you); border-color: var(--you); color: #04211d; }
-  .tick.bad { background: var(--error); border-color: var(--error); color: #fff; }
+  .tick.ok { background: var(--you); border-color: var(--you); color: var(--on-you); }
+  .tick.bad { background: var(--error); border-color: var(--error); color: var(--on-error); }
   .tick.none { color: var(--text-muted); }
   .dcard { border: 2px solid var(--rule); border-left-width: 6px; border-radius: var(--r); padding: var(--s-2) var(--s-3); background: var(--surface); display: grid; gap: var(--s-1); }
   .dcard.clean { border-left-color: var(--you); }
@@ -738,4 +742,13 @@
   .react-second-h { margin: 0; font-size: 1rem; font-weight: 800; }
   .react-second-h:focus-visible { outline: 3px solid var(--text); outline-offset: 3px; }
   .react-given { margin: 0; font-size: .9375rem; line-height: 1.4; color: var(--text-muted); }
+  /* Medir ahora: el control, el avance y las casillas que se van llenando en vivo. */
+  .eval-live { border: 2px solid var(--rule); border-radius: var(--r); background: var(--surface-2); padding: var(--s-3) var(--s-4); margin: 0 0 var(--s-3); display: grid; gap: var(--s-2); }
+  .eval-live-h { margin: 0; font-size: 1.0625rem; font-weight: 800; }
+  .eval-progress { display: grid; gap: var(--s-1); }
+  .eval-progress-text { margin: 0; font: 600 .9375rem/1.4 var(--font-mono); }
+  .tick.pending { width: 44px; height: 44px; border: 2px dashed var(--rule-strong); color: var(--text-muted); font-size: 1.25rem; }
+  .tick.pending.now { border-style: solid; border-color: var(--accent); color: var(--accent); }
+  .eval-live .btn[aria-busy="true"] { cursor: progress; opacity: .8; }
+
   .react-term { background: var(--p-platform-edge); border: 2px solid var(--gemma); border-radius: var(--r); padding: var(--s-3); margin-top: var(--s-2); }
