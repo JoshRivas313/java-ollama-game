@@ -6,7 +6,7 @@
 <title>Arena · Gemma local</title>
 <meta name="description" content="Una batalla por turnos contra Gemma, un modelo de IA que corre en tu laptop sin internet: ella elige su jugada con herramientas Java y el servidor decide si se puede.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2314121f'/%3E%3Cpath d='M16 4 6 8v8c0 6 4 10 10 12 6-2 10-6 10-12V8z' fill='%23ffb23e'/%3E%3Cpath d='M16 9v14M10 14h12' stroke='%2314121f' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="app.css?v=47">
+<link rel="stylesheet" href="app.css?v=48">
 </head>
 <body>
 <a class="skip" href="#main">Saltar al contenido</a>
@@ -465,23 +465,46 @@
     <!-- Evaluación de modelos: lo medido y guardado en SQLite, sin partidas en vivo ni llamadas al modelo -->
     <div id="eval-panel" hidden>
       <h2 class="label" id="eval-title">Evaluación de modelos</h2>
-      <p class="eval-banner">Ver las mediciones <strong>ya guardadas</strong> (SQLite) no ejecuta ningún modelo ni necesita Ollama. <strong>Medir ahora</strong> sí los ejecuta.</p>
       <section class="eval-live" aria-labelledby="eval-live-h">
         <h3 class="eval-live-h" id="eval-live-h">Medir ahora</h3>
+        <fieldset class="eval-depth">
+          <legend>¿Qué tan a fondo?</legend>
+          <div class="eval-depth-cards">
+            <label class="depth-card" for="eval-depth-1">
+              <input type="radio" name="eval-depth" id="eval-depth-1" value="1">
+              <span class="depth-name">Un vistazo</span>
+              <span class="depth-time">unos 4 min</span>
+              <span class="depth-text">Cada situación se prueba una vez. Sirve para ver cómo están, pero un acierto o un fallo puede ser casualidad.</span>
+            </label>
+            <label class="depth-card" for="eval-depth-3">
+              <input type="radio" name="eval-depth" id="eval-depth-3" value="3" checked>
+              <span class="depth-name">Equilibrada</span>
+              <span class="depth-time">unos 11 min</span>
+              <span class="depth-text">Cada situación, tres veces. Ya se nota si un modelo falla siempre o solo a veces.</span>
+            </label>
+            <label class="depth-card" for="eval-depth-5">
+              <input type="radio" name="eval-depth" id="eval-depth-5" value="5">
+              <span class="depth-name">A fondo</span>
+              <span class="depth-time">unos 18 min</span>
+              <span class="depth-text">Cada situación, cinco veces. Es la medición más fiable, como la del informe.</span>
+            </label>
+          </div>
+        </fieldset>
         <div class="duel-controls">
-          <label class="field" for="eval-runs">Repeticiones por escenario</label>
-          <select id="eval-runs">
-            <option value="1">1 · unos 3 min</option>
-            <option value="3">3 · unos 8 min</option>
-            <option value="5">5 · unos 13 min</option>
-          </select>
-          <button class="btn btn-primary" id="eval-go" type="button">Medir ahora</button>
+          <button class="btn btn-primary" id="eval-go" type="button">Medir ahora · unos 11 min</button>
           <button class="btn" id="eval-cancel" type="button" hidden>Cancelar</button>
         </div>
-        <p class="hint">Corre los 7 escenarios con los dos modelos reales y guarda el resultado con la fecha de hoy. Necesita Ollama y ocupa los modelos mientras dure: no podrás usar Jugar ni La trampa. Los tiempos son los de esta laptop.</p>
+        <p class="hint">Más a fondo tarda más, pero se puede confiar más en el resultado. Mientras mide, los modelos no están disponibles para Jugar ni para La trampa. Los tiempos son los de esta laptop.</p>
         <div class="eval-progress" id="eval-progress" hidden>
           <div class="tbar" id="eval-bar" role="progressbar" aria-label="Avance de la medición" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span class="tbar-fill" id="eval-fill"></span></div>
           <p class="eval-progress-text" id="eval-progress-text"></p>
+          <div class="eval-now" id="eval-now" hidden>
+            <h4 class="eval-now-h">En este momento</h4>
+            <p class="eval-now-who" id="eval-now-who"></p>
+            <p class="eval-now-what" id="eval-now-what"></p>
+            <p class="eval-now-expect" id="eval-now-expect"></p>
+            <p class="eval-now-last" id="eval-now-last"></p>
+          </div>
         </div>
         <p class="move-why" id="eval-live-err" role="alert" hidden></p>
       </section>
@@ -575,6 +598,6 @@
 </main>
 
 <div id="live" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
-<script src="app.js?v=43" defer></script>
+<script src="app.js?v=44" defer></script>
 </body>
 </html>

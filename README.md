@@ -174,7 +174,7 @@ En **Duelo de modelos → Evaluación de modelos** se consultan las mediciones y
 repetición se ve qué herramientas esperaba, cuáles usó, el resultado y cuánto tardó. **No llama al modelo ni necesita Ollama**; los datos son los guardados.
 Las mediciones antiguas solo tienen agregados por escenario y la pantalla lo dice (no inventa repeticiones). La API es `GET /api/arena/evaluations`.
 
-El botón **Medir ahora** de esa pantalla corre una medición nueva con los modelos reales y la guarda con la fecha de hoy, mostrando cómo se llenan las casillas ✓ / ✗ en vivo. Ocupa los modelos mientras dura (≈ 3 minutos con 1 repetición, ≈ 13 con 5 en una laptop sin GPU). Las batallas de prueba de la evaluación no cuentan en el marcador ni en el historial.
+El botón **Medir ahora** de esa pantalla corre una medición nueva con los modelos reales y la guarda con la fecha de hoy, mostrando cómo se llenan las casillas ✓ / ✗ en vivo y, en una zona «En este momento», qué situación se está probando. Se elige **¿Qué tan a fondo?**: *Un vistazo* (1 repetición por escenario, ≈ 4 min), *Equilibrada* (3, ≈ 11 min) o *A fondo* (5, ≈ 18 min, en una laptop sin GPU). Ocupa los modelos mientras dura. Las batallas de prueba de la evaluación no cuentan en el marcador ni en el historial.
 
 Cada evaluación nueva (`POST /api/agent/evaluate` con los casos por defecto) guarda ahora también **cada repetición** en la tabla `measurement_runs`
 (migración V4; `measurements` no se toca). Una evaluación ya hecha se importa desde su JSON original, que se valida antes (que esté completa y que los

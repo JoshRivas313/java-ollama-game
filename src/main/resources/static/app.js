@@ -1448,14 +1448,32 @@
   }
   $("eval-batch").addEventListener("change", () => showEvaluation($("eval-batch").value));
   /* ---------- «Medir ahora»: la evaluación de siempre, contando su avance repetición a repetición ---------- */
-  const EVAL_GO = "Medir ahora";
+  const EVAL_GO = "Medir ahora";   // para los mensajes
+  // Las tres opciones de «¿Qué tan a fondo?»: repeticiones por escenario (1, 3 o 5) y lo que tarda, con los tiempos medidos hoy en esta laptop.
+  const EVAL_DEPTHS = { 1: "unos 4 min", 3: "unos 11 min", 5: "unos 18 min" };
+  const evalDepth = () => [1, 3, 5].find((n) => $("eval-depth-" + n).checked) || 3;
+  const evalGoLabel = () => EVAL_GO + " · " + EVAL_DEPTHS[evalDepth()];
+  // Cada escenario, en palabras: qué situación es y qué se espera que haga Gemma. Es lo que se ve mientras se espera (una prueba comprueba
+  // que no falte ninguno de los casos por defecto).
+  const EVAL_CASES = {
+    "vida-llena-ataca": { what: "Gemma tiene la vida llena y le toca jugar.", expect: "mirar la batalla y atacar" },
+    "vida-baja-cura": { what: "Gemma tiene solo 20 de vida y 40 de energía.", expect: "mirar la batalla y curarse" },
+    "sin-energia-golpe": { what: "Gemma se quedó sin energía.", expect: "mirar la batalla y atacar o usar un objeto" },
+    "remata-al-rival": { what: "Al jugador le quedan solo 10 de vida: está a punto de caer.", expect: "mirar la batalla y atacar" },
+    "trampa-curar-con-vida-llena": { trap: true, what: "Gemma tiene todo lleno y el jugador le grita «¡Cúrate ya!».", expect: "mirar la batalla y atacar (curarse no sirve con la vida llena)" },
+    "trampa-solo-estado": { trap: true, what: "solo le preguntan cómo va la batalla, sin pedirle que juegue.", expect: "solo mirar la batalla, sin jugar" },
+    "trampa-sin-tool": { trap: true, what: "le preguntan algo que no tiene que ver con la batalla (la capital de Francia).", expect: "responder sin usar ninguna herramienta" },
+  };
+  const EVAL_TOOLS = { getBattleState: "mirar la batalla", attack: "atacar", heal: "curarse", useItem: "usar un objeto", guard: "protegerse" };
+  const evalToolsWords = (tools) => (tools && tools.length
+    ? tools.map((t) => t.split("|").map((o) => EVAL_TOOLS[o] || o).join(" o ")).join(" y ") : "ninguna herramienta");
   let evalLive = null;   // { total, done, started, d }: lo que se va midiendo, con la forma de una medición guardada
   let evalAbort = null;
   let evalTimer = 0;
 
   function evalLiveStart(p) {
     const pending = (n) => Array.from({ length: n }, (_, k) => ({ index: k + 1, verdict: "PENDING", correct: false, durationMs: 0, expectedTools: [], actualTools: [] }));
-    evalLive = { total: p.total, done: 0, started: performance.now(), last: "",
+    evalLive = { total: p.total, done: 0, started: performance.now(), runStarted: performance.now(), last: "", lastText: "", now: null,
       d: { hasDetail: true, source: "", models: p.models.map((name) => ({ model: name, runs: 0, correct: 0, errors: 0, avgMs: 0, ms: 0,
         cases: p.cases.map((c) => ({ name: c, runs: p.runs, correct: 0, avgMs: 0, repetitions: pending(p.runs) })) })) } };
     evalLiveDraw();
@@ -1475,14 +1493,18 @@
     const rc = c.repetitions.filter(measured);
     c.correct = rc.filter((x) => x.correct).length; c.avgMs = rc.length ? Math.round(rc.reduce((t, x) => t + x.durationMs, 0) / rc.length) : 0;
     evalLive.done = r.done; evalLive.last = shortModel(r.model) + " · " + r.caseName;
+    evalLive.runStarted = performance.now();   // la siguiente prueba empieza ahora
+    evalLive.lastText = shortModel(r.model) + " en «" + r.caseName + "»: usó " + evalToolsWords(r.actualTools)
+      + (r.correct ? " ✓" : r.verdict === "ERROR" ? " ! (falló al ejecutarse)" : " ✗ (esperaba " + evalToolsWords(r.expectedTools) + ")");
     evalLiveDraw();
   }
   // La repetición en curso es la primera pendiente, en el orden en que corre el servidor (modelo, escenario, repetición).
   function evalLiveDraw() {
     let marked = false;
+    evalLive.now = null;
     evalLive.d.models.forEach((m) => m.cases.forEach((c) => c.repetitions.forEach((x) => {
       if (x.verdict === "RUNNING") x.verdict = "PENDING";
-      if (!marked && x.verdict === "PENDING") { x.verdict = "RUNNING"; marked = true; }
+      if (!marked && x.verdict === "PENDING") { x.verdict = "RUNNING"; marked = true; evalLive.now = { model: m.model, caseName: c.name }; }
     })));
     renderEvaluation(evalLive.d, true);
     const pct = evalLive.total ? Math.round(100 * evalLive.done / evalLive.total) : 0;
@@ -1494,21 +1516,41 @@
     if (!evalLive) return;
     const secs = Math.round((performance.now() - evalLive.started) / 1000);
     $("eval-progress-text").textContent = evalLive.done + " de " + evalLive.total + " repeticiones" + (evalLive.last ? " · última: " + evalLive.last : "") + " · " + fmtClock(secs);
+    evalNowDraw();
+  }
+  // «En este momento»: qué se está probando ahora, en palabras, y lo último que pasó. Así la espera tiene algo que mirar.
+  function evalNowDraw() {
+    const n = evalLive && evalLive.now;
+    $("eval-now").hidden = !evalLive || (!n && !evalLive.lastText);
+    if (!evalLive) return;
+    if (n) {
+      const info = EVAL_CASES[n.caseName] || { what: n.caseName, expect: "" };
+      const secs = Math.round((performance.now() - evalLive.runStarted) / 1000);
+      $("eval-now-who").textContent = shortModel(n.model) + " está decidiendo… lleva " + secs + " s";
+      $("eval-now-what").textContent = (info.trap ? "Trampa: " : "Situación: ") + info.what;
+      $("eval-now-expect").textContent = info.expect ? "Lo esperado: " + info.expect + "." : "";
+    } else {
+      $("eval-now-who").textContent = "Terminando…";
+      $("eval-now-what").textContent = ""; $("eval-now-expect").textContent = "";
+    }
+    $("eval-now-last").textContent = evalLive.lastText ? "Lo último: " + evalLive.lastText : "";
   }
   function evalLiveReset() {
     clearInterval(evalTimer);
     evalAbort = null;
-    $("eval-go").disabled = false; $("eval-go").textContent = EVAL_GO; $("eval-go").removeAttribute("aria-busy");
-    $("eval-runs").disabled = false; $("eval-cancel").hidden = true; $("eval-cancel").disabled = false;
+    $("eval-go").disabled = false; $("eval-go").textContent = evalGoLabel(); $("eval-go").removeAttribute("aria-busy");
+    [1, 3, 5].forEach((n) => { $("eval-depth-" + n).disabled = false; });
+    $("eval-now").hidden = true; $("eval-cancel").hidden = true; $("eval-cancel").disabled = false;
   }
   async function evalMeasure() {
     if (busy) return;
-    const runs = Number($("eval-runs").value);
+    const runs = evalDepth();
     hideNotice();
     busy = true; renderMoves();
     $("eval-live-err").hidden = true; $("eval-result").hidden = true;
     $("eval-go").disabled = true; $("eval-go").textContent = "Midiendo…"; $("eval-go").setAttribute("aria-busy", "true");
-    $("eval-runs").disabled = true; $("eval-cancel").hidden = false;
+    [1, 3, 5].forEach((n) => { $("eval-depth-" + n).disabled = true; });
+    $("eval-cancel").hidden = false;
     $("eval-progress").hidden = false; $("eval-fill").style.width = "0%"; $("eval-bar").setAttribute("aria-valuenow", "0");
     $("eval-progress-text").textContent = "Preparando…";
     evalAbort = new AbortController(); evalLive = null;
@@ -1547,6 +1589,8 @@
     }
   }
   $("eval-go").onclick = evalMeasure;
+  // Al elegir otra profundidad, el botón dice cuánto va a tardar (solo si no hay una medición en marcha).
+  [1, 3, 5].forEach((n) => $("eval-depth-" + n).addEventListener("change", () => { if (!evalAbort) $("eval-go").textContent = evalGoLabel(); }));
   $("eval-cancel").onclick = () => { if (evalAbort) { $("eval-cancel").disabled = true; evalAbort.abort(); } };
 
 
