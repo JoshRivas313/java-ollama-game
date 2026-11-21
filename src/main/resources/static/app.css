@@ -11,22 +11,22 @@
     --p-ink: #f1ecff;      --p-muted: #b3acd0;
     --p-amber: #ffb23e;    --p-on-amber: #1b1200;
     --p-teal: #4fd8c4;     --p-red: #ff7a70;
-    --p-rule: #3a3556;     --p-rule-strong: #8a82b3;
+    --p-rule: #5a5380;     --p-rule-strong: #8a82b3;
     --p-sky-1: #2b2a5e;    --p-sky-2: #4a3f86;   --p-ground-1: #2d6a5a;  --p-ground-2: #1f4a40;
     --p-platform: #3b8a73; --p-platform-edge: #1b1230;
     --p-hp-ok: #5ee08a;    --p-hp-mid: #ffd23f;  --p-hp-low: #ff6b5e;
   }
-  /* Tema claro: mismos roles, valores distintos (verificados ≥4,5:1 en texto y ≥3:1 en bordes). */
+  /* Tema claro: mismos roles, valores distintos (verificados ≥4,5:1 en texto y ≥3:1 en bordes y barras de vida; el borde suave de paneles, ≈2,6:1). */
   @media (prefers-color-scheme: light) {
     :root:not([data-theme="dark"]) {
       --p-bg: #f6f3ff;     --p-bg-2: #ebe6fb;    --p-bg-3: #ddd5f5;
       --p-ink: #1a1530;    --p-muted: #4d4670;
       --p-amber: #8a4b00;  --p-on-amber: #ffffff;
       --p-teal: #0a6b60;   --p-red: #a3261b;
-      --p-rule: #c6bde8;   --p-rule-strong: #6f6699;
+      --p-rule: #9a90c8;   --p-rule-strong: #6f6699;
       --p-sky-1: #9ad7ff;  --p-sky-2: #d6f0ff;   --p-ground-1: #8fd18a;  --p-ground-2: #62b36a;
       --p-platform: #b6e3a6; --p-platform-edge: #1b1230;
-      --p-hp-ok: #1f9d55;  --p-hp-mid: #d99a00;  --p-hp-low: #d63b30;
+      --p-hp-ok: #167a42;  --p-hp-mid: #9a6400;  --p-hp-low: #d63b30;
     }
   }
   :root[data-theme="light"] {
@@ -34,10 +34,10 @@
     --p-ink: #1a1530;      --p-muted: #4d4670;
     --p-amber: #8a4b00;    --p-on-amber: #ffffff;
     --p-teal: #0a6b60;     --p-red: #a3261b;
-    --p-rule: #c6bde8;     --p-rule-strong: #6f6699;
+    --p-rule: #9a90c8;     --p-rule-strong: #6f6699;
     --p-sky-1: #9ad7ff;    --p-sky-2: #d6f0ff;   --p-ground-1: #8fd18a;    --p-ground-2: #62b36a;
     --p-platform: #b6e3a6; --p-platform-edge: #1b1230;
-      --p-hp-ok: #1f9d55;  --p-hp-mid: #d99a00;  --p-hp-low: #d63b30;
+      --p-hp-ok: #167a42;  --p-hp-mid: #9a6400;  --p-hp-low: #d63b30;
   }
 
   /* 2 · Semánticos */
