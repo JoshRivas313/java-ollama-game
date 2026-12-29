@@ -11,7 +11,9 @@ public class AiConfig {
     /** Único punto donde se decide qué tools puede ver el modelo. */
     @Bean
     ChatClient toolChatClient(ChatClient.Builder builder, ArenaTools arena) {
-        return builder.clone().defaultTools(arena).build();
+        return builder.clone()
+                .defaultTools(arena)
+                .build();
     }
 
     /** Cliente sin tools: solo convierte la respuesta final a un objeto tipado. */
