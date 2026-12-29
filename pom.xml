@@ -11,10 +11,10 @@
     </parent>
 
     <groupId>com.localagent</groupId>
-    <artifactId>local-agent</artifactId>
+    <artifactId>arena-gemma-spring-ai</artifactId>
     <version>0.1.0</version>
-    <name>local-agent</name>
-    <description>NO INTERNET. NO PROBLEM. - Agente de IA local con Gemma, Ollama y Spring AI</description>
+    <name>arena-gemma-spring-ai</name>
+    <description>Batalla por turnos contra Gemma, sin internet: el modelo propone y Java decide</description>
 
     <properties>
         <java.version>21</java.version>

@@ -1,6 +1,6 @@
 spring:
   application:
-    name: local-agent
+    name: arena-gemma-spring-ai
   datasource:
     url: jdbc:sqlite:${LOCALAGENT_DB:arena.db}
     driver-class-name: org.sqlite.JDBC

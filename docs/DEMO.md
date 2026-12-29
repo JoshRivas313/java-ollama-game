@@ -9,7 +9,7 @@ Pensada para una charla en vivo con el Wi-Fi apagado. Todo lo medido es en CPU d
    CUDA_VISIBLE_DEVICES=-1 OLLAMA_LLM_LIBRARY=cpu OLLAMA_NUM_GPU=0 ollama serve
    ```
    Cierra antes la aplicación de la bandeja de Ollama; si no, reinicia el servidor con la GPU. Comprueba con `ollama ps`: `100% CPU`.
-2. **La app** con el modelo fijado: `OLLAMA_MODEL=gemma4:e2b java -jar target/local-agent-0.1.0.jar`.
+2. **La app** con el modelo fijado: `OLLAMA_MODEL=gemma4:e2b java -jar target/arena-gemma-spring-ai-0.1.0.jar`.
 3. **Calienta los dos modelos**: juega un turno con `gemma4:e2b` y otro con `gemma4:e4b` (el primero tras un rato sin uso tarda más;
    el grande, bastante más). Con los dos cargados caben en 28 GB de RAM; con menos memoria, calienta solo el que vayas a usar.
 4. **No uses el modelo a la vez desde otro sitio** (una evaluación en segundo plano, otra pestaña…): una laptop atiende una consulta cada
