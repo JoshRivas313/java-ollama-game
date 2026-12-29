@@ -33,7 +33,7 @@ Necesitas Java 21, Maven y [Ollama](https://ollama.com).
 ```bash
 ollama pull gemma4:e2b
 mvn package
-java -jar target/arena-gemma-spring-ai-0.1.0.jar
+java -jar target/java-ollama-arena-0.1.0.jar
 ```
 
 Abre **http://localhost:8080**, elige un luchador y juega. Solo necesitas internet para instalar.

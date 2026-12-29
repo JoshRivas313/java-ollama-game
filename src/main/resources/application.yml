@@ -1,6 +1,6 @@
 spring:
   application:
-    name: arena-gemma-spring-ai
+    name: java-ollama-arena
   datasource:
     url: jdbc:sqlite:${LOCALAGENT_DB:arena.db}
     driver-class-name: org.sqlite.JDBC

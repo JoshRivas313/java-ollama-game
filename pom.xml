@@ -11,9 +11,9 @@
     </parent>
 
     <groupId>com.localagent</groupId>
-    <artifactId>arena-gemma-spring-ai</artifactId>
+    <artifactId>java-ollama-arena</artifactId>
     <version>0.1.0</version>
-    <name>arena-gemma-spring-ai</name>
+    <name>java-ollama-arena</name>
     <description>Batalla por turnos contra Gemma, sin internet: el modelo propone y Java decide</description>
 
     <properties>

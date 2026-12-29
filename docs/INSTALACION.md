@@ -14,7 +14,7 @@
 ollama pull gemma4:e2b     # 7,2 GB
 ollama pull gemma4:e4b     # 9,6 GB, opcional: solo para el duelo de modelos
 mvn package
-java -jar target/arena-gemma-spring-ai-0.1.0.jar
+java -jar target/java-ollama-arena-0.1.0.jar
 ```
 
 Abre http://localhost:8080. No abras `index.html` como archivo: la página necesita al servidor.

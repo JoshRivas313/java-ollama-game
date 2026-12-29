@@ -245,7 +245,7 @@ ver qué herramientas llamó, cuánto tardó y por qué cuenta como acierto o er
 ```powershell
 # 1. Ollama en CPU (terminal nueva, con las variables guardadas o explícitas) y la Arena con una base de pruebas
 $env:CUDA_VISIBLE_DEVICES="-1"; $env:OLLAMA_LLM_LIBRARY="cpu"; $env:OLLAMA_NUM_GPU="0"; $env:OLLAMA_MAX_LOADED_MODELS="2"; ollama serve
-$env:LOCALAGENT_DB="C:\ruta\evaluacion.db"; java -jar target/arena-gemma-spring-ai-0.1.0.jar --server.port=8081
+$env:LOCALAGENT_DB="C:\ruta\evaluacion.db"; java -jar target/java-ollama-arena-0.1.0.jar --server.port=8081
 # 2. Calentamiento + evaluación completa + respuesta cruda (original/run-eval.mjs <carpeta de salida>)
 node original/run-eval.mjs C:\ruta\salida
 # 3. Verificación independiente y estadísticas
@@ -263,7 +263,7 @@ si ya estaba importado, se niega y no duplica nada):
 
 ```powershell
 # la misma base que usa la aplicación (LOCALAGENT_DB; por defecto arena.db en la carpeta desde la que se arranca)
-$env:AGENT_WARMUP="false"; java -jar target/arena-gemma-spring-ai-0.1.0.jar --spring.main.web-application-type=none --evaluation.import.results=docs/evaluaciones/2026-11-20/original/resultados-raw.json
+$env:AGENT_WARMUP="false"; java -jar target/java-ollama-arena-0.1.0.jar --spring.main.web-application-type=none --evaluation.import.results=docs/evaluaciones/2026-11-20/original/resultados-raw.json
 ```
 
 Importar solo añade una medición nueva: la del 16-nov y cualquier otra siguen como estaban.
