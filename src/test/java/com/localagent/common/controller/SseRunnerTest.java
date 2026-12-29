@@ -89,7 +89,7 @@ class SseRunnerTest {
         MvcResult r = mvc().perform(post("/boom")).andExpect(request().asyncStarted()).andReturn();
         long deadline = System.currentTimeMillis() + 2000;
         String sent = "";
-        while (System.currentTimeMillis() < deadline && !sent.contains("event:error")) {
+        while (System.currentTimeMillis() < deadline && !sent.contains("500")) {
             sent = r.getResponse().getContentAsString();
             Thread.sleep(20);
         }
