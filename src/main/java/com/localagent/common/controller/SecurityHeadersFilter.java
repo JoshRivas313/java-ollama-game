@@ -19,7 +19,7 @@ import java.io.IOException;
  *   <li>{@code X-Frame-Options: DENY} y {@code frame-ancestors 'none'}: la página no puede incrustarse en otro sitio.</li>
  *   <li>{@code Content-Security-Policy}: la página solo carga scripts, estilos y conexiones de su propio origen
  *       (no tiene scripts ni estilos incrustados, por eso la política puede ser estricta).</li>
- *   <li>{@code Cache-Control: no-store} en la API: los datos de inventario cambian y no deben quedar en cachés.</li>
+ *   <li>{@code Cache-Control: no-store} en la API: la batalla cambia en cada turno y no debe quedar en cachés.</li>
  * </ul>
  * Swagger UI queda fuera de la política CSP porque necesita scripts y estilos incrustados.
  */

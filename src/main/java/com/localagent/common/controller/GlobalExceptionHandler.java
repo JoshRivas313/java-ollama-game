@@ -44,7 +44,7 @@ public class GlobalExceptionHandler {
     }
 
     /**
-     * Toda regla de negocio incumplida (cantidad inválida, stock, límites de la orden, objetivo ya alcanzado) es
+     * Toda regla de negocio incumplida (jugada sin energía suficiente, curarse con la vida completa, objeto agotado) es
      * un 422 con el mismo código: la petición está bien formada, pero el negocio no la acepta. Un 400 queda
      * reservado para la validación de entrada. Los mensajes de dominio son seguros para el cliente.
      */
@@ -81,7 +81,7 @@ public class GlobalExceptionHandler {
     ResponseEntity<ErrorResponse> unreadable(HttpMessageNotReadableException e) {
         return build(HttpStatus.BAD_REQUEST, ErrorCode.MALFORMED_REQUEST,
                 "El cuerpo de la petición no es un JSON válido o tiene campos con un tipo incorrecto. "
-                        + "Ejemplo: {\"message\": \"¿Qué productos tienen stock crítico?\"}");
+                        + "Ejemplo: {\"move\": \"golpe\"}");
     }
 
     @ExceptionHandler(HttpMediaTypeNotSupportedException.class)

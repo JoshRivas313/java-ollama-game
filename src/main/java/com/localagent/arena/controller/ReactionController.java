@@ -62,7 +62,7 @@ public class ReactionController {
     @Operation(summary = "Dale otra oportunidad a un modelo al que el servidor le frenó la jugada",
             description = "Se le devuelve el motivo (que calcula el servidor con sus reglas sobre la misma situación; el navegador solo manda la clave de la "
                     + "jugada) y el modelo elige otra vez. Responde con la jugada frenada, el motivo devuelto y la nueva decisión. Rechaza (400) una jugada "
-                    + "que en realidad era válida. Usa el turno único del modelo (409 si está ocupado).")
+                    + "que en realidad era válida. Usa el turno único del modelo (429 si está ocupado).")
     @PostMapping("/reaction/retry")
     public ReactionRetry retry(@Valid @RequestBody ReactionRetryRequest request) {
         return reaction.retry(request.order(), request.situation(), request.model(), request.previous());

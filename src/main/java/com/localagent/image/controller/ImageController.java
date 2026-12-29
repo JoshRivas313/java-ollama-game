@@ -25,6 +25,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.net.URI;
+
 @RestController
 @RequestMapping("/api/images")
 public class ImageController {
@@ -51,7 +53,7 @@ public class ImageController {
         var options = new AgentOptions(request.model(), false);
         String id = request.style() == null ? jobs.start(request.prompt(), options)
                 : jobs.start(request.prompt(), options, request.style());
-        return ResponseEntity.accepted().body(new ImageJobResponse(id, ImageJob.Status.RUNNING.name(), 0, null, null));
+        return ResponseEntity.accepted().location(URI.create("/api/images/jobs/" + id)).body(new ImageJobResponse(id, ImageJob.Status.RUNNING.name(), 0, null, null));
     }
 
     @Operation(summary = "Ver el estado de un dibujo en segundo plano",

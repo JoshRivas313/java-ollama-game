@@ -97,8 +97,8 @@ public class AgentController {
 
     @Operation(summary = "Evaluar selección de tools y latencia por modelo",
             description = "Ejecuta cada caso con cada modelo, en secuencia, y clasifica el resultado: CORRECT, "
-                    + "WRONG_TOOL, MISSING_TOOL o UNNECESSARY_TOOL. Con `runs` (1 a 5) repite cada caso para ver con qué frecuencia falla. Puede tardar varios minutos. OJO: si el "
-                    + "modelo usa createRestockOrder por error, la orden SÍ se crea en la base de datos.")
+                    + "WRONG_TOOL, MISSING_TOOL o UNNECESSARY_TOOL. Con `runs` (1 a 5) repite cada caso para ver con qué frecuencia falla. Puede tardar varios minutos. Las "
+                    + "batallas de la evaluación no cuentan en el marcador.")
     @PostMapping("/evaluate")
     public EvaluationReportResponse evaluate(@Valid @RequestBody(required = false) EvaluateRequest request) {
         List<EvaluationCase> cases = request == null || request.cases() == null ? null

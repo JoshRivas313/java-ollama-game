@@ -17,8 +17,8 @@ import com.localagent.common.service.CostEstimator;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -29,6 +29,8 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
+import java.net.URI;
+
 @RestController
 @RequestMapping("/api/arena")
 @Tag(name = "Arena", description = "Una batalla por turnos contra Gemma: ella elige su jugada con herramientas Java")
@@ -36,6 +38,8 @@ public class ArenaController {
 
     /** El modelo local puede tardar minutos; coincide con el margen de lectura hacia Ollama. */
     private static final long STREAM_TIMEOUT_MS = 600_000;
+    /** Solo hay una batalla a la vez: esta es la dirección donde se consulta. */
+    private static final URI CURRENT_BATTLE = URI.create("/api/arena/battles/current");
 
     private final BattleService battles;
     private final GemmaTurnService gemmaTurn;
@@ -54,9 +58,9 @@ public class ArenaController {
 
     @Operation(summary = "Empezar una batalla nueva", description = "Vida completa para los dos; empieza la persona.")
     @PostMapping("/battles")
-    @ResponseStatus(HttpStatus.CREATED)
-    public BattleView start() {
-        return battles.start();
+    @ResponseStatus(HttpStatus.CREATED) // para que Swagger documente el 201
+    public ResponseEntity<BattleView> start() {
+        return ResponseEntity.created(CURRENT_BATTLE).body(battles.start());
     }
 
     @Operation(summary = "Cómo va la batalla en curso")

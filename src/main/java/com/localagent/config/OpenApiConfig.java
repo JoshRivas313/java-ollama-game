@@ -11,8 +11,8 @@ public class OpenApiConfig {
     @Bean
     OpenAPI openApi() {
         return new OpenAPI().info(new Info()
-                .title("Local Agent API")
-                .description("Agente de IA local (Gemma + Ollama + Spring AI) para inventario y ventas")
+                .title("Arena API")
+                .description("Batalla por turnos contra Gemma, un modelo local: ella propone la jugada y el servidor decide si es válida.")
                 .version("0.1.0"));
     }
 }

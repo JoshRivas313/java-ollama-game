@@ -8,7 +8,7 @@ import jakarta.validation.constraints.Size;
 @Schema(description = "Consulta en lenguaje natural para el agente local")
 public record AgentQueryRequest(
         @Schema(description = "Lo que quieres preguntar o pedirle al agente",
-                example = "¿Qué productos tienen stock crítico?")
+                example = "¿Cómo va la batalla?")
         @NotBlank(message = "message es obligatorio") @Size(max = 2000, message = "message admite como máximo 2000 caracteres") String message,
 
         @Schema(description = "Modelo de Ollama a usar en esta consulta. Si se omite, se usa el configurado.",
