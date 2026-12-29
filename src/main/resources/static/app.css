@@ -451,6 +451,11 @@
   .term { color: #e6efff; font: .8125rem/1.55 var(--font-mono); min-height: 120px; }
   .term .empty, .term .meta { color: #a8b9da; }
   .tline { margin: 0 0 var(--s-1); overflow-wrap: anywhere; }
+  .how-to p { margin: .5rem 0; }
+  .how-to dl { margin: .75rem 0; display: grid; gap: .5rem; }
+  .how-to dl > div { display: grid; grid-template-columns: 6rem 1fr; gap: .75rem; }
+  .how-to dt { font-weight: 700; }
+  .how-to dd { margin: 0; }
   .tline.dim, .term-empty { color: #a8b9da; }
   .tline.bad { color: #ffb0a8; }
   .tline.say { color: #ffcf85; font-style: normal; font-size: .875rem; margin: var(--s-2) 0; }
